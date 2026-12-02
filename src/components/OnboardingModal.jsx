@@ -50,7 +50,9 @@ const GOAL_OPTIONS = [
 export default function OnboardingModal({
   isOpen,
   initialProfile = null,
+  initialLearningMethod = 'official_cefr',
   onSaveProfile,
+  onSelectLearningMethod,
   onDismiss,
 }) {
   const titleId = useId();
@@ -64,6 +66,9 @@ export default function OnboardingModal({
   const [step, setStep] = useState('setup'); // 'setup' | 'diagnostic'
   const [startingLevel, setStartingLevel] = useState(normalizedInitial.startingLevel);
   const [goal, setGoal] = useState(normalizedInitial.goal);
+  const [selectedMethod, setSelectedMethod] = useState(
+    initialLearningMethod === 'skill_pyramid' ? 'skill_pyramid' : 'official_cefr'
+  );
   const [answersById, setAnswersById] = useState({});
   const [diagnosticResult, setDiagnosticResult] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -74,6 +79,7 @@ export default function OnboardingModal({
     setStep('setup');
     setStartingLevel(normalizedInitial.startingLevel);
     setGoal(normalizedInitial.goal);
+    setSelectedMethod(initialLearningMethod === 'skill_pyramid' ? 'skill_pyramid' : 'official_cefr');
     setAnswersById({});
     setDiagnosticResult(null);
   } else if (!isOpen && prevOpen) {
@@ -140,6 +146,7 @@ export default function OnboardingModal({
         ...overrides,
       });
       await onSaveProfile?.(payload);
+      await onSelectLearningMethod?.(selectedMethod);
     } finally {
       setSaving(false);
     }
@@ -206,6 +213,45 @@ export default function OnboardingModal({
                 Tu elección ordena tu pantalla de inicio y el siguiente paso recomendado.{' '}
                 <strong className="text-slate-900">Todo el contenido A1, A2 y B1 sigue 100% abierto</strong> para que explores libremente cuando quieras.
               </p>
+
+              {/* Selector opcional de Método Dual */}
+              <div className="space-y-2">
+                <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Método de aprendizaje preferido (opcional)
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    {
+                      id: 'official_cefr',
+                      label: 'Plan Oficial A1–B1',
+                      desc: 'Mapa progresivo clásico por etapas y examen Goethe/DTZ.',
+                    },
+                    {
+                      id: 'skill_pyramid',
+                      label: 'Pirámide 5 Habilidades',
+                      desc: 'Vocabulario, Lectura, Escucha, Escritura y Habla independientes.',
+                    },
+                  ].map((m) => {
+                    const active = selectedMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedMethod(m.id)}
+                        className={`min-h-[44px] p-3 rounded-2xl border-2 text-left transition cursor-pointer ${
+                          active
+                            ? 'border-indigo-600 bg-indigo-50/70'
+                            : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="text-xs font-black text-slate-900">{m.label}</div>
+                        <div className="text-[11px] text-slate-600 leading-snug mt-0.5">{m.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {/* Selección de Nivel Inicial */}
               <div className="space-y-2.5">

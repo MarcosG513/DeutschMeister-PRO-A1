@@ -14,6 +14,7 @@ import {
 
 const SRS_STORAGE_KEY = 'dm_srs_deck_v1';
 const SRS_SUMMARY_LS_KEY = 'dm_srs_summary_v1';
+const SRS_GRAMMAR_SUMMARY_LS_KEY = 'dm_srs_grammar_summary_v1';
 
 const VALID_AXES = new Set(['general', 'survival', 'work']);
 const VALID_SOURCES = new Set([
@@ -27,7 +28,52 @@ const VALID_SOURCES = new Set([
   'photo_ocr',
   'story_word',
   'grammar_lab',
+  'pyramid_lab',
 ]);
+
+const DEFAULT_GRAMMAR_ERROR_SUMMARY = Object.freeze({
+  totalErrors: 0,
+  countsByCategory: {
+    article: 0,
+    word_order: 0,
+    preposition: 0,
+    case_error: 0,
+    modal_verb: 0,
+    passive_voice: 0,
+  },
+});
+
+function computeGrammarErrorSummaryFromCards(cardsMap = {}) {
+  const countsByCategory = { ...DEFAULT_GRAMMAR_ERROR_SUMMARY.countsByCategory };
+  let totalErrors = 0;
+
+  for (const card of Object.values(cardsMap || {})) {
+    if (!card || card.cardType !== 'grammar_error') continue;
+    const rawCat = String(card.grammarErrorMeta?.errorCategory || '').trim().toLowerCase();
+    const occ = Math.max(1, Number(card.grammarErrorMeta?.occurrenceCount) || 1);
+    totalErrors += occ;
+    if (Object.prototype.hasOwnProperty.call(countsByCategory, rawCat)) {
+      countsByCategory[rawCat] += occ;
+    } else if (rawCat === 'artikel' || rawCat === 'gender') {
+      countsByCategory.article += occ;
+    } else if (rawCat === 'syntax' || rawCat === 'satzbau') {
+      countsByCategory.word_order += occ;
+    } else if (rawCat === 'kasus' || rawCat === 'case' || rawCat === 'akkusativ' || rawCat === 'dativ') {
+      countsByCategory.case_error += occ;
+    } else if (rawCat === 'passiv' || rawCat === 'passive') {
+      countsByCategory.passive_voice += occ;
+    } else if (rawCat === 'modal' || rawCat === 'modals') {
+      countsByCategory.modal_verb += occ;
+    } else if (rawCat === 'prepositions' || rawCat === 'praposition' || rawCat === 'praeposition') {
+      countsByCategory.preposition += occ;
+    }
+  }
+
+  return {
+    totalErrors,
+    countsByCategory,
+  };
+}
 
 let deckCache = {
   hydrated: false,
@@ -83,10 +129,12 @@ function safeSetLocalStorage(key, value) {
 
 function dispatchSrsUpdated() {
   const stats = computeSrsStats(deckCache.cards);
+  const grammarSummary = computeGrammarErrorSummaryFromCards(deckCache.cards);
   safeSetLocalStorage(SRS_SUMMARY_LS_KEY, JSON.stringify(stats));
+  safeSetLocalStorage(SRS_GRAMMAR_SUMMARY_LS_KEY, JSON.stringify(grammarSummary));
   try {
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('srsDeckUpdated', { detail: stats }));
+      window.dispatchEvent(new CustomEvent('srsDeckUpdated', { detail: { ...stats, grammarSummary } }));
     }
   } catch {
     // Ignorar en entornos sin window
@@ -280,6 +328,7 @@ export async function resetSrsLocalCache() {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(SRS_SUMMARY_LS_KEY);
+      localStorage.removeItem(SRS_GRAMMAR_SUMMARY_LS_KEY);
     }
   } catch {
     // Ignorar error de localStorage
@@ -631,5 +680,39 @@ export function getSrsStatsSync() {
     dueVocab: 0,
     mastered: 0,
     learning: 0,
+  };
+}
+
+/**
+ * Resumen de errores gramaticales acumulados en el mazo SRS (Puente Gramatical Inteligente).
+ */
+export async function getSrsGrammarErrorSummary() {
+  await hydrateSrsDeck();
+  const summary = computeGrammarErrorSummaryFromCards(deckCache.cards);
+  safeSetLocalStorage(SRS_GRAMMAR_SUMMARY_LS_KEY, JSON.stringify(summary));
+  return summary;
+}
+
+/**
+ * Lectura síncrona del resumen gramatical SRS antes de completar hidratación IDB.
+ */
+export function getSrsGrammarErrorSummarySync() {
+  if (deckCache.hydrated) {
+    return computeGrammarErrorSummaryFromCards(deckCache.cards);
+  }
+  try {
+    const raw = safeGetLocalStorage(SRS_GRAMMAR_SUMMARY_LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && parsed.countsByCategory) {
+        return parsed;
+      }
+    }
+  } catch {
+    // fallback vacío
+  }
+  return {
+    totalErrors: DEFAULT_GRAMMAR_ERROR_SUMMARY.totalErrors,
+    countsByCategory: { ...DEFAULT_GRAMMAR_ERROR_SUMMARY.countsByCategory },
   };
 }

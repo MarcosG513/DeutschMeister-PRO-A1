@@ -9,6 +9,14 @@ import {
   parseLearningProfile,
   serializeLearningProfile,
 } from './learningPathEngine';
+import {
+  DEFAULT_LEARNING_METHOD,
+  DEFAULT_SKILL_PYRAMID_STATE,
+  normalizeLearningMethod,
+  normalizeSkillPyramidState,
+  parseSkillPyramidState,
+  serializeSkillPyramidState,
+} from './skillPyramidEngine';
 
 export const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
   for (let i = 0; i < retries; i++) {
@@ -276,6 +284,8 @@ const metricsCache = {
   goetheScores: {},
   skillPoints: { ...DEFAULT_SKILL_POINTS },
   learningProfile: null,
+  learningMethod: DEFAULT_LEARNING_METHOD,
+  skillPyramidState: null,
 };
 
 let hydrationPromise = null;
@@ -369,6 +379,22 @@ const flushLocalPersist = () => {
           )
         );
       }
+      if (keysToFlush.includes('dm_learning_method')) {
+        writes.push(
+          localforage.setItem(
+            'dm_learning_method',
+            normalizeLearningMethod(metricsCache.learningMethod)
+          )
+        );
+      }
+      if (keysToFlush.includes('dm_skill_pyramid_state') && metricsCache.skillPyramidState) {
+        writes.push(
+          localforage.setItem(
+            'dm_skill_pyramid_state',
+            normalizeSkillPyramidState(metricsCache.skillPyramidState)
+          )
+        );
+      }
       await Promise.all(writes);
     })
     .catch((err) => {
@@ -408,12 +434,32 @@ const pushPedagogyProgressToCloud = async (uid) => {
       completedModules: Array.from(metricsCache.completedModules),
       goetheScores: { ...metricsCache.goetheScores },
       skillPoints: { ...metricsCache.skillPoints },
+      learningMethod: normalizeLearningMethod(metricsCache.learningMethod),
       updatedAt: serverTimestamp(),
     };
     if (metricsCache.learningProfile) {
       payload.learningProfile = normalizeLearningProfile(metricsCache.learningProfile);
     }
-    await setDoc(progressRef, payload, { merge: true });
+    if (metricsCache.skillPyramidState) {
+      payload.skillPyramidState = normalizeSkillPyramidState(metricsCache.skillPyramidState);
+    }
+    try {
+      await setDoc(progressRef, payload, { merge: true });
+    } catch (writeErr) {
+      const codeStr = String(writeErr?.code || '').toLowerCase();
+      const msgStr = String(writeErr?.message || '').toLowerCase();
+      if (
+        (codeStr.includes('permission-denied') || msgStr.includes('permission')) &&
+        ('learningMethod' in payload || 'skillPyramidState' in payload)
+      ) {
+        const legacyPayload = { ...payload };
+        delete legacyPayload.learningMethod;
+        delete legacyPayload.skillPyramidState;
+        await setDoc(progressRef, legacyPayload, { merge: true });
+      } else {
+        throw writeErr;
+      }
+    }
   } catch (err) {
     console.warn('[Metrics Sync] Cloud write deferred/skipped:', err?.message || err);
   }
@@ -447,6 +493,8 @@ const ensureMetricsHydrated = async () => {
         savedTodayActions,
         savedSkillPoints,
         savedLearningProfile,
+        savedLearningMethod,
+        savedSkillPyramidState,
       ] = await Promise.all([
         localforage.getItem('dm_cards_studied'),
         localforage.getItem('dm_completed_modules'),
@@ -457,6 +505,8 @@ const ensureMetricsHydrated = async () => {
         localforage.getItem('dm_today_actions'),
         localforage.getItem('dm_skill_points'),
         localforage.getItem('dm_user_learning_profile'),
+        localforage.getItem('dm_learning_method'),
+        localforage.getItem('dm_skill_pyramid_state'),
       ]);
 
       const initialCards = Array.isArray(savedCards) ? savedCards.filter(Boolean) : [];
@@ -608,6 +658,35 @@ const ensureMetricsHydrated = async () => {
       if (resolvedProfile) {
         safeSetLocalStorage('dm_user_learning_profile', serializeLearningProfile(resolvedProfile));
       }
+
+      // Hidratar learningMethod y skillPyramidState
+      const lsMethod = safeGetLocalStorage('dm_learning_method');
+      const resolvedMethod =
+        lsMethod !== null
+          ? normalizeLearningMethod(lsMethod)
+          : savedLearningMethod !== null && savedLearningMethod !== undefined
+            ? normalizeLearningMethod(savedLearningMethod)
+            : DEFAULT_LEARNING_METHOD;
+      metricsCache.learningMethod = resolvedMethod;
+      if (lsMethod !== null || (savedLearningMethod !== null && savedLearningMethod !== undefined)) {
+        safeSetLocalStorage('dm_learning_method', resolvedMethod);
+      }
+
+      const lsPyramid = parseSkillPyramidState(safeGetLocalStorage('dm_skill_pyramid_state'));
+      const lfPyramid =
+        savedSkillPyramidState && typeof savedSkillPyramidState === 'object'
+          ? normalizeSkillPyramidState(savedSkillPyramidState)
+          : null;
+      let resolvedPyramid = null;
+      if (lsPyramid && lfPyramid) {
+        resolvedPyramid = lsPyramid.updatedAt >= lfPyramid.updatedAt ? lsPyramid : lfPyramid;
+      } else {
+        resolvedPyramid = lsPyramid || lfPyramid || null;
+      }
+      metricsCache.skillPyramidState = resolvedPyramid;
+      if (resolvedPyramid) {
+        safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(resolvedPyramid));
+      }
       safeSetLocalStorage('dm_study_dates', JSON.stringify(Array.from(metricsCache.studyDates)));
       safeSetLocalStorage('dm_today_actions', JSON.stringify({ date: todayStr, count: mergedTodayCount }));
       safeSetLocalStorage('dm_skill_points', JSON.stringify(mergedSkills));
@@ -703,7 +782,9 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
         metricsCache.completedModules.size > 0 ||
         Object.keys(metricsCache.goetheScores).length > 0 ||
         Object.values(metricsCache.skillPoints).some((v) => v > 0) ||
-        Boolean(metricsCache.learningProfile);
+        Boolean(metricsCache.learningProfile) ||
+        metricsCache.learningMethod !== DEFAULT_LEARNING_METHOD ||
+        Boolean(metricsCache.skillPyramidState);
       if (hasLocalData) {
         cloudSyncQueue = cloudSyncQueue.then(() => pushPedagogyProgressToCloud(uid));
       }
@@ -868,6 +949,42 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
       dirtyLocalKeys.push('dm_user_learning_profile');
       dispatchMetricEvent('learningProfileUpdated', { learningProfile: { ...cloudProfileRaw } });
     } else if (localProfile && (!cloudProfileRaw || localProfile.updatedAt > cloudProfileRaw.updatedAt)) {
+      cloudNeedsUpdate = true;
+    }
+
+    // 7. Merge skillPyramidState via Last-Write-Wins (updatedAt)
+    const cloudPyramidRaw =
+      cloud.skillPyramidState && typeof cloud.skillPyramidState === 'object'
+        ? normalizeSkillPyramidState(cloud.skillPyramidState)
+        : null;
+    const localPyramid = metricsCache.skillPyramidState
+      ? normalizeSkillPyramidState(metricsCache.skillPyramidState)
+      : null;
+
+    let pyramidCloudWon = false;
+    if (cloudPyramidRaw && (!localPyramid || cloudPyramidRaw.updatedAt > localPyramid.updatedAt)) {
+      metricsCache.skillPyramidState = cloudPyramidRaw;
+      safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(cloudPyramidRaw));
+      dirtyLocalKeys.push('dm_skill_pyramid_state');
+      dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: { ...cloudPyramidRaw } });
+      pyramidCloudWon = true;
+    } else if (localPyramid && (!cloudPyramidRaw || localPyramid.updatedAt > cloudPyramidRaw.updatedAt)) {
+      cloudNeedsUpdate = true;
+    }
+
+    // 8. Merge learningMethod
+    const cloudMethodRaw =
+      cloud.learningMethod === 'official_cefr' || cloud.learningMethod === 'skill_pyramid'
+        ? normalizeLearningMethod(cloud.learningMethod)
+        : null;
+    const hasLocalMethod = safeGetLocalStorage('dm_learning_method') !== null;
+    const localMethod = normalizeLearningMethod(metricsCache.learningMethod);
+    if (cloudMethodRaw && (!hasLocalMethod || pyramidCloudWon) && cloudMethodRaw !== localMethod) {
+      metricsCache.learningMethod = cloudMethodRaw;
+      safeSetLocalStorage('dm_learning_method', cloudMethodRaw);
+      dirtyLocalKeys.push('dm_learning_method');
+      dispatchMetricEvent('learningMethodUpdated', { learningMethod: cloudMethodRaw });
+    } else if (hasLocalMethod && cloudMethodRaw !== localMethod) {
       cloudNeedsUpdate = true;
     }
 
@@ -1048,6 +1165,96 @@ export const saveLearningProfile = async (partialOrFull = {}) => {
   } catch (err) {
     console.warn('Error guardando perfil de aprendizaje:', err);
     return normalizeLearningProfile({ ...DEFAULT_LEARNING_PROFILE, ...partialOrFull, updatedAt: Date.now() });
+  }
+};
+
+export const getLearningMethodSync = () => {
+  if (metricsCache.hydrated) {
+    return normalizeLearningMethod(metricsCache.learningMethod);
+  }
+  const lsMethod = safeGetLocalStorage('dm_learning_method');
+  return lsMethod !== null
+    ? normalizeLearningMethod(lsMethod)
+    : normalizeLearningMethod(metricsCache.learningMethod);
+};
+
+export const getLearningMethod = async () => {
+  try {
+    await ensureMetricsHydrated();
+    return normalizeLearningMethod(metricsCache.learningMethod);
+  } catch {
+    return getLearningMethodSync();
+  }
+};
+
+export const saveLearningMethod = async (nextMethod) => {
+  const normalized = normalizeLearningMethod(nextMethod);
+  try {
+    await ensureMetricsHydrated();
+    metricsCache.learningMethod = normalized;
+    safeSetLocalStorage('dm_learning_method', normalized);
+    scheduleLocalPersist(['dm_learning_method']);
+    scheduleCloudSync();
+    dispatchMetricEvent('learningMethodUpdated', { learningMethod: normalized });
+    return normalized;
+  } catch (err) {
+    console.warn('Error guardando método de aprendizaje:', err);
+    safeSetLocalStorage('dm_learning_method', normalized);
+    return normalized;
+  }
+};
+
+export const getSkillPyramidStateSync = () => {
+  if (metricsCache.skillPyramidState) {
+    return normalizeSkillPyramidState(metricsCache.skillPyramidState);
+  }
+  const lsParsed = parseSkillPyramidState(safeGetLocalStorage('dm_skill_pyramid_state'));
+  return lsParsed || normalizeSkillPyramidState(DEFAULT_SKILL_PYRAMID_STATE);
+};
+
+export const getSkillPyramidState = async () => {
+  try {
+    await ensureMetricsHydrated();
+    if (metricsCache.skillPyramidState) {
+      return normalizeSkillPyramidState(metricsCache.skillPyramidState);
+    }
+    const lsParsed = parseSkillPyramidState(safeGetLocalStorage('dm_skill_pyramid_state'));
+    return lsParsed || null;
+  } catch {
+    return parseSkillPyramidState(safeGetLocalStorage('dm_skill_pyramid_state'));
+  }
+};
+
+export const saveSkillPyramidState = async (partialOrFull = {}) => {
+  try {
+    await ensureMetricsHydrated();
+    const base =
+      metricsCache.skillPyramidState ||
+      parseSkillPyramidState(safeGetLocalStorage('dm_skill_pyramid_state')) ||
+      DEFAULT_SKILL_PYRAMID_STATE;
+    const mergedLevels =
+      partialOrFull?.levels && typeof partialOrFull.levels === 'object'
+        ? { ...(base.levels || DEFAULT_SKILL_PYRAMID_STATE.levels), ...partialOrFull.levels }
+        : { ...(base.levels || DEFAULT_SKILL_PYRAMID_STATE.levels) };
+    const merged = normalizeSkillPyramidState({
+      ...base,
+      ...partialOrFull,
+      levels: mergedLevels,
+      updatedAt: Date.now(),
+    });
+    metricsCache.skillPyramidState = merged;
+    safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(merged));
+    scheduleLocalPersist(['dm_skill_pyramid_state']);
+    scheduleCloudSync();
+    dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: { ...merged } });
+    return merged;
+  } catch (err) {
+    console.warn('Error guardando estado de pirámide:', err);
+    return normalizeSkillPyramidState({
+      ...DEFAULT_SKILL_PYRAMID_STATE,
+      ...partialOrFull,
+      updatedAt: Date.now(),
+    });
   }
 };
 
@@ -1328,6 +1535,8 @@ export const resetLocalUserCaches = async () => {
   metricsCache.goetheScores = {};
   metricsCache.skillPoints = { ...DEFAULT_SKILL_POINTS };
   metricsCache.learningProfile = null;
+  metricsCache.learningMethod = DEFAULT_LEARNING_METHOD;
+  metricsCache.skillPyramidState = null;
 
   const lsKeys = [
     'dm_study_streak',
@@ -1342,6 +1551,8 @@ export const resetLocalUserCaches = async () => {
     'deutschmeister_unlocked',
     'dm_last_activity',
     'dm_user_learning_profile',
+    'dm_learning_method',
+    'dm_skill_pyramid_state',
     'dm_quiz_streak',
     'dm_quiz_best_streak',
     'dm_driving_progress_v1',
@@ -1372,6 +1583,8 @@ export const resetLocalUserCaches = async () => {
     'dm_today_actions',
     'dm_skill_points',
     'dm_user_learning_profile',
+    'dm_learning_method',
+    'dm_skill_pyramid_state',
     'dm_driving_progress_v1',
   ];
   try {
@@ -1385,6 +1598,8 @@ export const resetLocalUserCaches = async () => {
   dispatchMetricEvent('skillActivityUpdated', { skillPoints: { ...DEFAULT_SKILL_POINTS } });
   dispatchMetricEvent('studyActivityUpdated', { streak: 0 });
   dispatchMetricEvent('learningProfileUpdated', { learningProfile: null });
+  dispatchMetricEvent('learningMethodUpdated', { learningMethod: DEFAULT_LEARNING_METHOD });
+  dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: null });
 };
 
 

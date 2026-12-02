@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -15,6 +15,7 @@ import {
   GitBranch,
   GraduationCap,
   Headphones,
+  Layers,
   LayoutGrid,
   Link2,
   List,
@@ -36,6 +37,8 @@ import {
   computeStageProgress,
   getRecommendedNextStep,
 } from '../utils/learningPathEngine';
+
+const SkillPyramidHub = lazy(() => import('./SkillPyramidHub'));
 
 const EXPLORER_TABS = [
   { id: 'chapters', labelPrefix: 'Capítulos', icon: BookOpen },
@@ -103,6 +106,15 @@ function HomeDashboard({
   learningProfile = null,
   completedModuleIds = [],
   studiedCardIds = [],
+  learningMethod = 'official_cefr',
+  onChangeLearningMethod,
+  pyramidState = null,
+  pyramidMetrics = null,
+  grammarBridge = null,
+  onChangePyramidSpecialty,
+  onLaunchPyramidAction,
+  onManualValidatePyramidStep,
+  onOpenPyramidDiagnostic,
   onOpenOnboarding,
   onStartSrsReview,
   onOpenChapter,
@@ -285,9 +297,71 @@ function HomeDashboard({
   };
 
   const activeLevel = learningProfile?.startingLevel || 'A1';
+  const isPyramidMethod = learningMethod === 'skill_pyramid';
 
   return (
     <div className="space-y-8 pb-6 animate-in fade-in duration-300">
+      {/* Selector Dual de Método (Plan Oficial A1-B1 | Pirámide 5 Habilidades) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-2 sm:px-3 sm:py-2.5 shadow-xs">
+        <div className="text-xs font-extrabold text-slate-600 px-1">
+          Método de aprendizaje:
+        </div>
+        <div
+          role="group"
+          aria-label="Selector de método de aprendizaje"
+          className="grid grid-cols-2 sm:inline-flex gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200"
+        >
+          <button
+            type="button"
+            aria-pressed={!isPyramidMethod}
+            onClick={() => onChangeLearningMethod?.('official_cefr')}
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              !isPyramidMethod
+                ? 'bg-white text-indigo-700 shadow-xs border border-slate-200'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GraduationCap size={16} aria-hidden="true" />
+            <span>Plan Oficial A1–B1</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={isPyramidMethod}
+            onClick={() => onChangeLearningMethod?.('skill_pyramid')}
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
+              isPyramidMethod
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Layers size={16} aria-hidden="true" />
+            <span>Pirámide 5 Habilidades</span>
+          </button>
+        </div>
+      </div>
+
+      {isPyramidMethod ? (
+        <Suspense
+          fallback={
+            <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center text-sm font-bold text-slate-500">
+              Cargando Pirámide de 5 Habilidades...
+            </div>
+          }
+        >
+          <SkillPyramidHub
+            pyramidState={pyramidState}
+            pyramidMetrics={pyramidMetrics}
+            grammarBridge={grammarBridge}
+            srsStats={srsStats}
+            onChangeSpecialty={onChangePyramidSpecialty}
+            onLaunchAction={onLaunchPyramidAction}
+            onManualValidateStep={onManualValidatePyramidStep}
+            onOpenDiagnostic={onOpenPyramidDiagnostic}
+            onStartSrsReview={onStartSrsReview}
+          />
+        </Suspense>
+      ) : (
+        <>
       {/* =====================================================================
           BLOQUE 1: HERO PERSONALIZADO + SIGUIENTE ACCIÓN INTELIGENTE
       ====================================================================== */}
@@ -1211,6 +1285,8 @@ function HomeDashboard({
           ))}
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 }

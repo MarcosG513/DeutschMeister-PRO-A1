@@ -9,6 +9,10 @@ import {
   DEFAULT_LEARNING_PROFILE,
   normalizeLearningProfile,
 } from '../src/utils/learningPathEngine.js';
+import {
+  DEFAULT_SKILL_PYRAMID_STATE,
+  normalizeSkillPyramidState,
+} from '../src/utils/skillPyramidEngine.js';
 
 const traverse = traverseModule.default || traverseModule;
 const __filename = fileURLToPath(import.meta.url);
@@ -211,6 +215,9 @@ test('A1-B1 educational and diagnostic modules contain zero outdoor solar roof t
     'src/data/pedagogicalToolsData.js',
     'src/data/diagnosticQuestions.js',
     'src/data/goetheWritingScenarios.js',
+    'src/utils/skillPyramidEngine.js',
+    'src/components/SkillPyramidHub.jsx',
+    'src/components/PyramidDiagnosticModal.jsx',
   ];
 
   for (const relPath of auditedFiles) {
@@ -280,4 +287,28 @@ test('firestore.rules and helpers.js match learningProfile 7-key contract and gr
   assert.match(rulesText, /'learningProfile'\s+in\s+data|!'learningProfile'|\('learningProfile'\s+in\s+data\)/);
   assert.match(rulesText, /'grammar_lab'/);
   assert.match(helpersText, /payload\.learningProfile\s*=\s*normalizeLearningProfile/);
+});
+
+test('firestore.rules and helpers.js match skillPyramidState 12-key contract and pyramid_lab SRS source', () => {
+  const rulesText = fs.readFileSync(path.join(REPO_ROOT, 'firestore.rules'), 'utf8');
+  const helpersText = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/helpers.js'), 'utf8');
+
+  const pyramidKeys = Object.keys(normalizeSkillPyramidState(DEFAULT_SKILL_PYRAMID_STATE));
+  assert.equal(pyramidKeys.length, 12);
+
+  const fnMatch = rulesText.match(/function\s+isValidSkillPyramidStateMap\s*\([\s\S]*?\n\s*\}/);
+  assert.ok(fnMatch, 'firestore.rules must define isValidSkillPyramidStateMap');
+  for (const key of pyramidKeys) {
+    assert.ok(
+      fnMatch[0].includes(`'${key}'`),
+      `firestore.rules isValidSkillPyramidStateMap must explicitly validate "${key}"`
+    );
+  }
+
+  assert.match(rulesText, /function\s+isValidLearningMethod\s*\(/);
+  assert.match(rulesText, /'learningMethod'/);
+  assert.match(rulesText, /'skillPyramidState'/);
+  assert.match(rulesText, /'pyramid_lab'/);
+  assert.match(helpersText, /payload\.skillPyramidState\s*=\s*normalizeSkillPyramidState/);
+  assert.match(helpersText, /permission-denied/);
 });

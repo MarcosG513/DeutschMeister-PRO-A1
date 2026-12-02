@@ -17,6 +17,9 @@ import {
   getLearningProfile,
   getLearningProfileSync,
   saveLearningProfile,
+  getLearningMethod,
+  getLearningMethodSync,
+  saveLearningMethod,
   getStreakSummary,
   getStreakSummarySync,
   getSkillProgressSummary,
@@ -36,7 +39,7 @@ import {
 
 const AVATARS = ['🦊', '🦉', '🐼', '🦁', '🐯', '🐸', '🦄', '🦖', '🚀', '👑', '⚡', '🎓'];
 
-const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, studiedCardsCount, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding }) => {
+const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, studiedCardsCount, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding, onOpenPyramidDiagnostic }) => {
   const isAdminUser = passedIsAdmin === true || accessRole === 'admin';
   const resolvedTotalCardsCount = useMemo(() => {
     const provided = Number(totalCardsCount);
@@ -62,6 +65,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
   const [studiedCount, setStudiedCount] = useState(studiedCardsCount || unlockedCardsCount || 0);
   const [completedModulesCount, setCompletedModulesCount] = useState(0);
   const [learningProfile, setLearningProfile] = useState(() => getLearningProfileSync());
+  const [learningMethod, setLearningMethod] = useState(() => getLearningMethodSync());
   const [isSyncingMedia, setIsSyncingMedia] = useState(false);
   const [mediaSyncProgress, setMediaSyncProgress] = useState(null);
   const [lastMediaSync, setLastMediaSync] = useState(null);
@@ -112,16 +116,18 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
         ).length;
         setCompletedModulesCount(filteredCompletedCount);
 
-        const [curSummary, curSkills, curSrs, curLp] = await Promise.all([
+        const [curSummary, curSkills, curSrs, curLp, curMethod] = await Promise.all([
           getStreakSummary(),
           getSkillProgressSummary(Math.max(curStudied, studiedCardsCount || 0), resolvedTotalCardsCount),
           getSrsStats(),
           getLearningProfile(),
+          getLearningMethod(),
         ]);
         if (curSummary) setStreakSummary(curSummary);
         if (curSkills) setSkillProgress(curSkills);
         if (curSrs) setSrsStats(curSrs);
         if (curLp) setLearningProfile(curLp);
+        if (curMethod) setLearningMethod(curMethod);
       } catch (loadErr) {
         console.error("Error cargando datos de gamificación:", loadErr);
       }
@@ -135,6 +141,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     window.addEventListener('skillActivityUpdated', loadGamificationData);
     window.addEventListener('srsDeckUpdated', loadGamificationData);
     window.addEventListener('learningProfileUpdated', loadGamificationData);
+    window.addEventListener('learningMethodUpdated', loadGamificationData);
 
     return () => {
       window.removeEventListener('studyActivityUpdated', loadGamificationData);
@@ -143,6 +150,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
       window.removeEventListener('skillActivityUpdated', loadGamificationData);
       window.removeEventListener('srsDeckUpdated', loadGamificationData);
       window.removeEventListener('learningProfileUpdated', loadGamificationData);
+      window.removeEventListener('learningMethodUpdated', loadGamificationData);
     };
   }, [studiedCardsCount, resolvedTotalCardsCount, validCurriculumIds]);
 
@@ -710,18 +718,61 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                     <option value="handsfree">Estudio al volante (Fahrmodus)</option>
                   </select>
                 </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                    Método de Inicio
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'official_cefr', label: 'Plan Oficial A1–B1' },
+                      { id: 'skill_pyramid', label: 'Pirámide 5 Habilidades' },
+                    ].map((opt) => {
+                      const active = learningMethod === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={async () => {
+                            const updated = await saveLearningMethod(opt.id);
+                            setLearningMethod(updated);
+                          }}
+                          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-black border transition cursor-pointer ${
+                            active
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              {typeof onOpenOnboarding === 'function' && (
-                <button
-                  type="button"
-                  onClick={() => onOpenOnboarding()}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black rounded-xl border border-amber-300 transition cursor-pointer"
-                >
-                  <Sparkles size={15} />
-                  <span>Repetir diagnóstico rápido (5 preguntas)</span>
-                </button>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {typeof onOpenOnboarding === 'function' && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenOnboarding()}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black rounded-xl border border-amber-300 transition cursor-pointer"
+                  >
+                    <Sparkles size={15} />
+                    <span>Repetir diagnóstico rápido (5 preguntas)</span>
+                  </button>
+                )}
+                {typeof onOpenPyramidDiagnostic === 'function' && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPyramidDiagnostic()}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-950 text-xs font-black rounded-xl border border-indigo-200 transition cursor-pointer"
+                  >
+                    <Compass size={15} />
+                    <span>Repetir diagnóstico Pirámide (5 habilidades)</span>
+                  </button>
+                )}
+              </div>
             </section>
 
             {/* Panel de Administración Zero-Trust (Exclusivo role === 'admin') */}

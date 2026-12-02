@@ -73,6 +73,8 @@ rules_version = '2';
 //   - todayActionsCount: number (optional, 0..10000)
 //   - skillPoints: map (optional, max 10 keys; speaking/listening/writing/reading 0..1000000)
 //   - learningProfile: map | null (optional, 7 keys: startingLevel, goal, onboardingCompleted, skipped, diagnosticScore, recommendedLevel, updatedAt)
+//   - learningMethod: string (optional, enum: 'official_cefr' | 'skill_pyramid')
+//   - skillPyramidState: map (optional, max 12 keys: levels, technicalSpecialty, diagnosticCompleted, diagnosticSkipped, manualValidations, completedMissions, transcriptionMinutes, shadowingSessions, serializedEpisodesRead, longEssaysCompleted, readAloudSessions, updatedAt)
 //   - updatedAt: timestamp (optional)
 //
 // Subcollection: artifacts/{appId}/users/{userId}/srsCards/{cardId}
@@ -83,7 +85,7 @@ rules_version = '2';
 //   - audioDe: string | null (optional, max 300 chars)
 //   - translationEs: string | null (optional, max 500 chars)
 //   - axis: string (optional, enum: 'general' | 'survival' | 'work')
-//   - source: string (optional, enum: 'flashcard' | 'quiz' | 'podcast' | 'dialogue' | 'roleplay' | 'tutor_chat' | 'voice_call' | 'photo_ocr' | 'story_word' | 'grammar_lab')
+//   - source: string (optional, enum: 'flashcard' | 'quiz' | 'podcast' | 'dialogue' | 'roleplay' | 'tutor_chat' | 'voice_call' | 'photo_ocr' | 'story_word' | 'grammar_lab' | 'pyramid_lab')
 //   - sourceRef: string | null (optional, max 160 chars)
 //   - grammarErrorMeta: map | null (optional, max 10 keys)
 //   - state: string (required, enum: 'new' | 'learning' | 'review' | 'relearning')
@@ -342,6 +344,71 @@ service cloud.firestore {
         && lp.updatedAt >= 0;
     }
 
+    function isValidLearningMethod(m) {
+      return m is string && (m == 'official_cefr' || m == 'skill_pyramid');
+    }
+
+    function isValidPyramidLevelsMap(lv) {
+      return lv is map
+        && lv.keys().hasOnly([
+          'vocabulary', 'reading', 'listening', 'writing', 'speaking'
+        ])
+        && lv.keys().hasAll([
+          'vocabulary', 'reading', 'listening', 'writing', 'speaking'
+        ])
+        && lv.vocabulary is int && lv.vocabulary >= 1 && lv.vocabulary <= 3
+        && lv.reading is int && lv.reading >= 1 && lv.reading <= 5
+        && lv.listening is int && lv.listening >= 1 && lv.listening <= 4
+        && lv.writing is int && lv.writing >= 1 && lv.writing <= 5
+        && lv.speaking is int && lv.speaking >= 1 && lv.speaking <= 4;
+    }
+
+    function isValidSkillPyramidStateMap(sp) {
+      return sp is map
+        && sp.keys().hasOnly([
+          'levels', 'technicalSpecialty', 'diagnosticCompleted',
+          'diagnosticSkipped', 'manualValidations', 'completedMissions',
+          'transcriptionMinutes', 'shadowingSessions',
+          'serializedEpisodesRead', 'longEssaysCompleted',
+          'readAloudSessions', 'updatedAt'
+        ])
+        && (!('levels' in sp) || isValidPyramidLevelsMap(sp.levels))
+        && (!('technicalSpecialty' in sp)
+            || (sp.technicalSpecialty is string
+                && sp.technicalSpecialty in [
+                  'elektro_solar', 'auto_stvo', 'post_bank',
+                  'gesundheit', 'schule_beruf', 'it_digital'
+                ]))
+        && (!('diagnosticCompleted' in sp) || sp.diagnosticCompleted is bool)
+        && (!('diagnosticSkipped' in sp) || sp.diagnosticSkipped is bool)
+        && (!('manualValidations' in sp)
+            || (sp.manualValidations is list && sp.manualValidations.size() <= 25))
+        && (!('completedMissions' in sp)
+            || (sp.completedMissions is list && sp.completedMissions.size() <= 50))
+        && (!('transcriptionMinutes' in sp)
+            || (sp.transcriptionMinutes is number
+                && sp.transcriptionMinutes >= 0
+                && sp.transcriptionMinutes <= 100000))
+        && (!('shadowingSessions' in sp)
+            || (sp.shadowingSessions is number
+                && sp.shadowingSessions >= 0
+                && sp.shadowingSessions <= 100000))
+        && (!('serializedEpisodesRead' in sp)
+            || (sp.serializedEpisodesRead is number
+                && sp.serializedEpisodesRead >= 0
+                && sp.serializedEpisodesRead <= 10000))
+        && (!('longEssaysCompleted' in sp)
+            || (sp.longEssaysCompleted is number
+                && sp.longEssaysCompleted >= 0
+                && sp.longEssaysCompleted <= 10000))
+        && (!('readAloudSessions' in sp)
+            || (sp.readAloudSessions is number
+                && sp.readAloudSessions >= 0
+                && sp.readAloudSessions <= 100000))
+        && (!('updatedAt' in sp)
+            || (sp.updatedAt is number && sp.updatedAt >= 0));
+    }
+
     function isValidPedagogyDoc() {
       let data = request.resource.data;
       return isValidPayloadSize()
@@ -351,7 +418,7 @@ service cloud.firestore {
           'completedModules', 'goetheScores',
           'favoriteStories', 'learnedStories', 'savedStoryWords',
           'studyDates', 'todayActionsDate', 'todayActionsCount', 'skillPoints',
-          'learningProfile', 'updatedAt'
+          'learningProfile', 'learningMethod', 'skillPyramidState', 'updatedAt'
         ])
         && (!('studyStreak' in data)
             || (data.studyStreak is number
@@ -386,6 +453,10 @@ service cloud.firestore {
         && (!('learningProfile' in data)
             || data.learningProfile == null
             || isValidLearningProfileMap(data.learningProfile))
+        && (!('learningMethod' in data)
+            || isValidLearningMethod(data.learningMethod))
+        && (!('skillPyramidState' in data)
+            || isValidSkillPyramidStateMap(data.skillPyramidState))
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
@@ -425,7 +496,8 @@ service cloud.firestore {
                 && data.source in [
                   'flashcard', 'quiz', 'podcast', 'dialogue',
                   'roleplay', 'tutor_chat', 'voice_call',
-                  'photo_ocr', 'story_word', 'grammar_lab'
+                  'photo_ocr', 'story_word', 'grammar_lab',
+                  'pyramid_lab'
                 ]))
         && (!('sourceRef' in data)
             || data.sourceRef == null

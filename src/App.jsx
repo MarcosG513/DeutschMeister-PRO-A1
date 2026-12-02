@@ -26,6 +26,12 @@ import {
   getLearningProfile,
   getLearningProfileSync,
   saveLearningProfile,
+  getLearningMethod,
+  getLearningMethodSync,
+  saveLearningMethod,
+  getSkillPyramidState,
+  getSkillPyramidStateSync,
+  saveSkillPyramidState,
   getStreakSummary,
   getStreakSummarySync,
   getSkillProgressSummary,
@@ -35,7 +41,21 @@ import {
   splitGermanTitle,
   splitParentheticalText,
 } from './utils/helpers';
-import { syncSrsDeckFromCloud, getSrsStats, getSrsStatsSync, resetSrsLocalCache } from './services/srsBridgeService';
+import {
+  syncSrsDeckFromCloud,
+  getSrsStats,
+  getSrsStatsSync,
+  getSrsGrammarErrorSummary,
+  getSrsGrammarErrorSummarySync,
+  resetSrsLocalCache,
+} from './services/srsBridgeService';
+import {
+  computePyramidMetrics,
+  computeGrammarBridgeRecommendations,
+  validateAndAdvanceSkillStep,
+  classifyWordVocabularyTier,
+  getTechnicalSpecialtyById,
+} from './utils/skillPyramidEngine';
 import { playGermanAudio, stopCurrentAudio } from './services/aiAudioService';
 import { readSseJsonStream } from './utils/sseStreamReader';
 import { API_ENDPOINTS } from './config/apiEndpoints';
@@ -49,6 +69,7 @@ const Profile = lazy(() => import('./components/Profile'));
 const DrivingMode = lazy(() => import('./components/DrivingMode'));
 const StoryModal = lazy(() => import('./components/StoryModal'));
 const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
+const PyramidDiagnosticModal = lazy(() => import('./components/PyramidDiagnosticModal'));
 const VerbPrepositionTrainer = lazy(() => import('./components/VerbPrepositionTrainer'));
 const SyntaxTransformLab = lazy(() => import('./components/SyntaxTransformLab'));
 const ReadingComprehension = lazy(() => import('./components/ReadingComprehension'));
@@ -109,6 +130,13 @@ export default function App() {
   const [tutorNotice, setTutorNotice] = useState(null);
   const [tutorInitialMode, setTutorInitialMode] = useState('tutor');
   const [phaseBannerNotice, setPhaseBannerNotice] = useState(null);
+  const [learningMethod, setLearningMethod] = useState(() => getLearningMethodSync());
+  const [skillPyramidState, setSkillPyramidState] = useState(() => getSkillPyramidStateSync());
+  const [srsGrammarErrorSummary, setSrsGrammarErrorSummary] = useState(() =>
+    getSrsGrammarErrorSummarySync()
+  );
+  const [isPyramidDiagnosticOpen, setIsPyramidDiagnosticOpen] = useState(false);
+  const [vocabTierFilter, setVocabTierFilter] = useState(null);
   const returnToHomeRef = useRef(false);
   const isChatLoadingRef = useRef(false);
   const chatAbortRef = useRef(null);
@@ -142,6 +170,7 @@ export default function App() {
     returnToHomeRef.current = false;
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
+    setVocabTierFilter(null);
     setQuizInitialScope('chapter');
     setSearchTerm("");
     setViewMode("flashcards");
@@ -152,6 +181,7 @@ export default function App() {
   const handleExitToOrigin = useCallback(() => {
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
+    setVocabTierFilter(null);
     setQuizInitialScope('chapter');
     setViewMode("flashcards");
     if (returnToHomeRef.current) {
@@ -166,6 +196,7 @@ export default function App() {
     if (isHomeOpen) returnToHomeRef.current = true;
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
+    setVocabTierFilter(null);
     setSearchTerm("");
     setActiveChapterId(target.id);
     setSelectedCategory("Todas");
@@ -280,6 +311,122 @@ export default function App() {
     onboardingDismissedThisSessionRef.current = true;
     setIsOnboardingOpen(false);
   }, []);
+
+  const handleChangeLearningMethod = async (nextMethod) => {
+    const savedMethod = await saveLearningMethod(nextMethod);
+    setLearningMethod(savedMethod);
+    if (
+      savedMethod === 'skill_pyramid' &&
+      !skillPyramidState?.diagnosticCompleted &&
+      !skillPyramidState?.diagnosticSkipped
+    ) {
+      setIsPyramidDiagnosticOpen(true);
+    }
+  };
+
+  const handleChangePyramidSpecialty = async (specialtyId) => {
+    const saved = await saveSkillPyramidState({ technicalSpecialty: specialtyId });
+    setSkillPyramidState(saved);
+  };
+
+  const handleManualValidatePyramidStep = async (skillId, stepLevel) => {
+    const nextState = validateAndAdvanceSkillStep(skillPyramidState, skillId, stepLevel);
+    const saved = await saveSkillPyramidState(nextState);
+    setSkillPyramidState(saved);
+  };
+
+  const handleCompletePyramidDiagnostic = async (nextState) => {
+    const saved = await saveSkillPyramidState(nextState);
+    setSkillPyramidState(saved);
+    setIsPyramidDiagnosticOpen(false);
+  };
+
+  const handleSkipPyramidDiagnostic = async () => {
+    const saved = await saveSkillPyramidState({
+      diagnosticSkipped: true,
+      diagnosticCompleted: false,
+    });
+    setSkillPyramidState(saved);
+    setIsPyramidDiagnosticOpen(false);
+  };
+
+  const handleLaunchPyramidAction = (step) => {
+    if (!step) return;
+    if (step.actionType === 'flashcards_tier') {
+      const tier = Number(step.preset?.tier || 1);
+      const specialtyId = skillPyramidState?.technicalSpecialty || 'elektro_solar';
+      const spec = getTechnicalSpecialtyById(specialtyId);
+      const label =
+        tier === 1
+          ? 'Pirámide · Escalón 1 (1,000 PMI)'
+          : tier === 2
+            ? 'Pirámide · Escalón 2 (2,000 PMI)'
+            : `Pirámide · Escalón 3 (${spec.shortLabel})`;
+      if (isHomeOpen) returnToHomeRef.current = true;
+      setActivePresentationId(null);
+      setActiveStudyPlanId(null);
+      setSearchTerm('');
+      setSelectedCategory('Todas');
+      if (tier === 3 && spec.chapterIds?.[0]) {
+        setActiveChapterId(spec.chapterIds[0]);
+      }
+      setVocabTierFilter({ tier, specialtyId, label });
+      setViewMode('flashcards');
+      setIsHomeOpen(false);
+      setIsMenuOpen(false);
+      setPhaseBannerNotice(null);
+      return;
+    }
+
+    if (step.actionType === 'studyPlan') {
+      handleOpenStudyPlan(step.targetId);
+      return;
+    }
+
+    if (step.actionType === 'special') {
+      handleOpenSpecialView(step.targetId);
+      return;
+    }
+
+    if (step.actionType === 'pyramid_tool') {
+      const companionMap = {
+        transcription: 'phrase',
+        serialized_book: 'reading',
+        long_essay: 'reading',
+        read_aloud: 'podcast',
+        shadowing: 'podcast',
+        real_missions: 'roleplay',
+      };
+      const companionView = companionMap[step.targetId] || 'reading';
+      handleOpenSpecialView(companionView);
+      setPhaseBannerNotice(
+        'Herramienta dedicada de la Pirámide programada para Fase 2. Mientras tanto, practica aquí y valida tu progreso cuando estés listo.'
+      );
+    }
+  };
+
+  const pyramidMetrics = useMemo(
+    () =>
+      computePyramidMetrics({
+        pyramidState: skillPyramidState,
+        studiedCardIds,
+        chapters,
+        srsStats,
+        skillPoints: {
+          speaking: skillProgress?.speaking?.points || 0,
+          listening: skillProgress?.listening?.points || 0,
+          writing: skillProgress?.writing?.points || 0,
+          reading: skillProgress?.reading?.points || 0,
+        },
+        completedModuleIds,
+      }),
+    [skillPyramidState, studiedCardIds, srsStats, skillProgress, completedModuleIds]
+  );
+
+  const grammarBridge = useMemo(
+    () => computeGrammarBridgeRecommendations(srsGrammarErrorSummary),
+    [srsGrammarErrorSummary]
+  );
 
   const [storyState, setStoryState] = useState({
     isOpen: false,
@@ -527,13 +674,26 @@ export default function App() {
           ? explicitStudiedCount
           : await getStudiedCardsCount();
       setStudiedCardsCount(curCount);
-      const [nextStreak, nextSkills, nextSrs, nextStudiedIds, nextCompletedIds, nextProfile] = await Promise.all([
+      const [
+        nextStreak,
+        nextSkills,
+        nextSrs,
+        nextStudiedIds,
+        nextCompletedIds,
+        nextProfile,
+        nextMethod,
+        nextPyramid,
+        nextGrammarSummary,
+      ] = await Promise.all([
         getStreakSummary(),
         getSkillProgressSummary(curCount, totalUniqueCardsCount),
         getSrsStats(),
         getStudiedCardIds(),
         getCompletedModuleIds(),
         getLearningProfile(),
+        getLearningMethod(),
+        getSkillPyramidState(),
+        getSrsGrammarErrorSummary(),
       ]);
       if (nextStreak) setStreakSummary(nextStreak);
       if (nextSkills) setSkillProgress(nextSkills);
@@ -541,6 +701,9 @@ export default function App() {
       if (Array.isArray(nextStudiedIds)) setStudiedCardIds(nextStudiedIds);
       if (Array.isArray(nextCompletedIds)) setCompletedModuleIds(nextCompletedIds);
       if (nextProfile) setLearningProfile(nextProfile);
+      if (nextMethod) setLearningMethod(nextMethod);
+      if (nextPyramid) setSkillPyramidState(nextPyramid);
+      if (nextGrammarSummary) setSrsGrammarErrorSummary(nextGrammarSummary);
     };
     const handleStudied = (e) => {
       refreshTelemetry(e?.detail?.count);
@@ -548,6 +711,20 @@ export default function App() {
     const handleLearningProfileUpdated = (e) => {
       if (e?.detail?.learningProfile) {
         setLearningProfile(e.detail.learningProfile);
+      } else {
+        refreshTelemetry();
+      }
+    };
+    const handleLearningMethodUpdated = (e) => {
+      if (e?.detail?.learningMethod) {
+        setLearningMethod(e.detail.learningMethod);
+      } else {
+        refreshTelemetry();
+      }
+    };
+    const handleSkillPyramidUpdated = (e) => {
+      if (e?.detail?.skillPyramidState) {
+        setSkillPyramidState(e.detail.skillPyramidState);
       } else {
         refreshTelemetry();
       }
@@ -562,6 +739,8 @@ export default function App() {
     window.addEventListener('skillActivityUpdated', handleGeneralTelemetry);
     window.addEventListener('srsDeckUpdated', handleGeneralTelemetry);
     window.addEventListener('learningProfileUpdated', handleLearningProfileUpdated);
+    window.addEventListener('learningMethodUpdated', handleLearningMethodUpdated);
+    window.addEventListener('skillPyramidUpdated', handleSkillPyramidUpdated);
     refreshTelemetry();
 
     return () => {
@@ -571,6 +750,8 @@ export default function App() {
       window.removeEventListener('skillActivityUpdated', handleGeneralTelemetry);
       window.removeEventListener('srsDeckUpdated', handleGeneralTelemetry);
       window.removeEventListener('learningProfileUpdated', handleLearningProfileUpdated);
+      window.removeEventListener('learningMethodUpdated', handleLearningMethodUpdated);
+      window.removeEventListener('skillPyramidUpdated', handleSkillPyramidUpdated);
     };
   }, [totalUniqueCardsCount]);
 
@@ -683,6 +864,8 @@ export default function App() {
       prevUidRef.current = nextUid;
       onboardingDismissedThisSessionRef.current = false;
       setIsOnboardingOpen(false);
+      setIsPyramidDiagnosticOpen(false);
+      setVocabTierFilter(null);
       setUnlockedCards({});
       setCardImages({});
       setCompletedModuleIds([]);
@@ -690,6 +873,9 @@ export default function App() {
       setStudiedCardsCount(0);
       await Promise.all([resetLocalUserCaches(), resetSrsLocalCache()]);
       setLearningProfile(getLearningProfileSync());
+      setLearningMethod(getLearningMethodSync());
+      setSkillPyramidState(getSkillPyramidStateSync());
+      setSrsGrammarErrorSummary(getSrsGrammarErrorSummarySync());
       setChatMessages([{
         role: "model",
         parts: [{
@@ -803,15 +989,22 @@ export default function App() {
         syncSrsDeckFromCloud(user.uid),
       ]);
       if (cancelled) return;
-      const [profile, studiedIds, completedIds] = await Promise.all([
-        getLearningProfile(),
-        getStudiedCardIds(),
-        getCompletedModuleIds(),
-      ]);
+      const [profile, studiedIds, completedIds, syncedMethod, syncedPyramid, grammarSummary] =
+        await Promise.all([
+          getLearningProfile(),
+          getStudiedCardIds(),
+          getCompletedModuleIds(),
+          getLearningMethod(),
+          getSkillPyramidState(),
+          getSrsGrammarErrorSummary(),
+        ]);
       if (cancelled) return;
       if (Array.isArray(studiedIds)) setStudiedCardIds(studiedIds);
       if (Array.isArray(completedIds)) setCompletedModuleIds(completedIds);
       setLearningProfile(profile || getLearningProfileSync());
+      setLearningMethod(syncedMethod || getLearningMethodSync());
+      setSkillPyramidState(syncedPyramid || getSkillPyramidStateSync());
+      setSrsGrammarErrorSummary(grammarSummary || getSrsGrammarErrorSummarySync());
       if (!profile?.onboardingCompleted && !profile?.skipped && !onboardingDismissedThisSessionRef.current) {
         setIsOnboardingOpen(true);
       }
@@ -869,6 +1062,10 @@ export default function App() {
         setFullscreenImage(null);
         return;
       }
+      if (isPyramidDiagnosticOpen) {
+        setIsPyramidDiagnosticOpen(false);
+        return;
+      }
       if (isOnboardingOpen) {
         handleDismissOnboarding();
         return;
@@ -900,7 +1097,7 @@ export default function App() {
       backButtonListener.then(listener => listener.remove());
     };
   }, [
-    fullscreenImage, isOnboardingOpen, isTutorOpen, storyState,
+    fullscreenImage, isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
     activePresentationId, activeStudyPlanId, viewMode, isHomeOpen,
     handleDismissOnboarding, closeStoryModal, handleExitToOrigin
   ]);
@@ -927,6 +1124,33 @@ export default function App() {
         isRedemittel: c.isRedemittel
       }))).filter(w => normalizeStr(w.de).includes(normTerm) || normalizeStr(w.es).includes(normTerm) || normalizeStr(w.pron).includes(normTerm) || normalizeStr(w.type).includes(normTerm) || (w.category && normalizeStr(w.category).includes(normTerm)));
     }
+    if (vocabTierFilter && Number(vocabTierFilter.tier)) {
+      const seen = new Set();
+      const filtered = [];
+      for (const c of chapters) {
+        for (const w of c.words || []) {
+          const id = w?.de ? getSafeId(w.de).substring(0, 150) : '';
+          if (!id || seen.has(id)) continue;
+          const cls = classifyWordVocabularyTier(w, c.id, vocabTierFilter.specialtyId);
+          const matchesTier =
+            vocabTierFilter.tier === 1
+              ? cls.tier === 1
+              : vocabTierFilter.tier === 2
+                ? cls.tier === 2
+                : cls.tier === 3 && cls.isSpecialtyMatch;
+          if (matchesTier) {
+            seen.add(id);
+            filtered.push({
+              ...w,
+              chapter: c.title,
+              emoji: c.emoji,
+              isRedemittel: c.isRedemittel,
+            });
+          }
+        }
+      }
+      return filtered;
+    }
     if (!activeChapter) return [];
     let words = activeChapter.words.map(w => ({
       ...w,
@@ -937,7 +1161,7 @@ export default function App() {
       words = words.filter(w => w.category === selectedCategory);
     }
     return words;
-  }, [searchTerm, activeChapter, selectedCategory]);
+  }, [searchTerm, vocabTierFilter, activeChapter, selectedCategory]);
   const revealAll = () => {
     recordDailyStudyActivity();
     recordSkillActivity('reading', 2).catch(() => {});
@@ -1670,6 +1894,7 @@ export default function App() {
         onInstallApp={handleInstallApp}
         showWebInstallCard={showWebInstallCard}
         onOpenOnboarding={() => setIsOnboardingOpen(true)}
+        onOpenPyramidDiagnostic={() => setIsPyramidDiagnosticOpen(true)}
       /> : viewMode === "quiz" ? <DynamicQuiz 
         onExit={handleExitToOrigin} 
         chapters={chapters}
@@ -2033,6 +2258,15 @@ export default function App() {
               learningProfile={learningProfile}
               completedModuleIds={completedModuleIds}
               studiedCardIds={studiedCardIds}
+              learningMethod={learningMethod}
+              onChangeLearningMethod={handleChangeLearningMethod}
+              pyramidState={skillPyramidState}
+              pyramidMetrics={pyramidMetrics}
+              grammarBridge={grammarBridge}
+              onChangePyramidSpecialty={handleChangePyramidSpecialty}
+              onLaunchPyramidAction={handleLaunchPyramidAction}
+              onManualValidatePyramidStep={handleManualValidatePyramidStep}
+              onOpenPyramidDiagnostic={() => setIsPyramidDiagnosticOpen(true)}
               onOpenOnboarding={() => setIsOnboardingOpen(true)}
               onStartSrsReview={handleStartSrsReview}
               onOpenChapter={handleOpenChapter}
@@ -2114,16 +2348,29 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
                   <div>
                     <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-                      {searchTerm ? `Búsqueda: "${searchTerm}"` : activeChapter?.title}
+                      {searchTerm
+                        ? `Búsqueda: "${searchTerm}"`
+                        : vocabTierFilter
+                          ? vocabTierFilter.label
+                          : activeChapter?.title}
                     </h2>
                     <p className="text-slate-500 text-sm mt-1">
-                      {selectedCategory !== 'Todas' && !searchTerm
+                      {selectedCategory !== 'Todas' && !searchTerm && !vocabTierFilter
                         ? `${displayedWords.length} términos en "${selectedCategory}" (${activeChapter?.words?.length || 0} en el capítulo).`
                         : `${displayedWords.length} términos encontrados.`}
                     </p>
                   </div>
                   
                   <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+                    {vocabTierFilter && !searchTerm && (
+                      <button
+                        type="button"
+                        onClick={() => setVocabTierFilter(null)}
+                        className="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 px-3 py-2 rounded-lg text-xs font-black transition cursor-pointer whitespace-nowrap"
+                      >
+                        Ver capítulo normal
+                      </button>
+                    )}
                     {/* BOTÓN CUENTO IA (GEMINI API) ✨ */}
                     <button onClick={() => generateStory()} disabled={storyState?.loading} className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white px-4 py-2 rounded-lg font-bold hover:opacity-90 transition flex items-center gap-2 shadow-sm whitespace-nowrap">
                       {storyState?.loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
@@ -2142,7 +2389,7 @@ export default function App() {
                 </div>
 
                 {/* FILTRO POR CATEGORÍA EN PÍLDORAS */}
-                {!searchTerm && categories.length > 2 && (
+                {!searchTerm && !vocabTierFilter && categories.length > 2 && (
                   <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-3 border-t border-slate-100 mt-3 scrollbar-thin">
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
                       <Filter size={12} /> Categoría:
@@ -2430,8 +2677,23 @@ export default function App() {
         <OnboardingModal
           isOpen={isOnboardingOpen}
           initialProfile={learningProfile}
+          initialLearningMethod={learningMethod}
           onSaveProfile={handleSaveLearningProfile}
+          onSelectLearningMethod={handleChangeLearningMethod}
           onDismiss={handleDismissOnboarding}
+        />
+      </Suspense>
+    )}
+
+    {/* Modal de Diagnóstico Inicial de Pirámide (5 Habilidades) */}
+    {isPyramidDiagnosticOpen && (
+      <Suspense fallback={null}>
+        <PyramidDiagnosticModal
+          isOpen={isPyramidDiagnosticOpen}
+          initialState={skillPyramidState}
+          onComplete={handleCompletePyramidDiagnostic}
+          onSkip={handleSkipPyramidDiagnostic}
+          onDismiss={() => setIsPyramidDiagnosticOpen(false)}
         />
       </Suspense>
     )}
