@@ -1,5 +1,5 @@
-const CACHE_NAME = 'dm-pwa-v3.1';
-const ASSETS_CACHE = 'dm-assets-v3.1';
+const CACHE_NAME = 'dm-pwa-v3.2';
+const ASSETS_CACHE = 'dm-assets-v3.2';
 const ACTIVE_CACHES = [CACHE_NAME, ASSETS_CACHE];
 
 const PRECACHE_URLS = [

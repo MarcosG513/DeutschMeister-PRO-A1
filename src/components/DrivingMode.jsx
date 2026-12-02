@@ -498,21 +498,21 @@ export default function DrivingMode({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] h-[100dvh] max-h-[100dvh] w-full bg-black text-white flex flex-col overflow-hidden select-none">
+    <div className="fixed inset-0 z-[100] h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] bg-black text-white flex flex-col overflow-hidden select-none">
       {/* =========================================================================
           BLOQUE 1: HEADER FIJO (flex-shrink-0 con Safe-Area Top de Android)
           ========================================================================= */}
-      <header className="flex-shrink-0 w-full px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-zinc-800 flex items-center justify-between gap-2 bg-black z-30">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="p-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shrink-0">
-            <Car className="w-6 h-6" />
+      <header className="flex-shrink-0 w-full px-2.5 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b border-zinc-800 flex items-center justify-between gap-1.5 sm:gap-2 bg-black z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="p-2 sm:p-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shrink-0">
+            <Car className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg md:text-xl font-black tracking-wide text-white truncate">
-                FAHRMODUS <span className="text-emerald-400 text-xs font-bold">OLED</span>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-xl font-black tracking-wide text-white truncate">
+                FAHRMODUS <span className="text-emerald-400 text-[11px] sm:text-xs font-bold">OLED</span>
               </h1>
-              <span className="px-2 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-zinc-300 font-extrabold text-[10px]">
+              <span className="px-2 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-zinc-300 font-extrabold text-[10px] whitespace-nowrap shrink-0">
                 {currentItem?.wave
                   ? `OLA ${currentItem.wave}/4`
                   : modeCategory === "academy"
@@ -526,7 +526,7 @@ export default function DrivingMode({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Botón Acceso Rápido a Shadowing en Eco */}
           <button
             type="button"
@@ -534,7 +534,7 @@ export default function DrivingMode({
               pauseSession();
               setActivePanel((prev) => (prev === "shadowing" ? "hud" : "shadowing"));
             }}
-            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
               activePanel === "shadowing"
                 ? "bg-amber-500 text-black border-amber-300 shadow-md"
                 : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200"
@@ -548,7 +548,7 @@ export default function DrivingMode({
           {/* Botón Acceso Rápido a Bloques */}
           <button
             onClick={() => setActivePanel((prev) => (prev === "blocks" ? "hud" : "blocks"))}
-            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
               activePanel === "blocks"
                 ? "bg-purple-900 text-white border-purple-400 shadow-md shadow-purple-950"
                 : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200"
@@ -565,7 +565,7 @@ export default function DrivingMode({
           {/* Botón Selector de Rutas / Clases */}
           <button
             onClick={() => setActivePanel((prev) => (prev === "routes" ? "hud" : "routes"))}
-            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
               activePanel === "routes"
                 ? "bg-emerald-600 text-white border-emerald-400 shadow-md shadow-emerald-950"
                 : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200"
@@ -580,7 +580,7 @@ export default function DrivingMode({
           {/* Salir */}
           <button
             onClick={onExit}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs active:scale-95 transition cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs active:scale-95 transition cursor-pointer"
           >
             <X className="w-4 h-4" />
             <span className="hidden xs:inline">Salir</span>

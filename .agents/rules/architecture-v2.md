@@ -1,9 +1,9 @@
-# DeutschMeister PRO A1–B1 (v3.1) — Reglas Canónicas de Arquitectura
+# DeutschMeister PRO A1–B1 (v3.2) — Reglas Canónicas de Arquitectura
 
-> **Estado del Sistema:** Producción Activa v3.1 en `main` + **Sistema Dual (Plan Oficial A1–B1 + Pirámide 5 Habilidades)** verificado en rama `super_audit_deutschmeister` (pendiente de merge/deploy final)  
+> **Estado del Sistema:** Release v3.2 Activa (**Plan Oficial A1–B1 + Sistema Dual Pirámide de 5 Habilidades Independientes**)  
 > **Hosting / Despliegue Activo:** `https://deutschmeister-pro.web.app` (`firestore:rules`, 12 Cloud Functions v2, Hosting)  
-> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado: `DeutschMeister-PRO-A1-B1-v3.1-release.apk`, `11.92 MB`)  
-> **Plataformas:** Web (Vite + React 19 PWA), Android (Capacitor 8 + Android Auto), Backend (Firebase Cloud Functions v2)
+> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado v3.2: `DeutschMeister-PRO-A1-B1-v3.2-release.apk`)  
+> **Plataformas:** Web (Vite + React 19 PWA `dm-pwa-v3.2`), Android (Capacitor 8 + Android Auto), Backend (Firebase Cloud Functions v2)
 
 Este documento define la arquitectura canónica, las restricciones operativas y los guardrails obligatorios para cualquier agente de Antigravity o desarrollador trabajando en este repositorio. **Prohibido violar estas reglas para evitar regresiones críticas en producción.**
 
@@ -13,7 +13,7 @@ Este documento define la arquitectura canónica, las restricciones operativas y 
 
 - **Identidad de la Aplicación:**
   - El `applicationId` y `namespace` canónico es **`com.deutschmeister.app`** en `android/app/build.gradle` y `capacitor.config.json` (nombre comercial corto `"Deutsch B1"`).
-  - Versionado actual: `versionCode 3`, `versionName "3.0"` (artefacto Release v3.1 generado: `DeutschMeister-PRO-A1-B1-v3.1-release.apk`, `11.92 MB`).
+  - Versionado actual: `versionCode 4`, `versionName "3.2"` (artefacto Release v3.2 generado: `DeutschMeister-PRO-A1-B1-v3.2-release.apk`).
 - **Firma de Producción (Release Signing):**
   - Configurada en `android/app/build.gradle` leyendo `android/keystore.properties` y `android/app/deutschmeister-release.jks`.
   - **GUARDRAIL CRÍTICO DE SEGURIDAD:** Estos archivos están explícitamente ignorados en `.gitignore` (`*.jks`, `*.keystore`, `keystore.properties`). Está **ESTRICTAMENTE PROHIBIDO** eliminarlos, renombrarlos o subirlos al control de versiones (Git).
@@ -52,7 +52,7 @@ Este documento define la arquitectura canónica, las restricciones operativas y 
   - Los componentes interactivos se importan mediante `React.lazy()` en `src/data/studyPlanModules.jsx` y `src/data/goetheModules.jsx`, y las vistas secundarias o modales (`Profile`, `DrivingMode`, `OnboardingModal`, `StoryModal`, `VerbPrepositionTrainer`, `SyntaxTransformLab`, `MicroPodcastPlayer`, `PhraseDialogueTrainer`, `RoleplaySimulator`, `ReadingComprehension`, `DynamicQuiz`, `PresentationViewer`, `TutorChat`) mediante `React.lazy()` + `<Suspense>` en `src/App.jsx` (montando `TutorChat`, `StoryModal` y `OnboardingModal` condicionalmente solo cuando están abiertos).
   - **Streaming SSE Unificado & Resiliencia Local:** `src/utils/sseStreamReader.js` (`readSseJsonStream`) centraliza el parseo SSE con `AbortController`, guardia de concurrencia `isChatLoadingRef.current` frente a ecos `onSnapshot`, sanitización de `deutschmeister_unlocked` (sin URLs `data:` ni `> 2048` chars) y aislamiento de caché (`resetLocalUserCaches`, `resetSrsLocalCache`) ante cambios de UID.
   - **Chunking (`vite.config.js`):** Separa `vendor-firebase`, `vendor-react`, `vendor-markdown`, `vendor-lucide`, `vendor-native-storage`, y divide los catálogos en `data-chapters-core` (`chaptersCore.jsx` K1–K10), `data-chapters-extended` (`chaptersExtended.jsx` K11–K21), `data-studyplan-curriculum` (`studyPlanModules.jsx` `20` módulos: `sp_1..sp_12` A1 + `sp_a2_1..sp_a2_4` A2 + `sp_13..sp_16` B1), `data-goethe-curriculum` (`goetheModules.jsx`), `data-stories-curriculum`, `data-redemittel-curriculum` y `data-driving-curriculum` (0 warnings de Vite `< 950 kB`, 0 warnings de importación dinámica), emitiendo `dist/precache-manifest.json`.
-  - **Service Worker (`public/sw.js` `dm-pwa-v3.0` / `dm-assets-v3.0`):** Precachea `/precache-manifest.json` en instalación y sirve los chunks `/assets/*.js|css` con estrategia Cache-First para garantizar que todos los módulos lazy abran sin conexión (Modo Avión).
+  - **Service Worker (`public/sw.js` `dm-pwa-v3.2` / `dm-assets-v3.2`):** Precachea `/precache-manifest.json` en instalación y sirve los chunks `/assets/*.js|css` con estrategia Cache-First para garantizar que todos los módulos lazy abran sin conexión (Modo Avión).
   - **Deduplicación IndexedDB & Packs Offline (`src/services/aiAudioService.js` + `src/services/syncMediaService.js`):** Almacena cada binario `Blob` de audio una sola vez en `audioStore` (`sha256Id`) y guarda punteros ligeros en `audioAliasStore`; `syncPodcastEpisodeOffline` (`podcastPackStore`) y `syncDialoguePackOffline` (`phrasePackStore`) cachean líneas curadas de catálogo sin escribir turnos efímeros en `global_audio_pronunciations`.
   - **GUARDRAIL:** Toda diapositiva o vista interactiva en `src/components/PresentationViewer.jsx` y `src/App.jsx` debe estar envuelta en un contenedor `<Suspense fallback={...}>` para evitar pantallas blancas durante la navegación.
 - **Puente A2/DTZ, Laboratorios Gramaticales & Nuevos Modos Prácticos (v3.1):**

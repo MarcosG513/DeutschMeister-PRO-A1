@@ -281,13 +281,21 @@ export default function ShadowingTrainer({
         <div
           role="tablist"
           aria-label="Modos de entrenamiento oral"
-          className={`flex items-center border-b overflow-x-auto ${
+          className={`grid grid-cols-2 sm:flex sm:items-center border-b ${
             embeddedInDrivingMode ? 'border-zinc-700' : 'border-slate-200'
           }`}
         >
           {[
-            { id: 'read_aloud', label: '1. Lectura en Voz Alta (STT)' },
-            { id: 'shadowing', label: '2. Shadowing en Eco (Charon)' },
+            {
+              id: 'read_aloud',
+              mobileLabel: '1. Voz Alta (STT)',
+              desktopLabel: '1. Lectura en Voz Alta (STT)',
+            },
+            {
+              id: 'shadowing',
+              mobileLabel: '2. Shadowing Eco',
+              desktopLabel: '2. Shadowing en Eco (Charon)',
+            },
           ].map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -301,7 +309,7 @@ export default function ShadowingTrainer({
                   setActiveTab(tab.id);
                   setFeedbackBanner(null);
                 }}
-                className={`relative min-h-[44px] px-4 py-2.5 text-xs sm:text-sm whitespace-nowrap shrink-0 cursor-pointer transition ${
+                className={`relative min-h-[44px] px-2.5 sm:px-4 py-2.5 text-xs sm:text-sm text-center whitespace-nowrap cursor-pointer transition ${
                   selected
                     ? embeddedInDrivingMode
                       ? 'text-emerald-300 font-black after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-emerald-400'
@@ -309,7 +317,8 @@ export default function ShadowingTrainer({
                     : `${mutedText} font-bold`
                 }`}
               >
-                {tab.label}
+                <span className="sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline">{tab.desktopLabel}</span>
               </button>
             );
           })}

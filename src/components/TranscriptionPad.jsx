@@ -344,11 +344,21 @@ export default function TranscriptionPad({
         <div
           role="tablist"
           aria-label="Modos de transcripción"
-          className="flex items-center border-b border-slate-200 px-3 overflow-x-auto"
+          className="grid grid-cols-2 sm:flex sm:items-center border-b border-slate-200 px-1 sm:px-3"
         >
           {[
-            { id: 'notebook', label: 'Libreta Física (Offline)', icon: NotebookPen },
-            { id: 'active', label: 'Copia Activa (En Pantalla)', icon: PenTool },
+            {
+              id: 'notebook',
+              mobileLabel: 'Libreta Física',
+              desktopLabel: 'Libreta Física (Offline)',
+              icon: NotebookPen,
+            },
+            {
+              id: 'active',
+              mobileLabel: 'Copia Activa',
+              desktopLabel: 'Copia Activa (En Pantalla)',
+              icon: PenTool,
+            },
           ].map((tab) => {
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
@@ -359,14 +369,15 @@ export default function TranscriptionPad({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative min-h-[44px] px-4 py-3 text-xs sm:text-sm whitespace-nowrap shrink-0 flex items-center gap-2 cursor-pointer transition ${
+                className={`relative min-h-[44px] px-2 sm:px-4 py-3 text-xs sm:text-sm whitespace-nowrap flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer transition ${
                   selected
                     ? 'text-violet-700 font-black after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-violet-600'
                     : 'text-slate-600 hover:text-slate-900 font-bold'
                 }`}
               >
                 <Icon size={16} aria-hidden="true" />
-                <span>{tab.label}</span>
+                <span className="sm:hidden">{tab.mobileLabel}</span>
+                <span className="hidden sm:inline">{tab.desktopLabel}</span>
               </button>
             );
           })}
