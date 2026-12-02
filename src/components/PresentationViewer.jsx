@@ -103,29 +103,64 @@ const PresentationViewer = ({
     lazyLoadImage
   };
 
-  // Helper de Formato Inline para Negritas (**texto**), Cursivas (*texto*) y Código (`texto`)
+  // Helper de Formato Inline para Negritas (**texto**), Cursivas (*texto* con **negritas** anidadas) y Código (`texto`)
+  const formatBoldOnly = (str, keyPrefix = '') => {
+    const boldParts = str.split(/(\*\*[^*]+\*\*)/g);
+    return boldParts.map((bp, bi) => {
+      if (bp.startsWith('**') && bp.endsWith('**') && bp.length > 4) {
+        return <strong key={`${keyPrefix}b${bi}`} className="font-extrabold text-slate-900">{bp.slice(2, -2)}</strong>;
+      }
+      return bp;
+    });
+  };
+
   const formatInlineMarkdown = (text) => {
     if (!text) return '';
-    
-    const clean = text.trim();
-    const parts = clean.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g);
 
-    return parts.map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-        return <strong key={i} className="font-extrabold text-slate-900">{part.slice(2, -2)}</strong>;
-      }
-      if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-        return <em key={i} className="italic text-indigo-950 font-semibold">{part.slice(1, -1)}</em>;
-      }
-      if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+    const clean = text.trim();
+    const codeSplit = clean.split(/(`[^`]+`)/g);
+
+    return codeSplit.map((chunk, cIdx) => {
+      if (chunk.startsWith('`') && chunk.endsWith('`') && chunk.length > 2) {
         return (
-          <code key={i} className={`px-1.5 py-0.5 rounded font-mono text-sm font-semibold border ${isBlueprint ? 'bg-blue-100/80 text-blue-900 border-blue-200' : 'bg-amber-100 text-amber-900 border-amber-200'}`}>
-            {part.slice(1, -1)}
+          <code key={`c${cIdx}`} className={`px-1.5 py-0.5 rounded font-mono text-sm font-semibold border ${isBlueprint ? 'bg-blue-100/80 text-blue-900 border-blue-200' : 'bg-amber-100 text-amber-900 border-amber-200'}`}>
+            {chunk.slice(1, -1)}
           </code>
         );
       }
-      return part;
+
+      const inlineParts = chunk.split(/(\*\*[^*]+\*\*|(?<!\*)\*(?!\*)(?!\s)(?:[^*]|\*\*[^*]+\*\*)+?(?<!\s)(?<!\*)\*(?!\*))/g);
+      return inlineParts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          return <strong key={`c${cIdx}_s${i}`} className="font-extrabold text-slate-900">{part.slice(2, -2)}</strong>;
+        }
+        if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+          return (
+            <em key={`c${cIdx}_e${i}`} className="italic text-indigo-950 font-semibold">
+              {formatBoldOnly(part.slice(1, -1), `c${cIdx}_e${i}_`)}
+            </em>
+          );
+        }
+        return part;
+      });
     });
+  };
+
+  const renderTextOrBulletLine = (line, key, bulletClass = 'bg-blue-600') => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
+      return (
+        <div key={key} className="flex items-start gap-2.5 leading-relaxed">
+          <span className={`inline-block w-1.5 h-1.5 rounded-full mt-2 shrink-0 ${bulletClass}`} aria-hidden="true" />
+          <div className="leading-relaxed">{formatInlineMarkdown(trimmed.replace(/^[*-]\s+/, ''))}</div>
+        </div>
+      );
+    }
+    return (
+      <p key={key} className="leading-relaxed">
+        {formatInlineMarkdown(line)}
+      </p>
+    );
   };
 
   // --- UNIVERSAL SLIDE ENGINE ---
@@ -173,9 +208,14 @@ const PresentationViewer = ({
             const lines = block.split('\n').filter(l => l.trim() !== '');
             if (lines.length === 0) return null;
 
-            // A. TABLAS MARKDOWN ESTILIZADAS CON TAILWIND
-            if (lines.length >= 2 && lines[0].includes('|') && lines[1].includes('|')) {
-              const tableRows = lines.filter(line => !line.includes('---'));
+            // A. TABLAS MARKDOWN ESTILIZADAS CON TAILWIND (requiere fila separadora ---)
+            if (
+              lines.length >= 2 &&
+              lines[0].includes('|') &&
+              lines[1].includes('|') &&
+              lines.some((l) => /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(l))
+            ) {
+              const tableRows = lines.filter(line => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(line));
               const headerCells = tableRows[0].split('|').map(c => c.trim()).filter(Boolean);
               const bodyRows = tableRows.slice(1).map(row => row.split('|').map(c => c.trim()).filter(Boolean));
 
@@ -228,11 +268,7 @@ const PresentationViewer = ({
             if (block.startsWith('⚠️') || block.startsWith('⚡')) {
               return (
                 <div key={bIdx} className="my-3 p-4 bg-amber-50 border-l-4 border-amber-500 rounded-r-xl text-amber-950 text-xs md:text-sm font-medium space-y-1.5 shadow-sm not-prose">
-                  {lines.map((line, lIdx) => (
-                    <p key={lIdx} className="leading-relaxed">
-                      {formatInlineMarkdown(line)}
-                    </p>
-                  ))}
+                  {lines.map((line, lIdx) => renderTextOrBulletLine(line, lIdx, 'bg-amber-600'))}
                 </div>
               );
             }
@@ -240,11 +276,7 @@ const PresentationViewer = ({
             if (block.startsWith('🚫')) {
               return (
                 <div key={bIdx} className="my-3 p-4 bg-rose-50 border-l-4 border-rose-500 rounded-r-xl text-rose-950 text-xs md:text-sm font-medium space-y-1.5 shadow-sm not-prose">
-                  {lines.map((line, lIdx) => (
-                    <p key={lIdx} className="leading-relaxed">
-                      {formatInlineMarkdown(line)}
-                    </p>
-                  ))}
+                  {lines.map((line, lIdx) => renderTextOrBulletLine(line, lIdx, 'bg-rose-600'))}
                 </div>
               );
             }
@@ -252,11 +284,7 @@ const PresentationViewer = ({
             if (block.startsWith('💡') || block.startsWith('🎯') || block.startsWith('💶') || block.startsWith('🔍')) {
               return (
                 <div key={bIdx} className="my-3 p-4 bg-blue-50/80 border-l-4 border-blue-500 rounded-r-xl text-slate-800 text-xs md:text-sm font-medium space-y-1.5 shadow-sm not-prose">
-                  {lines.map((line, lIdx) => (
-                    <p key={lIdx} className="leading-relaxed">
-                      {formatInlineMarkdown(line)}
-                    </p>
-                  ))}
+                  {lines.map((line, lIdx) => renderTextOrBulletLine(line, lIdx, 'bg-blue-600'))}
                 </div>
               );
             }
@@ -278,14 +306,10 @@ const PresentationViewer = ({
               );
             }
 
-            // E. PÁRRAFO ESTÁNDAR
+            // E. PÁRRAFO ESTÁNDAR (soporta sub-viñetas bajo encabezados)
             return (
               <div key={bIdx} className="space-y-1.5 text-slate-800">
-                {lines.map((line, lIdx) => (
-                  <p key={lIdx} className="leading-relaxed text-slate-800">
-                    {formatInlineMarkdown(line)}
-                  </p>
-                ))}
+                {lines.map((line, lIdx) => renderTextOrBulletLine(line, lIdx, 'bg-blue-600'))}
               </div>
             );
           })}

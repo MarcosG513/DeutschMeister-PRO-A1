@@ -36,12 +36,12 @@ export const studyPlanModules = [
       {
         title: "La Regla de Oro de la Posición 2 (Verb Second - V2)",
         subtitle: "El verbo conjugado es el rey inamovible de la oración afirmativa",
-        content: `El alemán funciona como una arquitectura matemática de bloques. La regla absoluta e inquebrantable de la sintaxis alemana es que el verbo conjugado **SIEMPRE ocupa la Posición 2** en oraciones enunciativas y en preguntas abiertas (*W-Fragen*).\n\n* **Posición 1 (Elemento de Enfoque):** \`Ich\` / \`Heute\` / \`In Berlin\`\n* **Posición 2 (VERBO CONJUGADO):** \`wohne\` / \`wohne\` / \`wohne\`\n* **Posición 3 (Sujeto invertido o Resto):** \`in Madrid\` / \`ich in Madrid\` / \`ich seit einem Jahr\`\n\n⚠️ **Inversión Sintáctica Obligatoria:**\nSi mueves un elemento de tiempo o lugar a la Posición 1 para darle énfasis, el sujeto salta inmediatamente a la Posición 3 para salvaguardar la Posición 2 del verbo:\n* *"Heute **wohne** ich in Berlin."*\n\n🚫 **Trampa Hispanohablante Fatal:** En español es común decir *"Hoy yo vivo en Berlín"*. Traducir esto palabra por palabra al alemán como \`*Heute ich wohne in Berlin\` viola la regla V2 y supone la pérdida inmediata de puntos en la redacción y expresión oral del Goethe-Zertifikat A1. La única estructura legal es: **Heute wohne ich in Berlin**.`
+        content: `El alemán funciona como una arquitectura matemática de bloques. La regla absoluta e inquebrantable de la sintaxis alemana es que el verbo conjugado **SIEMPRE ocupa la Posición 2** en oraciones enunciativas y en preguntas abiertas (*W-Fragen*).\n\n* **Posición 1 (Elemento de Enfoque):** \`Ich\` / \`Heute\` / \`In Berlin\`\n* **Posición 2 (VERBO CONJUGADO):** \`wohne\` / \`wohne\` / \`wohne\`\n* **Posición 3 (Sujeto invertido o Resto):** \`in Madrid\` / \`ich in Madrid\` / \`ich seit einem Jahr\`\n\n⚠️ **Inversión Sintáctica Obligatoria:**\nSi mueves un elemento de tiempo o lugar a la Posición 1 para darle énfasis, el sujeto salta inmediatamente a la Posición 3 para salvaguardar la Posición 2 del verbo:\n* *"Heute **wohne** ich in Berlin."*\n\n🚫 **Trampa Hispanohablante Fatal:** En español es común decir *"Hoy yo vivo en Berlín"*. Traducir esto palabra por palabra al alemán como \`❌ Heute ich wohne in Berlin\` viola la regla V2 y supone la pérdida inmediata de puntos en la redacción y expresión oral del Goethe-Zertifikat A1. La única estructura legal es: **Heute wohne ich in Berlin**.`
       },
       {
         title: "El Motor de Conjugación Regular y la -e- Epentética",
         subtitle: "Extracción de la raíz, desinencias estándar y la solución fonética de apoyo",
-        content: `Para conjugar cualquier verbo regular en presente (*Präsens*), se retira la desinencia del infinitivo **-en** y se inyecta la matriz estándar:\n\n* **ich:** -e (*ich lerne*)\n* **du:** -st (*du lernst*)\n* **er / sie / es:** -t (*er lernt*)\n* **wir:** -en (*wir lernen*)\n* **ihr:** -t (*ihr lernt*)\n* **sie / Sie:** -en (*sie lernen*)\n\n⚡ **La Regla de la -e- Epentética (Apoyo Fonético Obligatorio):**\nCuando la raíz del verbo termina en consonante dental (**-t**, **-d**) o grupo nasal (**-m**, **-n** tras consonante) como en *arbeit-en*, *find-en*, *bad-en* o *öffn-en*, es fisiológicamente imposible articular las consonantes juntas (*\`*du arbeitst\` / \`*er findt\`*). Por ley fonética, se inserta una **-e- de apoyo** en la 2ª y 3ª persona del singular y 2ª del plural:\n\n* *du arbeit-**e**-st* | *er find-**e**-t* | *ihr arbeit-**e**-t*\n* *du öffn-**e**-st* | *sie öffn-**e**-t* | *ihr öffn-**e**-t*`
+        content: `Para conjugar cualquier verbo regular en presente (*Präsens*), se retira la desinencia del infinitivo **-en** y se inyecta la matriz estándar:\n\n* **ich:** -e (*ich lerne*)\n* **du:** -st (*du lernst*)\n* **er / sie / es:** -t (*er lernt*)\n* **wir:** -en (*wir lernen*)\n* **ihr:** -t (*ihr lernt*)\n* **sie / Sie:** -en (*sie lernen*)\n\n⚡ **La Regla de la -e- Epentética (Apoyo Fonético Obligatorio):**\nCuando la raíz del verbo termina en consonante dental (**-t**, **-d**) o grupo nasal (**-m**, **-n** tras consonante) como en *arbeit-en*, *find-en*, *bad-en* o *öffn-en*, es fisiológicamente imposible articular las consonantes juntas (\`❌ du arbeitst\` / \`❌ er findt\`). Por ley fonética, se inserta una **-e- de apoyo** en la 2ª y 3ª persona del singular y 2ª del plural:\n\n* *du arbeit-**e**-st* | *er find-**e**-t* | *ihr arbeit-**e**-t*\n* *du öffn-**e**-st* | *sie öffn-**e**-t* | *ihr öffn-**e**-t*`
       },
       {
         title: "Cambios Vocálicos Fuertes en Singular (e ➔ i/ie, a ➔ ä)",
@@ -101,7 +101,7 @@ export const studyPlanModules = [
       {
         title: "Morfología Temprana del Plural y Precios en Goethe A1",
         subtitle: "Las 5 desinencias del plural alemán y la lectura comercial de números",
-        content: `En alemán, todo sustantivo en plural adopta el artículo definido **die**. Los 5 patrones morfológicos de plural en nivel A1 son:\n\n1. **-e (frecuente con masculinos):** *der Hund ➔ die Hunde* | *der Tisch ➔ die Tische*.\n2. **-er con Umlaut (frecuente con neutros):** *das Buch ➔ die Bücher* | *das Kind ➔ die Kinder*.\n3. **-n / -en (frecuente con femeninos):** *die Frau ➔ die Frauen* | *die Straße ➔ die Straßen*.\n4. **-s (extranjerismos y siglas):** *das Auto ➔ die Autos* | *das Foto ➔ die Fotos*.\n5. **Sin desinencia (a veces con Umlaut):** *das Fenster ➔ die Fenster* | *der Apfel ➔ die Äpfel*.\n\n💶 **Trampa Acústica de Precios (Goethe Hören Teil 1):**\nEn alemán, la unidad monetaria (*Euro* o *Cent*) interrumpe físicamente la lectura entre enteros y decimales:\n* **4,99 €** se lee estrictamente: **vier Euro neunundneunzig** *(jamás \`*vier Komma neunundneunzig\`)*.\n* **0,80 €** se lee: **achtzig Cent**.\n* Recuerda que los números del 21 al 99 se pronuncian con las unidades primero: *24 = vierundzwanzig*.`
+        content: `En alemán, todo sustantivo en plural adopta el artículo definido **die**. Los 5 patrones morfológicos de plural en nivel A1 son:\n\n1. **-e (frecuente con masculinos):** *der Hund ➔ die Hunde* | *der Tisch ➔ die Tische*.\n2. **-er con Umlaut (frecuente con neutros):** *das Buch ➔ die Bücher* | *das Kind ➔ die Kinder*.\n3. **-n / -en (frecuente con femeninos):** *die Frau ➔ die Frauen* | *die Straße ➔ die Straßen*.\n4. **-s (extranjerismos y siglas):** *das Auto ➔ die Autos* | *das Foto ➔ die Fotos*.\n5. **Sin desinencia (a veces con Umlaut):** *das Fenster ➔ die Fenster* | *der Apfel ➔ die Äpfel*.\n\n💶 **Trampa Acústica de Precios (Goethe Hören Teil 1):**\nEn alemán, la unidad monetaria (*Euro* o *Cent*) interrumpe físicamente la lectura entre enteros y decimales:\n* **4,99 €** se lee estrictamente: **vier Euro neunundneunzig** (jamás \`❌ vier Komma neunundneunzig\`)..\n* **0,80 €** se lee: **achtzig Cent**.\n* Recuerda que los números del 21 al 99 se pronuncian con las unidades primero: *24 = vierundzwanzig*.`
       },
       {
         title: "Reto Interactivo: Escudo de Posesivos y Género",
@@ -152,7 +152,7 @@ export const studyPlanModules = [
       {
         title: "Pronombres Personales de Objeto Directo",
         subtitle: "Sustituyendo personas u objetos en Acusativo",
-        content: `Cuando el Objeto Directo es un pronombre personal ("¿Me llamas?", "Lo compro", "Te busco"), el pronombre se transforma en su forma acusativa:\n\n* **ich (yo) ➔ mich** (*Er hört mich* - Él me escucha)\n* **du (tú) ➔ dich** (*Ich liebe dich* - Te amo)\n* **er (él) ➔ ihn** *(⚠️ Mutación fonética -en)* (*Ich kenne ihn* - Lo conozco a él)\n* **es (neutro) ➔ es** (*Ich kaufe es* - Lo compro [el libro / das Buch])\n* **sie (ella) ➔ sie** (*Ich frage sie* - Le pregunto a ella)\n* **wir (nosotros) ➔ uns** (*Der Arzt untersucht uns* - El médico nos examina)\n* **ihr (vosotros) ➔ euch** (*Ich lade euch ein* - Os invito)\n* **sie / Sie (ellos / Usted formal) ➔ sie / Sie** (*Ich verstehe Sie* - Lo entiendo a Usted)\n\n🚫 **Trampa Hispanohablante:** En español decimos *"Busco a mi hermano"* o *"Espero a María"*, usando la preposición 'a' de persona. En alemán **NO EXISTE LA PREPOSICIÓN 'A'** para objetos directos personales. El caso Acusativo absorbe la función completamente: **Ich suche meinen Bruder** (NUNCA \`*Ich suche an meinen Bruder\`).`
+        content: `Cuando el Objeto Directo es un pronombre personal ("¿Me llamas?", "Lo compro", "Te busco"), el pronombre se transforma en su forma acusativa:\n\n* **ich (yo) ➔ mich** (*Er hört mich* - Él me escucha)\n* **du (tú) ➔ dich** (*Ich liebe dich* - Te amo)\n* **er (él) ➔ ihn** *(⚠️ Mutación fonética -en)* (*Ich kenne ihn* - Lo conozco a él)\n* **es (neutro) ➔ es** (*Ich kaufe es* - Lo compro [el libro / das Buch])\n* **sie (ella) ➔ sie** (*Ich frage sie* - Le pregunto a ella)\n* **wir (nosotros) ➔ uns** (*Der Arzt untersucht uns* - El médico nos examina)\n* **ihr (vosotros) ➔ euch** (*Ich lade euch ein* - Os invito)\n* **sie / Sie (ellos / Usted formal) ➔ sie / Sie** (*Ich verstehe Sie* - Lo entiendo a Usted)\n\n🚫 **Trampa Hispanohablante:** En español decimos *"Busco a mi hermano"* o *"Espero a María"*, usando la preposición 'a' de persona. En alemán **NO EXISTE LA PREPOSICIÓN 'A'** para objetos directos personales. El caso Acusativo absorbe la función completamente: **Ich suche meinen Bruder** (NUNCA \`❌ Ich suche an meinen Bruder\`).`
       },
       {
         title: "Verbos Gatillo de Acusativo y la Estructura 'Es gibt'",
@@ -222,7 +222,7 @@ export const studyPlanModules = [
       {
         title: "El Escudo Inseparable: Prefijos be-ge-er-ver-zer-ent",
         subtitle: "Prefijos que NUNCA se separan ni viajan al final de la oración",
-        content: `Para no cometer el error de romper verbos que no deben separarse, memoriza la regla mnemotécnica de los **6 prefijos inseparables de A1 (be-ge-er-ver-zer-ent)**. Estos prefijos están soldados químicamente a la raíz verbal y **permanecen siempre juntos en Posición 2**:\n\n🛡️ **Los 6 Inseparables Clave:**\n1. **be-:** *bezahlen* (pagar) ➔ *Ich **bezahle** die Rechnung.* (NUNCA \`*Ich zahle die Rechnung be\`).\n2. **ver-:** *verstehen* (entender) ➔ *Ich **verstehe** das Wort nicht.*\n3. **er-:** *erklären* (explicar) ➔ *Der Lehrer **erklärt** die Grammatik.*\n4. **ge-:** *gehören* (pertenecer) ➔ *Das Buch **gehört** mir.*\n5. **zer-:** *zerstören* (destruir) ➔ *Er **zerstört** das Glas.*\n6. **ent-:** *entschuldigen* (disculpar) ➔ *Ich **entschuldige** mich.*\n\n💡 **Truco Acústico Goethe:** En los verbos separables (*einkaufen*), el acento tónico cae en el prefijo (**EIN**-kaufen). En los inseparables (*bezahlen*), el acento cae en la raíz verbal (be-**ZAH**-len).`
+        content: `Para no cometer el error de romper verbos que no deben separarse, memoriza la regla mnemotécnica de los **6 prefijos inseparables de A1 (be-ge-er-ver-zer-ent)**. Estos prefijos están soldados químicamente a la raíz verbal y **permanecen siempre juntos en Posición 2**:\n\n🛡️ **Los 6 Inseparables Clave:**\n1. **be-:** *bezahlen* (pagar) ➔ *Ich **bezahle** die Rechnung.* (NUNCA \`❌ Ich zahle die Rechnung be\`).\n2. **ver-:** *verstehen* (entender) ➔ *Ich **verstehe** das Wort nicht.*\n3. **er-:** *erklären* (explicar) ➔ *Der Lehrer **erklärt** die Grammatik.*\n4. **ge-:** *gehören* (pertenecer) ➔ *Das Buch **gehört** mir.*\n5. **zer-:** *zerstören* (destruir) ➔ *Er **zerstört** das Glas.*\n6. **ent-:** *entschuldigen* (disculpar) ➔ *Ich **entschuldige** mich.*\n\n💡 **Truco Acústico Goethe:** En los verbos separables (*einkaufen*), el acento tónico cae en el prefijo (**EIN**-kaufen). En los inseparables (*bezahlen*), el acento cae en la raíz verbal (be-**ZAH**-len).`
       },
       {
         title: "Interruptor Mecánico: Separable vs. Inseparable",
@@ -289,12 +289,12 @@ export const studyPlanModules = [
       {
         title: "La Anomalía Fonética del Singular (Cero Terminación)",
         subtitle: "Las personas ich y er/sie/es son 100% IDÉNTICAS en verbos modales",
-        content: `La regla más importante al conjugar verbos modales es que en singular pierden el Umlaut y **la 1ª persona (ich) y la 3ª persona (er/sie/es) son EXACTAMENTE IGUALES y carecen de terminación**:\n\n* **können:** ich **kann** | du kannst | er/sie/es **kann** *(¡sin -t!)*\n* **müssen:** ich **muss** | du musst | er/sie/es **muss** *(¡sin -t!)*\n* **dürfen:** ich **darf** | du darfst | er/sie/es **darf** *(¡sin -t!)*\n* **wollen:** ich **will** | du willst | er/sie/es **will** *(¡sin -t!)*\n* **sollen:** ich **soll** | du sollst | er/sie/es **soll** *(¡sin -t!)*\n* **möchten:** ich **möchte** | du möchtest | er/sie/es **möchte**\n\n🚫 **Error Típico:** Nunca digas \`*er kannt\` o \`*er musst\`. En singular no llevan la terminación estándar -t.`
+        content: `La regla más importante al conjugar verbos modales es que en singular pierden el Umlaut y **la 1ª persona (ich) y la 3ª persona (er/sie/es) son EXACTAMENTE IGUALES y carecen de terminación**:\n\n* **können:** ich **kann** | du kannst | er/sie/es **kann** *(¡sin -t!)*\n* **müssen:** ich **muss** | du musst | er/sie/es **muss** *(¡sin -t!)*\n* **dürfen:** ich **darf** | du darfst | er/sie/es **darf** *(¡sin -t!)*\n* **wollen:** ich **will** | du willst | er/sie/es **will** *(¡sin -t!)*\n* **sollen:** ich **soll** | du sollst | er/sie/es **soll** *(¡sin -t!)*\n* **möchten:** ich **möchte** | du möchtest | er/sie/es **möchte**\n\n🚫 **Error Típico:** Nunca digas \`❌ er kannt\` o \`❌ er musst\`. En singular no llevan la terminación estándar -t.`
       },
       {
         title: "El Doble Sándwich: Desactivación de Verbos Separables",
         subtitle: "Cuando un verbo modal entra en juego, el verbo separable NO se rompe",
-        content: `Estructura Sintáctica del Sándwich Modal:\n\`[Sujeto Pos 1] + [MODAL CONJUGADO Pos 2] + [Complementos Pos 3] + [VERBO PRINCIPAL EN INFINITIVO AL FINAL]\`\n\n🔒 **Regla de Desactivación de Verbos Separables:**\nSi el verbo principal es separable (*aufstehen, einkaufen, anrufen*), el verbo modal **DESACTIVA la pinza separable**. El verbo viaja completo en infinitivo al final de la oración, sin partirse jamás:\n\n* **Normal:** *Ich **stehe** um 6 Uhr **auf**.*\n* **Con Modal:** *Ich **muss** morgen um 6 Uhr **aufstehen**.*\n  *(NUNCA \`*Ich muss um 6 Uhr auf stehen\` ni \`*Ich muss aufstehen um 6 Uhr\`)*.\n\n* **Normal:** *Er **kauft** im Supermarkt **ein**.*\n* **Con Modal:** *Er **will** heute im Supermarkt **einkaufen**.*`
+        content: `Estructura Sintáctica del Sándwich Modal:\n\`[Sujeto Pos 1] + [MODAL CONJUGADO Pos 2] + [Complementos Pos 3] + [VERBO PRINCIPAL EN INFINITIVO AL FINAL]\`\n\n🔒 **Regla de Desactivación de Verbos Separables:**\nSi el verbo principal es separable (*aufstehen, einkaufen, anrufen*), el verbo modal **DESACTIVA la pinza separable**. El verbo viaja completo en infinitivo al final de la oración, sin partirse jamás:\n\n* **Normal:** *Ich **stehe** um 6 Uhr **auf**.*\n* **Con Modal:** *Ich **muss** morgen um 6 Uhr **aufstehen**.*\n  (NUNCA \`❌ Ich muss um 6 Uhr auf stehen\` ni \`❌ Ich muss aufstehen um 6 Uhr\`)..\n\n* **Normal:** *Er **kauft** im Supermarkt **ein**.*\n* **Con Modal:** *Er **will** heute im Supermarkt **einkaufen**.*`
       },
       {
         title: "Tablero de Control: El Sándwich Modal",
@@ -412,7 +412,7 @@ export const studyPlanModules = [
                 <span className="text-[11px] text-slate-500">meinen Kinder<strong>n</strong></span>
               </div>
             </div>
-            <p className="text-xs text-slate-600 pt-1">⚠️ <strong>La -n del Plural:</strong> En Dativo Plural, los sustantivos reciben obligatoriamente una <strong>-n</strong> final (salvo que ya terminen en -n o en -s): *den Kindern, den Freunden*.</p>
+            <p className="text-xs text-slate-600 pt-1">⚠️ <strong>La -n del Plural:</strong> En Dativo Plural, los sustantivos reciben obligatoriamente una <strong>-n</strong> final (salvo que ya terminen en -n o en -s): <em>den Kindern, den Freunden</em>.</p>
           </div>
         )
       },
@@ -552,7 +552,7 @@ export const studyPlanModules = [
       {
         title: "El Präteritum de Supervivencia: war y hatte",
         subtitle: "Uso de war y hatte para hablar con fluidez natural en nivel A1",
-        content: `Aun cuando el pasado hablado general es el *Perfekt*, los hablantes nativos en nivel A1 **NUNCA dicen** \`*Ich bin krank gewesen\` o \`*Ich habe Zeit gehabt\`. En su lugar, se utilizan exclusivamente las formas directas de **Präteritum**:\n\n1. **war (era / estaba - de sein):**\n   * ich **war** | du **warst** | er/sie/es **war** | wir **waren** | ihr **wart** | sie/Sie **waren**\n   * *"Gestern **war** ich krank."* (Ayer estaba enfermo).\n   * *"Wir **waren** im Urlaub."* (Estuvimos de vacaciones).\n\n2. **hatte (tenía / había - de haben):**\n   * ich **hatte** | du **hattest** | er/sie/es **hatte** | wir **hatten** | ihr **hattet** | sie/Sie **hatten**\n   * *"Ich **hatte** keine Zeit."* (No tenía tiempo).\n   * *"Er **hatte** einen Unfall."* (Tuvo un accidente).\n\n💡 **Tip Examen Goethe A1 (Schreiben Teil 2):** En notas breves y excusas para faltar al trabajo o a clase, usar *war* y *hatte* demuestra dominio nativo y ahorra espacio sintáctico: *"Ich konnte nicht kommen, denn ich war beim Arzt."*`
+        content: `Aun cuando el pasado hablado general es el *Perfekt*, los hablantes nativos en nivel A1 **NUNCA dicen** \`❌ Ich bin krank gewesen\` o \`❌ Ich habe Zeit gehabt\`. En su lugar, se utilizan exclusivamente las formas directas de **Präteritum**:\n\n1. **war (era / estaba - de sein):**\n   * ich **war** | du **warst** | er/sie/es **war** | wir **waren** | ihr **wart** | sie/Sie **waren**\n   * *"Gestern **war** ich krank."* (Ayer estaba enfermo).\n   * *"Wir **waren** im Urlaub."* (Estuvimos de vacaciones).\n\n2. **hatte (tenía / había - de haben):**\n   * ich **hatte** | du **hattest** | er/sie/es **hatte** | wir **hatten** | ihr **hattet** | sie/Sie **hatten**\n   * *"Ich **hatte** keine Zeit."* (No tenía tiempo).\n   * *"Er **hatte** einen Unfall."* (Tuvo un accidente).\n\n💡 **Tip Examen Goethe A1 (Schreiben Teil 2):** En notas breves y excusas para faltar al trabajo o a clase, usar *war* y *hatte* demuestra dominio nativo y ahorra espacio sintáctico: *"Ich konnte nicht kommen, denn ich war beim Arzt."*`
       },
       {
         title: "Línea de Tiempo Cinemática: Presente a Pasado",
@@ -685,7 +685,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_10'],
     recommendedChapters: [10, 18],
     skillsFocused: ['grammar', 'writing'],
-    title: 'Capítulo 11: Declinación de Adjetivos en A1 (Débil y Mixta)',
+    title: 'Capítulo 11: Declinación de Adjetivos (Débil y Mixta)',
     presentationUrl: 'https://drive.google.com/file/d/1uXg-DLwnQLSTdsSFbT8yPmHpTBWM2miu/view?usp=drive_web1',
     theme: 'blueprint',
     slides: [
@@ -973,7 +973,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_12'],
     recommendedChapters: [15, 16, 18],
     skillsFocused: ['grammar', 'writing', 'vocabulary'],
-    title: 'Clase A2.1: Verbos con Preposición (Rektion) y Adverbios da-/wo-',
+    title: 'Capítulo 13: Verbos con Preposición (Rektion) y Adverbios da-/wo-',
     theme: 'blueprint',
     slides: [
       {
@@ -999,7 +999,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_a2_1'],
     recommendedChapters: [14, 16],
     skillsFocused: ['grammar', 'speaking', 'reading'],
-    title: 'Clase A2.2: Preguntas Indirectas (ob / W-Fragen) y Modales en Präteritum',
+    title: 'Capítulo 14: Preguntas Indirectas (ob / W-Fragen) y Modales en Präteritum',
     theme: 'notebook',
     slides: [
       {
@@ -1023,7 +1023,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_a2_2'],
     recommendedChapters: [12, 17, 19],
     skillsFocused: ['grammar', 'writing'],
-    title: 'Clase A2.3: Subordinadas Clave (weil, dass, wenn) y Doble Objeto (Dativ + Akkusativ)',
+    title: 'Capítulo 15: Subordinadas Clave (weil, dass, wenn) y Doble Objeto (Dativ + Akkusativ)',
     theme: 'blueprint',
     slides: [
       {
@@ -1049,7 +1049,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_a2_3'],
     recommendedChapters: [16, 18, 20, 22],
     skillsFocused: ['reading', 'writing', 'speaking'],
-    title: 'Clase A2.4: Trámites DTZ, Burocracia y Comunicación Técnica Indoor',
+    title: 'Capítulo 16: Trámites DTZ, Burocracia y Comunicación Técnica Indoor',
     theme: 'medical',
     slides: [
       {
@@ -1101,7 +1101,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_a2_4'],
     recommendedChapters: [16, 17, 22],
     skillsFocused: ['grammar', 'writing'],
-    title: 'Capítulo 13 (B1): Oraciones Subordinadas (Nebensätze: weil, dass, obwohl, wenn/als)',
+    title: 'Capítulo 17: Oraciones Subordinadas (Nebensätze: weil, dass, obwohl, wenn/als)',
     theme: 'blueprint',
     slides: [
       {
@@ -1194,7 +1194,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_13'],
     recommendedChapters: [17, 18, 22],
     skillsFocused: ['grammar', 'writing'],
-    title: 'Capítulo 14 (B1): Cohesión Lógica (deshalb, trotzdem, zwar ... aber, um ... zu / damit)',
+    title: 'Capítulo 18: Cohesión Lógica (deshalb, trotzdem, zwar ... aber, um ... zu / damit)',
     theme: 'blueprint',
     slides: [
       {
@@ -1234,7 +1234,7 @@ export const studyPlanModules = [
               </table>
             </div>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-950">
-              🎯 <strong>Conector Doble Estelar B1 (zwar ... aber):</strong> *"Das Gerät ist <strong>zwar</strong> teuer, <strong>aber</strong> es spart viel Strom."* (Concede una ventaja/desventaja antes de contrastarla — puntaje seguro en <em>Schreiben B1</em>).
+              🎯 <strong>Conector Doble Estelar B1 (zwar ... aber):</strong> <em>&ldquo;Das Gerät ist <strong>zwar</strong> teuer, <strong>aber</strong> es spart viel Strom.&rdquo;</em> (Concede una ventaja/desventaja antes de contrastarla — puntaje seguro en <em>Schreiben B1</em>).
             </div>
           </div>
         )
@@ -1286,7 +1286,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_14'],
     recommendedChapters: [12, 18, 20],
     skillsFocused: ['grammar', 'reading'],
-    title: 'Capítulo 15 (B1): Dominio Temporal (Perfekt Avanzado, Präteritum y Plusquamperfekt)',
+    title: 'Capítulo 19: Dominio Temporal (Perfekt Avanzado, Präteritum y Plusquamperfekt)',
     theme: 'medical',
     slides: [
       {
@@ -1351,7 +1351,7 @@ export const studyPlanModules = [
     prerequisites: ['sp_15'],
     recommendedChapters: [18, 20, 22],
     skillsFocused: ['grammar', 'speaking', 'writing'],
-    title: 'Capítulo 16 (B1–B2): Relativsätze, Passiv Vorgang, Konjunktiv II y Redemittel de Debate',
+    title: 'Capítulo 20: Relativsätze, Passiv Vorgang, Konjunktiv II y Redemittel de Debate',
     theme: 'blueprint',
     slides: [
       {
@@ -1384,7 +1384,7 @@ export const studyPlanModules = [
       {
         title: "Fundamentos B1–B2: Passiv (werden + Partizip II) y Konjunktiv II",
         subtitle: "Procesos técnicos impersonales e hipótesis irreales",
-        content: `Dos llaves maestras que separan el B1 sólido del nivel B2:\n\n1. **Vorgangspassiv (Pasiva de Proceso Técnico): \`werden + Partizip II\`**\n   * Presente: *"Der Speicher **wird** im Keller **montiert**."* (El acumulador es montado en el sótano).\n   * Präteritum: *"Die Wallbox **wurde** gestern **geprüft**."* (La Wallbox fue verificada ayer).\n   * Modal Pasivo: *"Die fünf Sicherheitsregeln **müssen** immer **beachtet werden**."*\n\n2. **Konjunktiv II Irreal (Condiciones e Hipótesis):**\n   * *wenn + hätte / wäre / könnte / würde + Infinitivo:*\n   * *"**Wenn** ich mehr Zeit **hätte**, **würde** ich einen B2-Kurs **besuchen**."*`
+        content: `Dos llaves maestras que separan el B1 sólido del nivel B2:\n\n1. **Vorgangspassiv (Pasiva de Proceso Técnico):** \`werden + Partizip II\`\n   * Presente: *"Der Speicher **wird** im Keller **montiert**."* (El acumulador es montado en el sótano).\n   * Präteritum: *"Die Wallbox **wurde** gestern **geprüft**."* (La Wallbox fue verificada ayer).\n   * Modal Pasivo: *"Die fünf Sicherheitsregeln **müssen** immer **beachtet werden**."*\n\n2. **Konjunktiv II Irreal (Condiciones e Hipótesis):**\n   * *wenn + hätte / wäre / könnte / würde + Infinitivo:*\n   * *"**Wenn** ich mehr Zeit **hätte**, **würde** ich einen B2-Kurs **besuchen**."*`
       },
       {
         title: "Debate Oral B1 / DTZ: Opinión, Ventajas y Contras",

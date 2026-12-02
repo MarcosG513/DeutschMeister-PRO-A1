@@ -77,6 +77,7 @@ test('studyPlanModules defines 20 ordered CEFR modules with monotonic stageOrder
     assert.equal(el?.type, 'ObjectExpression', 'Each studyPlan module entry must be an object literal');
     return {
       id: resolveLiteralString(getObjectPropValueNode(el, 'id')),
+      title: resolveLiteralString(getObjectPropValueNode(el, 'title')),
       cefrLevel: resolveLiteralString(getObjectPropValueNode(el, 'cefrLevel')),
       stageOrder: resolveLiteralString(getObjectPropValueNode(el, 'stageOrder')),
       prerequisites: readStaticStringArray(getObjectPropValueNode(el, 'prerequisites')),
@@ -105,6 +106,20 @@ test('studyPlanModules defines 20 ordered CEFR modules with monotonic stageOrder
 
   parsedModules.forEach((mod, idx) => {
     assert.equal(mod.stageOrder, idx + 1, `Expected stageOrder=${idx + 1} for ${mod.id}`);
+    assert.equal(
+      typeof mod.title,
+      'string',
+      `Expected string title for ${mod.id}`
+    );
+    assert.ok(
+      mod.title.startsWith(`Capítulo ${idx + 1}: `),
+      `Expected ${mod.id} title to start with "Capítulo ${idx + 1}: ", got "${mod.title}"`
+    );
+    assert.doesNotMatch(
+      mod.title,
+      /Clase A2\.|\(B1(?:–B2)?\)/,
+      `Normalized title for ${mod.id} must not contain legacy level prefix/suffix: "${mod.title}"`
+    );
     assert.ok(mod.recommendedChapters.length >= 1, `${mod.id} must recommend at least 1 chapter`);
     for (const chId of mod.recommendedChapters) {
       assert.ok(
@@ -318,4 +333,134 @@ test('firestore.rules and helpers.js match skillPyramidState 12-key contract and
   assert.match(rulesText, /'pyramid_lab'/);
   assert.match(helpersText, /payload\.skillPyramidState\s*=\s*normalizeSkillPyramidState/);
   assert.match(helpersText, /permission-denied/);
+});
+
+test('curriculum modules and pedagogical tools have zero raw markdown or leaked asterisks in UI text', () => {
+  const inlineTextLeaks = (text) => {
+    const leaks = [];
+    const checkBoldOnly = (segment) => {
+      const boldParts = segment.split(/(\*\*[^*]+\*\*)/g);
+      for (const part of boldParts) {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          const inner = part.slice(2, -2);
+          if (inner.includes('*')) leaks.push(inner);
+        } else if (part.includes('*')) {
+          leaks.push(part);
+        }
+      }
+    };
+    const codeParts = text.split(/(`[^`]+`)/g);
+    for (const cp of codeParts) {
+      if (cp.startsWith('`') && cp.endsWith('`') && cp.length > 2) {
+        const inner = cp.slice(1, -1);
+        if (inner.includes('*')) leaks.push(inner);
+        continue;
+      }
+      const tokens = cp.split(/(\*\*[^*]+\*\*|(?<!\*)\*(?!\*)(?!\s)(?:[^*]|\*\*[^*]+\*\*)+?(?<!\s)(?<!\*)\*(?!\*))/g);
+      for (const tok of tokens) {
+        if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+          const inner = tok.slice(2, -2);
+          if (inner.includes('*')) leaks.push(inner);
+        } else if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+          checkBoldOnly(tok.slice(1, -1));
+        } else if (tok.includes('*')) {
+          leaks.push(tok);
+        }
+      }
+    }
+    return leaks;
+  };
+
+  const renderSlideLeaks = (raw) => {
+    const leaks = [];
+    const blocks = raw.split(/\n\n+/);
+    for (const block of blocks) {
+      const trimmed = block.trim();
+      const lines = trimmed.split('\n');
+      const hasTableSeparator = lines.some((l) => /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(l));
+      if (hasTableSeparator && lines.filter((l) => l.includes('|')).length >= 2) {
+        const rows = lines.filter((l) => !/^\s*\|?[\s:-]+\|[\s|:-]*$/.test(l));
+        for (const r of rows) {
+          const cells = r.split('|').map((c) => c.trim()).filter(Boolean);
+          for (const cell of cells) {
+            leaks.push(...inlineTextLeaks(cell));
+          }
+        }
+        continue;
+      }
+      for (const line of lines) {
+        const cleaned = line
+          .replace(/^###\s+/, '')
+          .replace(/^(\s*[-*•]\s+)/, '')
+          .replace(/^\d+\.\s+/, '');
+        leaks.push(...inlineTextLeaks(cleaned));
+      }
+    }
+    return leaks;
+  };
+
+  // 1. Zero raw markdown or literal asterisks in JSXText across curriculum JSX files
+  const jsxTargets = ['src/data/studyPlanModules.jsx', 'src/data/goetheModules.jsx'];
+  for (const relPath of jsxTargets) {
+    const { ast } = parseModuleAst(relPath, ['jsx']);
+    traverse(ast, {
+      JSXText(p) {
+        if (p.node.value.includes('*')) {
+          assert.fail(`Literal "*" found in JSXText at ${relPath}:${p.node.loc?.start.line}: ${JSON.stringify(p.node.value.trim())}`);
+        }
+      },
+    });
+  }
+
+  // 2. Zero raw markdown asterisks in plain strings of pedagogicalToolsData.js and goetheModules.jsx
+  for (const relPath of ['src/data/pedagogicalToolsData.js', 'src/data/goetheModules.jsx']) {
+    const { ast } = parseModuleAst(relPath, relPath.endsWith('.jsx') ? ['jsx'] : []);
+    traverse(ast, {
+      StringLiteral(p) {
+        assert.doesNotMatch(
+          p.node.value,
+          /\*\*[^*]+\*\*|\*[^*\n]+\*/,
+          `Raw markdown asterisk found in ${relPath}:${p.node.loc?.start.line}: ${p.node.value}`
+        );
+      },
+      TemplateLiteral(p) {
+        const combined = p.node.quasis.map((q) => q.value.cooked ?? q.value.raw).join('');
+        assert.doesNotMatch(
+          combined,
+          /\*\*[^*]+\*\*|\*[^*\n]+\*/,
+          `Raw markdown asterisk found in template at ${relPath}:${p.node.loc?.start.line}`
+        );
+      },
+    });
+  }
+
+  // 3. Every slide content template in studyPlanModules.jsx renders with 0 leaked asterisks
+  const { ast: spAst } = parseModuleAst('src/data/studyPlanModules.jsx', ['jsx']);
+  let checkedSlides = 0;
+  traverse(spAst, {
+    ObjectProperty(p) {
+      const keyName = p.node.key.type === 'Identifier' ? p.node.key.name : p.node.key.value;
+      if (keyName === 'content' && p.node.value.type === 'TemplateLiteral') {
+        checkedSlides += 1;
+        const text = p.node.value.quasis.map((q) => q.value.cooked ?? q.value.raw).join('');
+        assert.doesNotMatch(
+          text,
+          /`\*/,
+          `Linguistic backtick asterisk found in slide content at line ${p.node.loc?.start.line}`
+        );
+        const leaks = renderSlideLeaks(text);
+        assert.deepEqual(
+          leaks,
+          [],
+          `Leaked raw asterisk(s) in slide content at line ${p.node.loc?.start.line}: ${JSON.stringify(leaks)}`
+        );
+      } else if (keyName !== 'content' && p.node.value.type === 'StringLiteral') {
+        assert.ok(
+          !p.node.value.value.includes('*'),
+          `Unexpected "*" in studyPlanModules.${keyName} at line ${p.node.loc?.start.line}: ${p.node.value.value}`
+        );
+      }
+    },
+  });
+  assert.ok(checkedSlides >= 30, `Expected at least 30 markdown slides audited, got ${checkedSlides}`);
 });
