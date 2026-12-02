@@ -49,3 +49,6 @@ blob-report/
 
 # Firebase Android client config (mantener solo en local)
 android/app/google-services.json
+
+# Local presentation PDFs (uploaded privately via Admin SDK)
+presentations_source/

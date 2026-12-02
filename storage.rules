@@ -1,9 +1,25 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read: if true;
+    function isApprovedUser() {
+      return request.auth != null
+        && request.auth.uid != null
+        && request.auth.token != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && (
+          ('approved' in request.auth.token && request.auth.token.approved == true)
+          || ('admin' in request.auth.token && request.auth.token.admin == true)
+        );
+    }
+
+    match /presentations/{fileName} {
+      allow read: if isApprovedUser()
+        && fileName.matches('^sp_(?:[1-9]|1[0-6]|a2_[1-4])\\.pdf$');
       allow write: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

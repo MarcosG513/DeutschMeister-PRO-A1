@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
+import { getStorage } from 'firebase/storage';
 
 const rawAuthDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
 const rawProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
@@ -30,4 +31,5 @@ export const app =
 export const auth = app ? getAuth(app) : null;
 export const db = app ? getFirestore(app) : null;
 export const functions = app ? getFunctions(app) : null;
+export const storage = app ? getStorage(app) : null;
 export const appId = firebaseConfig.appId || 'default-app-id';
