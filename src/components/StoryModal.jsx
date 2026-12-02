@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle, Loader2, Pause, Play, Sparkles, X } from 'lucide-react';
+import { CheckCircle, Eye, EyeOff, Headphones, Loader2, Pause, Play, Sparkles, X } from 'lucide-react';
 import {
   getProcessedSpeechBlobUrl,
   getSavedPlaybackSpeed,
@@ -9,6 +9,7 @@ import {
 } from '../services/aiAudioService';
 import { setPreservesPitch, unregisterCleanStretchedUrl } from '../utils/cleanTimeStretch';
 import { parseTextToTokens, calculateWordTimings } from '../utils/textTokenizer';
+import { normalizeSubtitleMode } from '../utils/pyramidToolsEngine';
 
 const LOADING_PHRASES = [
   '🇩🇪 Viajando a Alemania...',
@@ -22,6 +23,7 @@ export default function StoryModal({
   storyState,
   activeChapter,
   chapters = [],
+  initialSubtitleMode = 'full',
   onClose,
   onSelectSlot,
   onCreateNewStory,
@@ -32,6 +34,8 @@ export default function StoryModal({
   const [currentWordIndex, setCurrentWordIndex] = useState(-1);
   const [hasPreparedAudio, setHasPreparedAudio] = useState(false);
   const [storySpeed, setStorySpeed] = useState(() => getSavedPlaybackSpeed());
+  const [subtitleMode, setSubtitleMode] = useState(() => normalizeSubtitleMode(initialSubtitleMode));
+  const [revealedBlurredStory, setRevealedBlurredStory] = useState(false);
 
   const storyAudioInstanceRef = useRef(null);
   const storyAudioUrlRef = useRef(null);
@@ -99,6 +103,7 @@ export default function StoryModal({
 
   const handleClose = () => {
     resetStoryAudioPlayback();
+    setRevealedBlurredStory(false);
     onClose?.();
   };
 
@@ -326,29 +331,61 @@ export default function StoryModal({
         ) : (
           <div className="space-y-3.5 flex-grow overflow-hidden flex flex-col">
             <div className="bg-slate-50 rounded-xl border border-slate-200 relative group transition-all select-none flex-grow overflow-hidden flex flex-col max-h-[290px]">
-              <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-200/80 bg-white/80 shrink-0">
-                <div
-                  className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5"
-                  role="group"
-                  aria-label="Velocidad de reproducción del cuento"
-                >
-                  {[0.75, 0.85, 1.0].map((spd) => (
-                    <button
-                      key={spd}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleChangeStorySpeed(spd);
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
-                        storySpeed === spd
-                          ? 'bg-indigo-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      {spd === 1 ? '1x' : `${spd}x`}
-                    </button>
-                  ))}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-200/80 bg-white/80 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div
+                    className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5"
+                    role="group"
+                    aria-label="Velocidad de reproducción del cuento"
+                  >
+                    {[0.75, 0.85, 1.0].map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleChangeStorySpeed(spd);
+                        }}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                          storySpeed === spd
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {spd === 1 ? '1x' : `${spd}x`}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div
+                    className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5"
+                    role="group"
+                    aria-label="Modo de subtítulos del cuento"
+                  >
+                    {[
+                      { id: 'full', label: 'Cont + Subt' },
+                      { id: 'blur', label: '± Subt' },
+                      { id: 'hidden', label: '- Subt' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={subtitleMode === opt.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSubtitleMode(opt.id);
+                          setRevealedBlurredStory(false);
+                        }}
+                        className={`px-2 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                          subtitleMode === opt.id
+                            ? 'bg-violet-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -399,50 +436,99 @@ export default function StoryModal({
                   )}
                 </button>
               </div>
-              <div
-                className="p-5 overflow-y-auto pb-4 cursor-pointer hover:bg-indigo-50/10 flex-grow"
-                onClick={handleToggleStoryAudio}
-              >
-                <div translate="no" className="notranslate font-normal text-lg leading-relaxed text-slate-800">
-                  {parseTextToTokens(storyState.de).map((token, idx) => {
-                    if (token.isWord) {
-                      const isHighlighted = token.wordIndex === currentWordIndex;
-                      const isKeyword = token.isBold || token.isKeyword;
-                      const fontWeightClass = isKeyword ? 'font-bold' : 'font-medium';
-                      return (
-                        <span
-                          key={idx}
-                          style={isHighlighted ? { textShadow: '0 0 0.6px currentColor' } : undefined}
-                          className={`inline-block transition-colors duration-150 rounded px-1 mx-[1px] border ${
-                            isHighlighted
-                              ? 'bg-yellow-200 border-yellow-300 text-slate-900 shadow-xs'
-                              : isKeyword
-                                ? 'bg-indigo-50 border-transparent text-indigo-700'
-                                : 'bg-transparent border-transparent text-slate-800'
-                          } ${fontWeightClass}`}
-                        >
-                          {token.text}
-                        </span>
-                      );
-                    }
-                    const isPunct = /^[.,!?:;]+$/.test(token.text);
-                    return (
-                      <span
-                        key={idx}
-                        className={`text-slate-800 inline-block ${
-                          isPunct ? 'ml-[-3px] pl-0 pr-[1px]' : 'px-[1px]'
-                        }`}
-                      >
-                        {token.text}
-                      </span>
-                    );
-                  })}
+              {subtitleMode === 'hidden' ? (
+                <div className="p-6 text-center space-y-3 flex-grow flex flex-col items-center justify-center bg-slate-900 text-white">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30 text-xs font-black uppercase">
+                    <Headphones size={14} aria-hidden="true" />
+                    <span>Escucha Enfocada (- Subt)</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-sm">
+                    Audio Charon activo a {storySpeed === 1 ? '1.0x' : `${storySpeed}x`} sin texto en pantalla.
+                    Pulsa escuchar y comprueba cuánto captas de oído.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setSubtitleMode('blur')}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+                  >
+                    Ver texto difuminado (± Subt)
+                  </button>
                 </div>
+              ) : (
+                <>
+                  {subtitleMode === 'blur' && (
+                    <div className="px-4 pt-2 flex justify-end shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setRevealedBlurredStory((v) => !v)}
+                        className="px-3 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {revealedBlurredStory ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
+                        <span>{revealedBlurredStory ? 'Difuminar de nuevo' : 'Tocar para revelar texto'}</span>
+                      </button>
+                    </div>
+                  )}
+                  <div
+                    className="p-5 overflow-y-auto pb-4 cursor-pointer hover:bg-indigo-50/10 flex-grow"
+                    onClick={handleToggleStoryAudio}
+                  >
+                    <div
+                      translate="no"
+                      className={`notranslate font-normal text-lg leading-relaxed text-slate-800 transition-all ${
+                        subtitleMode === 'blur' && !revealedBlurredStory ? 'blur-xs select-none' : ''
+                      }`}
+                    >
+                      {parseTextToTokens(storyState.de).map((token, idx) => {
+                        if (token.isWord) {
+                          const isHighlighted =
+                            !(subtitleMode === 'blur' && !revealedBlurredStory) &&
+                            token.wordIndex === currentWordIndex;
+                          const isKeyword = token.isBold || token.isKeyword;
+                          const fontWeightClass = isKeyword ? 'font-bold' : 'font-medium';
+                          return (
+                            <span
+                              key={idx}
+                              style={isHighlighted ? { textShadow: '0 0 0.6px currentColor' } : undefined}
+                              className={`inline-block transition-colors duration-150 rounded px-1 mx-[1px] border ${
+                                isHighlighted
+                                  ? 'bg-yellow-200 border-yellow-300 text-slate-900 shadow-xs'
+                                  : isKeyword
+                                    ? 'bg-indigo-50 border-transparent text-indigo-700'
+                                    : 'bg-transparent border-transparent text-slate-800'
+                              } ${fontWeightClass}`}
+                            >
+                              {token.text}
+                            </span>
+                          );
+                        }
+                        const isPunct = /^[.,!?:;]+$/.test(token.text);
+                        return (
+                          <span
+                            key={idx}
+                            className={`text-slate-800 inline-block ${
+                              isPunct ? 'ml-[-3px] pl-0 pr-[1px]' : 'px-[1px]'
+                            }`}
+                          >
+                            {token.text}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+            {subtitleMode !== 'hidden' && (
+              <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100 flex-shrink-0 max-h-[160px] overflow-y-auto">
+                <p
+                  className={`text-slate-700 italic text-sm leading-relaxed transition-all ${
+                    subtitleMode === 'blur' && !revealedBlurredStory ? 'blur-xs select-none' : ''
+                  }`}
+                >
+                  {storyState.es}
+                </p>
               </div>
-            </div>
-            <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100 flex-shrink-0 max-h-[160px] overflow-y-auto">
-              <p className="text-slate-700 italic text-sm leading-relaxed">{storyState.es}</p>
-            </div>
+            )}
           </div>
         )}
       </div>

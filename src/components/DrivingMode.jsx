@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { Capacitor } from "@capacitor/core";
 import {
   Play,
@@ -42,6 +42,8 @@ import {
   syncAndroidAutoQueue,
   stopAndroidAutoMetadataPager
 } from "../services/androidAutoBridge";
+
+const ShadowingTrainer = lazy(() => import("./ShadowingTrainer"));
 
 export default function DrivingMode({
   chapters = [],
@@ -525,6 +527,24 @@ export default function DrivingMode({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {/* Botón Acceso Rápido a Shadowing en Eco */}
+          <button
+            type="button"
+            onClick={() => {
+              pauseSession();
+              setActivePanel((prev) => (prev === "shadowing" ? "hud" : "shadowing"));
+            }}
+            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-bold active:scale-95 transition cursor-pointer ${
+              activePanel === "shadowing"
+                ? "bg-amber-500 text-black border-amber-300 shadow-md"
+                : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200"
+            }`}
+            title="Entrenamiento Shadowing en Eco"
+          >
+            <Mic className={`w-4 h-4 ${activePanel === "shadowing" ? "text-black" : "text-amber-400"}`} />
+            <span className="hidden sm:inline">Shadowing</span>
+          </button>
+
           {/* Botón Acceso Rápido a Bloques */}
           <button
             onClick={() => setActivePanel((prev) => (prev === "blocks" ? "hud" : "blocks"))}
@@ -572,6 +592,18 @@ export default function DrivingMode({
           BLOQUE 2: MAIN MUTUAMENTE EXCLUYENTE (flex-1 min-h-0 overflow-y-auto)
           ========================================================================= */}
       <main className="flex-1 min-h-0 w-full overflow-y-auto overscroll-contain px-4 py-3 flex flex-col">
+        {activePanel === "shadowing" && (
+          <Suspense
+            fallback={
+              <div className="p-6 text-center text-zinc-400 text-sm font-bold">
+                Cargando Shadowing Trainer...
+              </div>
+            }
+          >
+            <ShadowingTrainer embeddedInDrivingMode chapters={chapters} initialTab="shadowing" />
+          </Suspense>
+        )}
+
         {/* =====================================================================
             VISTA A: SELECTOR DE RUTAS Y CLASES (activePanel === "routes")
             ===================================================================== */}
@@ -1096,6 +1128,7 @@ export default function DrivingMode({
       {/* =========================================================================
           BLOQUE 3: FOOTER ANCLADO (flex-shrink-0 con Safe-Area Bottom de Android)
           ========================================================================= */}
+      {activePanel !== "shadowing" && (
       <footer className="flex-shrink-0 w-full bg-black border-t border-zinc-800 px-4 pt-3 pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+1rem))] z-30">
         <div className="grid grid-cols-3 gap-3">
           <button
@@ -1136,6 +1169,7 @@ export default function DrivingMode({
           </button>
         </div>
       </footer>
+      )}
     </div>
   );
 }

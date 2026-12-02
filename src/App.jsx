@@ -79,6 +79,11 @@ const RoleplaySimulator = lazy(() => import('./components/RoleplaySimulator'));
 const TutorChat = lazy(() => import('./components/TutorChat'));
 const MicroPodcastPlayer = lazy(() => import('./components/MicroPodcastPlayer'));
 const PhraseDialogueTrainer = lazy(() => import('./components/PhraseDialogueTrainer'));
+const TranscriptionPad = lazy(() => import('./components/TranscriptionPad'));
+const ShadowingTrainer = lazy(() => import('./components/ShadowingTrainer'));
+const SerializedBookReader = lazy(() => import('./components/SerializedBookReader'));
+const RealWorldMissionsPanel = lazy(() => import('./components/RealWorldMissionsPanel'));
+const EmailSimulator = lazy(() => import('./components/EmailSimulator'));
 
 // --- CONFIGURACIÓN API & FIREBASE ---
 // Se removió el apiKey local, ahora se usan Firebase Functions.
@@ -137,6 +142,9 @@ export default function App() {
   );
   const [isPyramidDiagnosticOpen, setIsPyramidDiagnosticOpen] = useState(false);
   const [vocabTierFilter, setVocabTierFilter] = useState(null);
+  const [podcastLaunchPreset, setPodcastLaunchPreset] = useState({ subtitleMode: 'full', speed: null });
+  const [serializedBookLength, setSerializedBookLength] = useState('short');
+  const [shadowingInitialTab, setShadowingInitialTab] = useState('shadowing');
   const returnToHomeRef = useRef(false);
   const isChatLoadingRef = useRef(false);
   const chatAbortRef = useRef(null);
@@ -249,6 +257,9 @@ export default function App() {
 
   const handleOpenSpecialView = (targetView, options = {}) => {
     setPhaseBannerNotice(null);
+    if (targetView === 'podcast' && !options.preservePodcastPreset) {
+      setPodcastLaunchPreset({ subtitleMode: 'full', speed: null });
+    }
     if (targetView === 'photo') {
       setTutorNotice(null);
       setTutorInitialMode('photo');
@@ -270,7 +281,19 @@ export default function App() {
     setIsMenuOpen(false);
     setViewMode(targetView);
 
-    if (['driving', 'roleplay', 'call', 'phrase', 'podcast', 'reading', 'quiz', 'verb_prep_lab', 'syntax_lab'].includes(targetView)) {
+    if (
+      [
+        'driving',
+        'roleplay',
+        'call',
+        'phrase',
+        'podcast',
+        'reading',
+        'quiz',
+        'verb_prep_lab',
+        'syntax_lab',
+      ].includes(targetView)
+    ) {
       recordLastActivity({
         type: 'special',
         id: targetView,
@@ -384,24 +407,108 @@ export default function App() {
     }
 
     if (step.actionType === 'special') {
+      if (step.targetId === 'podcast') {
+        setPodcastLaunchPreset({
+          subtitleMode: step.preset?.subtitleMode || 'full',
+          speed: step.preset?.speed || null,
+        });
+        handleOpenSpecialView('podcast', { preservePodcastPreset: true });
+        return;
+      }
       handleOpenSpecialView(step.targetId);
       return;
     }
 
     if (step.actionType === 'pyramid_tool') {
-      const companionMap = {
-        transcription: 'phrase',
-        serialized_book: 'reading',
-        long_essay: 'reading',
-        read_aloud: 'podcast',
-        shadowing: 'podcast',
-        real_missions: 'roleplay',
-      };
-      const companionView = companionMap[step.targetId] || 'reading';
-      handleOpenSpecialView(companionView);
-      setPhaseBannerNotice(
-        'Herramienta dedicada de la Pirámide programada para Fase 2. Mientras tanto, practica aquí y valida tu progreso cuando estés listo.'
-      );
+      if (step.targetId === 'transcription') {
+        handleOpenSpecialView('transcription');
+        return;
+      }
+      if (step.targetId === 'serialized_book') {
+        setSerializedBookLength(step.preset?.bookLength || 'short');
+        handleOpenSpecialView('serialized_book');
+        return;
+      }
+      if (step.targetId === 'long_essay') {
+        handleOpenSpecialView('long_essay');
+        return;
+      }
+      if (step.targetId === 'read_aloud') {
+        setShadowingInitialTab('read_aloud');
+        handleOpenSpecialView('shadowing');
+        return;
+      }
+      if (step.targetId === 'shadowing') {
+        setShadowingInitialTab('shadowing');
+        handleOpenSpecialView('shadowing');
+        return;
+      }
+      if (step.targetId === 'real_missions') {
+        handleOpenSpecialView('real_missions');
+      }
+    }
+  };
+
+  const handleLogTranscriptionMinutes = async (minutesAdded = 1) => {
+    const cur = Number(skillPyramidState?.transcriptionMinutes || 0);
+    const saved = await saveSkillPyramidState({
+      transcriptionMinutes: cur + Math.max(1, Number(minutesAdded) || 1),
+    });
+    setSkillPyramidState(saved);
+    recordSkillActivity('writing', 4).catch(() => {});
+  };
+
+  const handleSerializedEpisodeCompleted = async () => {
+    const cur = Number(skillPyramidState?.serializedEpisodesRead || 0);
+    const saved = await saveSkillPyramidState({
+      serializedEpisodesRead: cur + 1,
+    });
+    setSkillPyramidState(saved);
+    recordSkillActivity('reading', 8).catch(() => {});
+  };
+
+  const handleLongEssayEvaluated = async () => {
+    const cur = Number(skillPyramidState?.longEssaysCompleted || 0);
+    const saved = await saveSkillPyramidState({
+      longEssaysCompleted: cur + 1,
+    });
+    setSkillPyramidState(saved);
+    recordSkillActivity('writing', 10).catch(() => {});
+  };
+
+  const handleCompleteReadAloud = async () => {
+    const cur = Number(skillPyramidState?.readAloudSessions || 0);
+    const saved = await saveSkillPyramidState({
+      readAloudSessions: cur + 1,
+    });
+    setSkillPyramidState(saved);
+    recordSkillActivity('speaking', 6).catch(() => {});
+  };
+
+  const handleCompleteShadowing = async () => {
+    const cur = Number(skillPyramidState?.shadowingSessions || 0);
+    const saved = await saveSkillPyramidState({
+      shadowingSessions: cur + 1,
+    });
+    setSkillPyramidState(saved);
+    recordSkillActivity('speaking', 6).catch(() => {});
+  };
+
+  const handleToggleRealMission = async (missionId) => {
+    if (!missionId) return;
+    const prev = Array.isArray(skillPyramidState?.completedMissions)
+      ? skillPyramidState.completedMissions
+      : [];
+    const exists = prev.includes(missionId);
+    const nextList = exists
+      ? prev.filter((id) => id !== missionId)
+      : [...prev, missionId].slice(-50);
+    const saved = await saveSkillPyramidState({
+      completedMissions: nextList,
+    });
+    setSkillPyramidState(saved);
+    if (!exists) {
+      recordSkillActivity('speaking', 10).catch(() => {});
     }
   };
 
@@ -2242,7 +2349,7 @@ export default function App() {
           )}
 
           {/* VISTA: INICIO Y CENTRO DE MANDO PEDAGÓGICO 🏠 */}
-          {isHomeOpen && searchTerm.trim() === "" && !["roleplay", "call", "phrase", "podcast", "reading", "verb_prep_lab", "syntax_lab"].includes(viewMode) && (
+          {isHomeOpen && searchTerm.trim() === "" && !["roleplay", "call", "phrase", "podcast", "reading", "verb_prep_lab", "syntax_lab", "transcription", "serialized_book", "long_essay", "shadowing", "real_missions"].includes(viewMode) && (
             <HomeDashboard
               user={user}
               accessRole={accessRole}
@@ -2296,11 +2403,78 @@ export default function App() {
 
           {/* VISTA: MICRO-PÓDCASTS OFFLINE KARAOKE + WSOLA 🎙️ */}
           {viewMode === "podcast" && (
-            <MicroPodcastPlayer onExit={handleExitToOrigin} />
+            <MicroPodcastPlayer
+              key={`podcast_${podcastLaunchPreset.subtitleMode}_${podcastLaunchPreset.speed || 'saved'}`}
+              initialSubtitleMode={podcastLaunchPreset.subtitleMode}
+              initialSpeed={podcastLaunchPreset.speed}
+              onExit={handleExitToOrigin}
+            />
           )}
 
           {/* VISTA: COMPRENSIÓN LECTORA IA 📖 */}
           {viewMode === "reading" && <ReadingComprehension onExit={handleExitToOrigin} />}
+
+          {/* VISTAS PIRÁMIDE FASE 2 (Lazy-loaded) */}
+          {viewMode === "transcription" && (
+            <TranscriptionPad
+              chapters={chapters}
+              technicalSpecialty={skillPyramidState?.technicalSpecialty || 'elektro_solar'}
+              transcriptionMinutes={skillPyramidState?.transcriptionMinutes || 0}
+              onLogMinutes={handleLogTranscriptionMinutes}
+              onExit={handleExitToOrigin}
+            />
+          )}
+
+          {viewMode === "serialized_book" && (
+            <SerializedBookReader
+              key={`book_${serializedBookLength}_${skillPyramidState?.technicalSpecialty || 'elektro_solar'}`}
+              initialBookLength={serializedBookLength}
+              technicalSpecialty={skillPyramidState?.technicalSpecialty || 'elektro_solar'}
+              serializedEpisodesRead={skillPyramidState?.serializedEpisodesRead || 0}
+              onEpisodeCompleted={handleSerializedEpisodeCompleted}
+              onExit={handleExitToOrigin}
+            />
+          )}
+
+          {viewMode === "long_essay" && (
+            <div className="max-w-4xl mx-auto px-3 sm:px-6 pb-14 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <EmailSimulator
+                key={`essay_${skillPyramidState?.technicalSpecialty || 'elektro_solar'}`}
+                initialLevel="B1"
+                technicalSpecialty={skillPyramidState?.technicalSpecialty || 'elektro_solar'}
+                onEssayEvaluated={handleLongEssayEvaluated}
+                onExit={handleExitToOrigin}
+              />
+            </div>
+          )}
+
+          {viewMode === "shadowing" && (
+            <ShadowingTrainer
+              key={`shadowing_${shadowingInitialTab}`}
+              chapters={chapters}
+              initialTab={shadowingInitialTab}
+              technicalSpecialty={skillPyramidState?.technicalSpecialty || 'elektro_solar'}
+              readAloudSessions={skillPyramidState?.readAloudSessions || 0}
+              shadowingSessions={skillPyramidState?.shadowingSessions || 0}
+              onCompleteReadAloud={handleCompleteReadAloud}
+              onCompleteShadowing={handleCompleteShadowing}
+              onExit={handleExitToOrigin}
+            />
+          )}
+
+          {viewMode === "real_missions" && (
+            <RealWorldMissionsPanel
+              technicalSpecialty={skillPyramidState?.technicalSpecialty || 'elektro_solar'}
+              completedMissions={skillPyramidState?.completedMissions || []}
+              onToggleMissionComplete={handleToggleRealMission}
+              onLaunchRoleplayCall={(mission) => {
+                handleOpenSpecialView(
+                  mission?.suggestedRoleplayMode === 'call' ? 'call' : 'roleplay'
+                );
+              }}
+              onExit={handleExitToOrigin}
+            />
+          )}
 
           {/* VISTA: LABORATORIO DE VERBOS + PREPOSICIÓN & DA-/WO- 🔗 */}
           {viewMode === "verb_prep_lab" && (
@@ -2578,6 +2752,15 @@ export default function App() {
                 storyState={storyState}
                 activeChapter={activeChapter}
                 chapters={chapters}
+                initialSubtitleMode={
+                  learningMethod === 'skill_pyramid'
+                    ? (pyramidMetrics?.effectiveLevels?.listening || 1) >= 3
+                      ? 'hidden'
+                      : (pyramidMetrics?.effectiveLevels?.listening || 1) === 2
+                        ? 'blur'
+                        : 'full'
+                    : 'full'
+                }
                 onClose={closeStoryModal}
                 onSelectSlot={handleSelectChapterStorySlot}
                 onCreateNewStory={() => handleCreateNewChapterStory(storyState.stories)}

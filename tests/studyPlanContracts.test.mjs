@@ -218,6 +218,13 @@ test('A1-B1 educational and diagnostic modules contain zero outdoor solar roof t
     'src/utils/skillPyramidEngine.js',
     'src/components/SkillPyramidHub.jsx',
     'src/components/PyramidDiagnosticModal.jsx',
+    'src/utils/pyramidToolsEngine.js',
+    'src/data/pyramidMissionsCatalog.js',
+    'src/components/TranscriptionPad.jsx',
+    'src/components/ShadowingTrainer.jsx',
+    'src/components/SerializedBookReader.jsx',
+    'src/components/RealWorldMissionsPanel.jsx',
+    'src/components/EmailSimulator.jsx',
   ];
 
   for (const relPath of auditedFiles) {

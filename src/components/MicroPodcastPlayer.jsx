@@ -37,15 +37,24 @@ import {
   recordSkillActivity,
 } from '../utils/helpers';
 import { calculateWordTimings, parseTextToTokens } from '../utils/textTokenizer';
+import { normalizeSubtitleMode } from '../utils/pyramidToolsEngine';
 
 const SPEED_OPTIONS = [0.75, 0.85, 1];
 
-export default function MicroPodcastPlayer({ onExit }) {
+export default function MicroPodcastPlayer({
+  onExit,
+  initialSubtitleMode = 'full',
+  initialSpeed = null,
+}) {
   const [selectedAxis, setSelectedAxis] = useState('all');
   const [activeEpisodeId, setActiveEpisodeId] = useState(null);
   const [activeTab, setActiveTab] = useState('transcript'); // 'transcript' | 'vocab' | 'quiz'
+  const [subtitleMode, setSubtitleMode] = useState(() => normalizeSubtitleMode(initialSubtitleMode));
+  const [revealedSegments, setRevealedSegments] = useState({});
   const [showSpanish, setShowSpanish] = useState(true);
-  const [playbackSpeed, setPlaybackSpeed] = useState(() => getSavedPlaybackSpeed());
+  const [playbackSpeed, setPlaybackSpeed] = useState(() =>
+    SPEED_OPTIONS.includes(Number(initialSpeed)) ? Number(initialSpeed) : getSavedPlaybackSpeed()
+  );
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isAudioLoading, setIsAudioLoading] = useState(false);
@@ -789,73 +798,172 @@ export default function MicroPodcastPlayer({ onExit }) {
           {activeTab === 'transcript' && (
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <p className="text-xs text-slate-600">
-                  Pulsa cualquier frase para escucharla desde ahí en modo Karaoke.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowSpanish((v) => !v)}
-                  className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
+                <div
+                  role="group"
+                  aria-label="Modo de subtítulos"
+                  className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 overflow-x-auto max-w-full"
                 >
-                  {showSpanish ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-                  <span>{showSpanish ? 'Ocultar español' : 'Mostrar español'}</span>
-                </button>
+                  {[
+                    { id: 'full', label: 'Cont + Subt' },
+                    { id: 'blur', label: '± Subt' },
+                    { id: 'hidden', label: '- Subt' },
+                  ].map((modeOpt) => {
+                    const isActiveMode = subtitleMode === modeOpt.id;
+                    return (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        aria-pressed={isActiveMode}
+                        onClick={() => {
+                          setSubtitleMode(modeOpt.id);
+                          setRevealedSegments({});
+                        }}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-extrabold whitespace-nowrap transition cursor-pointer ${
+                          isActiveMode
+                            ? 'bg-violet-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-white'
+                        }`}
+                      >
+                        {modeOpt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {subtitleMode !== 'hidden' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSpanish((v) => !v)}
+                    className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
+                  >
+                    {showSpanish ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                    <span>{showSpanish ? 'Ocultar español' : 'Mostrar español'}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-2.5">
-                {(activeEpisode.segments || []).map((seg, idx) => {
-                  const isActiveSeg = idx === activeSegIndex;
-                  const segTokenData = segmentTokensMap[idx] || { tokens: [] };
-                  const timeSec = Math.round((seg.startMs || 0) / 1000);
-                  const mm = String(Math.floor(timeSec / 60)).padStart(1, '0');
-                  const ss = String(timeSec % 60).padStart(2, '0');
-
-                  return (
+              {subtitleMode === 'hidden' ? (
+                <div className="rounded-2xl bg-slate-900 text-white p-6 sm:p-8 text-center space-y-4 border border-slate-800">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30 text-xs font-black uppercase">
+                    <Headphones size={15} aria-hidden="true" />
+                    <span>Escucha Enfocada (- Subt)</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-lg sm:text-xl font-black">
+                      Segmento {activeSegIndex + 1} de {(activeEpisode.segments || []).length}
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                      Concéntrate únicamente en el audio Charon ({playbackSpeed === 1 ? '1.0x' : `${playbackSpeed}x`}).
+                      Cuando termines de escuchar, comprueba tu comprensión en el Test.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                     <button
-                      key={seg.id}
                       type="button"
-                      onClick={() => playSegmentAt(activeEpisode, idx)}
-                      className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition cursor-pointer min-h-[44px] ${
-                        isActiveSeg
-                          ? 'bg-violet-50 border-violet-400 shadow-sm'
-                          : 'bg-slate-50/70 hover:bg-slate-100 border-slate-200'
-                      }`}
+                      onClick={() => setActiveTab('quiz')}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-black transition cursor-pointer"
                     >
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] font-black uppercase tracking-wide text-violet-700">
-                          {seg.speaker}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-500">
-                          {mm}:{ss}
-                        </span>
-                      </div>
-                      <p className="text-sm sm:text-base leading-relaxed text-slate-900 font-semibold">
-                        {segTokenData.tokens.map((tok, tIdx) => {
-                          const highlight =
-                            isActiveSeg && isPlaying && tok.isWord && tok.wordIndex === activeWordIdx;
-                          return (
-                            <span
-                              key={`${seg.id}_t_${tIdx}`}
-                              className={
-                                highlight
-                                  ? 'bg-violet-600 text-white rounded px-1 py-0.5 transition-colors duration-75'
-                                  : ''
-                              }
-                            >
-                              {tok.text}
-                            </span>
-                          );
-                        })}
-                      </p>
-                      {showSpanish && (
-                        <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-snug">
-                          {seg.es}
-                        </p>
-                      )}
+                      Pasar al Test ({questions.length})
                     </button>
-                  );
-                })}
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => setSubtitleMode('blur')}
+                      className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer"
+                    >
+                      Apoyarme con ± Subt
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(activeEpisode.segments || []).map((seg, idx) => {
+                    const isActiveSeg = idx === activeSegIndex;
+                    const segTokenData = segmentTokensMap[idx] || { tokens: [] };
+                    const timeSec = Math.round((seg.startMs || 0) / 1000);
+                    const mm = String(Math.floor(timeSec / 60)).padStart(1, '0');
+                    const ss = String(timeSec % 60).padStart(2, '0');
+                    const isBlurred = subtitleMode === 'blur' && !revealedSegments[seg.id];
+
+                    return (
+                      <div
+                        key={seg.id}
+                        className={`rounded-2xl border transition ${
+                          isActiveSeg
+                            ? 'bg-violet-50 border-violet-400 shadow-sm'
+                            : 'bg-slate-50/70 border-slate-200'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => playSegmentAt(activeEpisode, idx)}
+                          className="w-full text-left p-3.5 sm:p-4 hover:bg-violet-50/40 rounded-2xl transition cursor-pointer min-h-[44px]"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[11px] font-black uppercase tracking-wide text-violet-700">
+                              {seg.speaker}
+                            </span>
+                            <span className="text-[11px] font-mono text-slate-500">
+                              {mm}:{ss}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-sm sm:text-base leading-relaxed text-slate-900 font-semibold transition-all ${
+                              isBlurred ? 'blur-xs select-none' : ''
+                            }`}
+                          >
+                            {segTokenData.tokens.map((tok, tIdx) => {
+                              const highlight =
+                                !isBlurred &&
+                                isActiveSeg &&
+                                isPlaying &&
+                                tok.isWord &&
+                                tok.wordIndex === activeWordIdx;
+                              return (
+                                <span
+                                  key={`${seg.id}_t_${tIdx}`}
+                                  className={
+                                    highlight
+                                      ? 'bg-violet-600 text-white rounded px-1 py-0.5 transition-colors duration-75'
+                                      : ''
+                                  }
+                                >
+                                  {tok.text}
+                                </span>
+                              );
+                            })}
+                          </p>
+                          {showSpanish && (
+                            <p
+                              className={`text-xs sm:text-sm text-slate-600 mt-1.5 leading-snug transition-all ${
+                                isBlurred ? 'blur-xs select-none' : ''
+                              }`}
+                            >
+                              {seg.es}
+                            </p>
+                          )}
+                        </button>
+                        {subtitleMode === 'blur' && (
+                          <div className="px-3.5 pb-3 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedSegments((prev) => ({
+                                  ...prev,
+                                  [seg.id]: !prev[seg.id],
+                                }))
+                              }
+                              className="min-h-[44px] px-3 py-1 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {isBlurred ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+                              <span>{isBlurred ? 'Tocar para revelar' : 'Ocultar de nuevo'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

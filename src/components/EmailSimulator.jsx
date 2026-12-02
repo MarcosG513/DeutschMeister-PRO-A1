@@ -1,10 +1,13 @@
-import { useState, useEffect, useId } from 'react';
+import { useState, useEffect, useId, useMemo } from 'react';
 import { httpsCallable } from 'firebase/functions';
-import { Loader2, CheckCircle, Edit as Edit3, Volume2, Square } from 'lucide-react';
+import { ArrowLeft, BookmarkPlus, Loader2, CheckCircle, Edit as Edit3, Volume2, Square } from 'lucide-react';
 import MarkdownMessage from './MarkdownMessage';
 import { functions } from '../config/firebase';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
+import { captureGrammarErrorToSrs } from '../services/srsBridgeService';
 import { scrollInputIntoView } from '../utils/helpers';
+import { getTechnicalSpecialtyById } from '../utils/skillPyramidEngine';
+import { extractEmailCorrectionsForSrs } from '../utils/pyramidToolsEngine';
 
 const CONSIGNAS_BY_LEVEL = {
   A1: [
@@ -16,7 +19,44 @@ const CONSIGNAS_BY_LEVEL = {
     { de: "Puente A2/DTZ (Formal): Sie können am Dienstag nicht zum Termin im Bürgeramt kommen. Schreiben Sie eine formelle E-Mail an Frau Weber: Warum schreiben Sie? Entschuldigung? Neuer Termin am Donnerstag? (ca. 45 Wörter)", es: "No puedes asistir el martes a tu cita en el registro ciudadano. Escribe un correo formal a Frau Weber: Motivo, disculpa y nueva propuesta el jueves (~45 palabras)." },
     { de: "Puente A2/DTZ (Vivienda): Die Heizung in Ihrer Wohnung funktioniert nicht. Schreiben Sie an die Hausverwaltung: Seit wann ist das Problem? Wann sind Sie zu Hause? Bitte um schnelle Reparatur (ca. 45 Wörter)", es: "La calefacción de tu piso no funciona. Escribe a la administración: ¿Desde cuándo falla? ¿Cuándo estás en casa? Solicita reparación (~45 palabras)." },
     { de: "Puente A2/DTZ (Semiformal): Sie arbeiten im Lager/Technik-Team und haben am Freitag eine Einladung zum Team-Essen bekommen. Schreiben Sie an Ihre Kollegin Laura: Zusage? Was bringen Sie mit? Wann kommen Sie? (ca. 45 Wörter)", es: "Recibiste una invitación para una comida de equipo el viernes. Escribe a tu compañera Laura confirmando asistencia, hora y qué llevas (~45 palabras)." }
+  ],
+  B1: [
+    {
+      de: "B1+ Ensayo Largo (120–200 Wörter): Schreiben Sie einen ausführlichen Bericht oder eine Stellungnahme zum Thema „Arbeitsalltag und Weiterbildung in Deutschland“: 1) Welche Erfahrungen haben Sie bisher gesammelt? 2) Was fällt Ihnen sprachlich oder organisatorisch leicht bzw. schwer? 3) Welche konkreten Pläne haben Sie für die nächsten sechs Monate? Verwenden Sie Nebensätze (weil, obwohl, damit). Umfang: 120–200 Wörter.",
+      es: "Redacción larga B1 (120–200 palabras): Experiencia laboral/formativa en Alemania, retos reales y plan para los próximos 6 meses usando conectores (weil, obwohl, damit)."
+    },
+    {
+      de: "B1+ Beschwerde / Sachverhalt (120–200 Wörter): In Ihrer Mietwohnung gibt es seit zwei Wochen Probleme mit der Warmwasserversorgung und einer fehlerhaften Nebenkostenabrechnung. Schreiben Sie einen strukturierten formellen Brief an die Hausverwaltung: Schilderung der Situation, Fristsetzung (zwei Wochen), Terminvorschlag für den Techniker im Keller/Technikraum. Umfang: 120–200 Wörter.",
+      es: "Carta formal extensa B1 (120–200 palabras): Reclamación estructurada a la administración por agua caliente y gastos comunitarios, fijando plazo y cita técnica interior."
+    }
   ]
+};
+
+const SPECIALTY_ESSAY_PROMPTS = {
+  elektro_solar: {
+    de: "B1+ Fachtext Indoor (120–200 Wörter): Beschreiben Sie für einen Kunden oder die Bauleitung einen kompletten Arbeitstag im Technikraum: Vorbereitung am Zählerschrank, die fünf VDE-Sicherheitsregeln (Stromkreis freischalten), Anschluss von Wechselrichter, Batteriespeicher und Wallbox im Innenbereich sowie die Messung mit dem Multimeter und das Übergabegespräch. Umfang: 120–200 Wörter.",
+    es: "Informe técnico B1+ Indoor Enpal (120–200 palabras): Describe una jornada completa en cuarto técnico interior (Zählerschrank, VDE, Wechselrichter, Speicher, Wallbox y medición)."
+  },
+  auto_stvo: {
+    de: "B1+ Fachtext Auto/StVO (120–200 Wörter): Schreiben Sie einen ausführlichen Werkstattbericht oder eine Stellungnahme zur Verkehrssicherheit auf deutschen Straßen: Fahrzeugcheck, Winterreifen, Abstand, Geschwindigkeitsbegrenzung und Kommunikation mit der Werkstatt. Umfang: 120–200 Wörter.",
+    es: "Informe extenso B1+ Auto/StVO (120–200 palabras): Revisión vehicular, normativa StVO, seguridad vial y trato con taller."
+  },
+  post_bank: {
+    de: "B1+ Fachtext Post/Bank (120–200 Wörter): Verfassen Sie ein ausführliches Schreiben an Ihre Bank über eine Kontoumstellung, einen Dauerauftrag und unklare Gebühren. Erklären Sie Ihr Anliegen sachlich und bitten Sie um schriftliche Bestätigung. Umfang: 120–200 Wörter.",
+    es: "Carta extensa B1+ Post/Bank (120–200 palabras): Solicitud detallada sobre cambio de cuenta, orden permanente y comisiones bancarias."
+  },
+  gesundheit: {
+    de: "B1+ Fachtext Gesundheit (120–200 Wörter): Schreiben Sie einen ausführlichen Bericht über einen Arzt- und Apothekenbesuch oder ein Gespräch mit der Krankenkasse: Symptome, Diagnose, Therapieplan und Rückfragen zur Kostenübernahme. Umfang: 120–200 Wörter.",
+    es: "Relato/solicitud extensa B1+ Salud (120–200 palabras): Consulta médica, indicaciones de farmacia y reembolso con la Krankenkasse."
+  },
+  schule_beruf: {
+    de: "B1+ Fachtext Beruf & Amt (120–200 Wörter): Schreiben Sie ein Motivations- und Rückmeldeschreiben für ein Vorstellungsgespräch oder einen Termin beim Amt: Qualifikation, bisherige Praxis, familiäre Organisation (Kita/Schule) und nächste Schritte. Umfang: 120–200 Wörter.",
+    es: "Texto extenso B1+ Trabajo & Burocracia (120–200 palabras): Presentación profesional, experiencia, conciliación familiar y siguientes pasos."
+  },
+  it_digital: {
+    de: "B1+ Fachtext IT & Digital (120–200 Wörter): Verfassen Sie eine ausführliche Ticket-Dokumentation über eine Netzwerkstörung im Büro, die Fehlersuche (Router, Zugang, Neustart) und Präventionsmaßnahmen für das Team. Umfang: 120–200 Wörter.",
+    es: "Documentación extensa B1+ IT (120–200 palabras): Reporte de incidencia de red, diagnóstico paso a paso y medidas preventivas."
+  }
 };
 
 const EVALUATION_STEPS = [
@@ -41,19 +81,32 @@ const extractModelEmail = (evalText) => {
   return modelText.length > 10 ? modelText : null;
 };
 
-const EmailSimulator = ({ initialText }) => {
+const EmailSimulator = ({
+  initialText,
+  initialLevel = 'A1',
+  technicalSpecialty = 'elektro_solar',
+  onEssayEvaluated,
+  onExit,
+}) => {
   const textareaId = useId();
-  const [cefrLevel, setCefrLevel] = useState('A1');
+  const resolvedInitialLevel = ['A1', 'A2', 'B1'].includes(initialLevel) ? initialLevel : 'A1';
+  const [cefrLevel, setCefrLevel] = useState(resolvedInitialLevel);
   const [text, setText] = useState(initialText || "");
   const [evaluation, setEvaluation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [isPlayingModelAudio, setIsPlayingModelAudio] = useState(false);
   const [consignaIdx, setConsignaIdx] = useState(0);
+  const [srsSavedMsg, setSrsSavedMsg] = useState(null);
 
   const [currentStep, setCurrentStep] = useState(0);
   const [progress, setProgress] = useState(0);
 
-  const currentList = CONSIGNAS_BY_LEVEL[cefrLevel] || CONSIGNAS_BY_LEVEL.A1;
+  const currentList = useMemo(() => {
+    if (cefrLevel !== 'B1') return CONSIGNAS_BY_LEVEL[cefrLevel] || CONSIGNAS_BY_LEVEL.A1;
+    const specPrompt =
+      SPECIALTY_ESSAY_PROMPTS[technicalSpecialty] || SPECIALTY_ESSAY_PROMPTS.elektro_solar;
+    return [specPrompt, ...CONSIGNAS_BY_LEVEL.B1];
+  }, [cefrLevel, technicalSpecialty]);
   const consigna = currentList[consignaIdx % currentList.length];
 
   useEffect(() => {
@@ -85,17 +138,18 @@ const EmailSimulator = ({ initialText }) => {
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   const getWordCountStatus = (count) => {
+    const isB1 = cefrLevel === 'B1';
     const isA2 = cefrLevel === 'A2';
-    const minOpt = isA2 ? 35 : 20;
-    const maxOpt = isA2 ? 65 : 38;
-    const targetWordLabel = isA2 ? '~45' : '~30';
+    const minOpt = isB1 ? 120 : isA2 ? 35 : 20;
+    const maxOpt = isB1 ? 220 : isA2 ? 65 : 38;
+    const targetWordLabel = isB1 ? '120–200' : isA2 ? '~45' : '~30';
 
     if (count === 0) {
       return {
         dotClass: "bg-slate-400",
         badgeClass: "bg-slate-100 text-slate-600 border-slate-300",
         label: `0 / ${targetWordLabel} palabras`,
-        hint: `Meta oficial ${isA2 ? 'Puente A2/DTZ' : 'Goethe A1'}: ${targetWordLabel} palabras (${minOpt}-${maxOpt})`
+        hint: `Meta ${isB1 ? 'Pirámide B1+ Ensayo' : isA2 ? 'Puente A2/DTZ' : 'Goethe A1'}: ${targetWordLabel} palabras (${minOpt}-${maxOpt})`
       };
     }
     if (count < minOpt) {
@@ -111,7 +165,7 @@ const EmailSimulator = ({ initialText }) => {
         dotClass: "bg-emerald-500",
         badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
         label: `${count} palabras`,
-        hint: `Longitud óptima ${isA2 ? 'A2/DTZ' : 'Goethe A1'} (${targetWordLabel} palabras)`
+        hint: `Longitud óptima ${isB1 ? 'B1+ Ensayo' : isA2 ? 'A2/DTZ' : 'Goethe A1'} (${targetWordLabel} palabras)`
       };
     }
     return {
@@ -129,6 +183,7 @@ const EmailSimulator = ({ initialText }) => {
     setCefrLevel(nextLevel);
     setConsignaIdx(0);
     setEvaluation(null);
+    setSrsSavedMsg(null);
   };
 
   const cambiarTema = () => {
@@ -136,6 +191,7 @@ const EmailSimulator = ({ initialText }) => {
     setIsPlayingModelAudio(false);
     setConsignaIdx((prev) => (prev + 1) % currentList.length);
     setEvaluation(null);
+    setSrsSavedMsg(null);
   };
 
   const handlePlayModelAudio = (modelText) => {
@@ -161,6 +217,7 @@ const EmailSimulator = ({ initialText }) => {
     setProgress(0);
     setLoading(true);
     setEvaluation(null);
+    setSrsSavedMsg(null);
     try {
       if (!functions) throw new Error("Firebase functions not initialized");
       const evaluateEmailFn = httpsCallable(functions, 'evaluateEmail');
@@ -175,6 +232,9 @@ const EmailSimulator = ({ initialText }) => {
       const outputText = result.data?.output || result.data;
       if (outputText) {
         setEvaluation(outputText);
+        if (cefrLevel === 'B1') {
+          onEssayEvaluated?.({ wordCount, level: 'B1' });
+        }
       } else {
         throw new Error("No feedback received");
       }
@@ -224,20 +284,65 @@ const EmailSimulator = ({ initialText }) => {
   };
 
   const wordStatus = getWordCountStatus(wordCount);
+  const activeSpecialtyLabel = getTechnicalSpecialtyById(technicalSpecialty).shortLabel;
+  const extractedSrsCorrections = useMemo(
+    () => (evaluation ? extractEmailCorrectionsForSrs(evaluation, text) : []),
+    [evaluation, text]
+  );
+
+  const handleSaveEmailErrorsToSrs = async () => {
+    if (extractedSrsCorrections.length === 0) return;
+    let savedCount = 0;
+    for (const item of extractedSrsCorrections) {
+      const card = await captureGrammarErrorToSrs({
+        userUtteranceDe: item.userUtteranceDe,
+        correctedDe: item.correctedDe,
+        errorCategory: item.errorCategory,
+        explanationEs: item.explanationEs,
+        axis: cefrLevel === 'B1' ? 'work' : 'general',
+        source: 'pyramid_lab',
+        sourceRef: `email_${cefrLevel.toLowerCase()}`,
+      });
+      if (card) savedCount += 1;
+    }
+    setSrsSavedMsg(`${savedCount} correcciones guardadas en tu mazo SRS.`);
+  };
 
   return (
     <div className="bg-white border-2 border-slate-200 rounded-xl overflow-hidden shadow-sm flex flex-col mb-4 text-left">
       <div className="bg-slate-100 px-4 py-3 border-b border-slate-200 flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-slate-700 text-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {typeof onExit === 'function' && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopCurrentAudio();
+                  onExit();
+                }}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft size={14} aria-hidden="true" />
+                <span>Volver</span>
+              </button>
+            )}
             <Edit3 size={16} className="text-blue-600" />
-            <span>Simulador de Examen ({cefrLevel === 'A2' ? 'Puente A2 / DTZ' : 'Goethe A1'} Schreiben)</span>
+            <span>
+              Simulador de Redacción (
+              {cefrLevel === 'B1'
+                ? `B1+ Ensayo · ${activeSpecialtyLabel}`
+                : cefrLevel === 'A2'
+                  ? 'Puente A2 / DTZ'
+                  : 'Goethe A1 Schreiben'}
+              )
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <div role="tablist" aria-label="Nivel de redacción" className="inline-flex bg-white p-0.5 rounded-lg border border-slate-200">
               {[
                 { id: 'A1', label: 'A1' },
                 { id: 'A2', label: 'Puente A2/DTZ' },
+                { id: 'B1', label: 'B1+ Ensayo (120–200w)' },
               ].map((lvl) => (
                 <button
                   key={lvl.id}
@@ -245,7 +350,7 @@ const EmailSimulator = ({ initialText }) => {
                   role="tab"
                   aria-selected={cefrLevel === lvl.id}
                   onClick={() => handleSwitchLevel(lvl.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors border-b-2 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-bold whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
                     cefrLevel === lvl.id
                       ? 'bg-blue-50 text-blue-700 border-blue-600'
                       : 'text-slate-600 border-transparent hover:text-slate-900'
@@ -403,6 +508,24 @@ const EmailSimulator = ({ initialText }) => {
           })()}
 
           <MarkdownMessage text={evaluation} />
+
+          {extractedSrsCorrections.length > 0 && (
+            <div className="pt-2 border-t border-blue-200 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleSaveEmailErrorsToSrs}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <BookmarkPlus size={15} aria-hidden="true" />
+                <span>Guardar errores de corrección en SRS ({extractedSrsCorrections.length})</span>
+              </button>
+              {srsSavedMsg && (
+                <span className="text-xs font-bold text-emerald-700" aria-live="polite">
+                  {srsSavedMsg}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
