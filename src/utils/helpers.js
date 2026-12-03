@@ -3,6 +3,7 @@ import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import localforage from 'localforage';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db, appId } from '../config/firebase';
+import { clearPresentationPdfCache } from '../services/presentationPdfService';
 import {
   DEFAULT_LEARNING_PROFILE,
   normalizeLearningProfile,
@@ -1588,7 +1589,10 @@ export const resetLocalUserCaches = async () => {
     'dm_driving_progress_v1',
   ];
   try {
-    await Promise.all(lfKeys.map((k) => localforage.removeItem(k).catch(() => {})));
+    await Promise.all([
+      ...lfKeys.map((k) => localforage.removeItem(k).catch(() => {})),
+      clearPresentationPdfCache().catch(() => {}),
+    ]);
   } catch {
     // Ignorar error de IndexedDB
   }

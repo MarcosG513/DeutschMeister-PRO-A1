@@ -108,7 +108,7 @@ self.addEventListener('fetch', (event) => {
   // Chunks con hash de Vite (/assets/*.js, /assets/*.css): Cache-First para cargas lazy 100% offline
   if (
     reqUrl.pathname.startsWith('/assets/') &&
-    /\.(js|css|woff2?|png|svg|webp)$/i.test(reqUrl.pathname)
+    /\.(m?js|css|woff2?|png|svg|webp)$/i.test(reqUrl.pathname)
   ) {
     event.respondWith(
       caches.open(ASSETS_CACHE).then(async (assetsCache) => {

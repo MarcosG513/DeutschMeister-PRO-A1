@@ -10,7 +10,7 @@ function emitPrecacheManifestPlugin() {
     writeBundle(outputOptions, bundle) {
       const outDir = outputOptions.dir || 'dist'
       const assetPaths = Object.keys(bundle)
-        .filter((fileName) => /\.(js|css)$/i.test(fileName))
+        .filter((fileName) => /\.(m?js|css)$/i.test(fileName))
         .map((fileName) => `/${fileName.replace(/^\/+/, '')}`)
         .sort()
 
@@ -73,6 +73,11 @@ export default defineConfig({
               name: 'vendor-lucide',
               test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
               priority: 25,
+            },
+            {
+              name: 'vendor-pdfjs',
+              test: /[\\/]node_modules[\\/]pdfjs-dist[\\/]/,
+              priority: 22,
             },
             {
               name: 'vendor-native-storage',

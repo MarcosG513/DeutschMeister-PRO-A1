@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { Presentation, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Presentation, X, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 import { goetheModules, studyPlanModules } from '../data/chapters';
 import { recordDailyStudyActivity, recordModuleCompleted, recordCardStudied, getSafeId } from '../utils/helpers';
 import { stopCurrentAudio } from '../services/aiAudioService';
@@ -15,6 +15,7 @@ const PresentationViewer = ({
   unlockedCards,
   speakText,
   lazyLoadImage,
+  onOpenPdfPresentation,
   onNextModule
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -380,14 +381,29 @@ const PresentationViewer = ({
             </button>
           </div>
 
-          {/* Botón "Diapositivas" (Enlace externo o Estado Deshabilitado) */}
+          {/* Botón "Presentación PDF" (Visor interno Zero-Trust o respaldo Goethe) */}
           <div>
-            {presentation.presentationUrl ? (
+            {presentation.presentationStoragePath ? (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenPdfPresentation?.({
+                    id: presentation.id,
+                    title: presentation.title,
+                    storagePath: presentation.presentationStoragePath,
+                  })
+                }
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 shadow-xs border border-indigo-200 rounded-lg transition-all active:scale-95 text-indigo-900 cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Presentación PDF</span>
+              </button>
+            ) : presentation.presentationUrl ? (
               <a
                 href={presentation.presentationUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold bg-white hover:bg-slate-50 shadow-xs border border-slate-200 rounded-lg transition-all active:scale-95 text-slate-800"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-xs font-bold bg-white hover:bg-slate-50 shadow-xs border border-slate-200 rounded-lg transition-all active:scale-95 text-slate-800"
               >
                 <svg className="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
@@ -397,8 +413,8 @@ const PresentationViewer = ({
             ) : (
               <button
                 disabled
-                title="Sin presentación externa disponible"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold bg-slate-100 border border-slate-200 rounded-lg cursor-not-allowed opacity-60 text-slate-500"
+                title="Sin presentación disponible"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-xs font-semibold bg-slate-100 border border-slate-200 rounded-lg cursor-not-allowed opacity-60 text-slate-500"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />

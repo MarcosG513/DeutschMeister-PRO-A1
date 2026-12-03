@@ -78,6 +78,8 @@ test('studyPlanModules defines 20 ordered CEFR modules with monotonic stageOrder
     return {
       id: resolveLiteralString(getObjectPropValueNode(el, 'id')),
       title: resolveLiteralString(getObjectPropValueNode(el, 'title')),
+      presentationStoragePath: resolveLiteralString(getObjectPropValueNode(el, 'presentationStoragePath')),
+      presentationUrl: resolveLiteralString(getObjectPropValueNode(el, 'presentationUrl')),
       cefrLevel: resolveLiteralString(getObjectPropValueNode(el, 'cefrLevel')),
       stageOrder: resolveLiteralString(getObjectPropValueNode(el, 'stageOrder')),
       prerequisites: readStaticStringArray(getObjectPropValueNode(el, 'prerequisites')),
@@ -119,6 +121,16 @@ test('studyPlanModules defines 20 ordered CEFR modules with monotonic stageOrder
       mod.title,
       /Clase A2\.|\(B1(?:–B2)?\)/,
       `Normalized title for ${mod.id} must not contain legacy level prefix/suffix: "${mod.title}"`
+    );
+    assert.equal(
+      mod.presentationStoragePath,
+      `presentations/${mod.id}.pdf`,
+      `Expected presentationStoragePath="presentations/${mod.id}.pdf" for ${mod.id}`
+    );
+    assert.equal(
+      mod.presentationUrl,
+      null,
+      `Legacy Drive presentationUrl must be removed from ${mod.id}`
     );
     assert.ok(mod.recommendedChapters.length >= 1, `${mod.id} must recommend at least 1 chapter`);
     for (const chId of mod.recommendedChapters) {
@@ -463,4 +475,33 @@ test('curriculum modules and pedagogical tools have zero raw markdown or leaked 
     },
   });
   assert.ok(checkedSlides >= 30, `Expected at least 30 markdown slides audited, got ${checkedSlides}`);
+});
+
+test('Zero-Trust PDF viewer migrates all 20 modules without Google Drive, getDownloadURL, or external CDNs', () => {
+  const studyPlanText = fs.readFileSync(path.join(REPO_ROOT, 'src/data/studyPlanModules.jsx'), 'utf8');
+  const pdfServiceText = fs.readFileSync(path.join(REPO_ROOT, 'src/services/presentationPdfService.js'), 'utf8');
+  const pdfModalText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/SecurePdfViewerModal.jsx'), 'utf8');
+  const helpersText = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/helpers.js'), 'utf8');
+  const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
+  const gateText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/AuthAccessGate.jsx'), 'utf8');
+
+  assert.doesNotMatch(studyPlanText, /drive\.google\.com/i);
+  assert.doesNotMatch(studyPlanText, /\bpresentationUrl\b/);
+
+  for (const [label, src] of [
+    ['presentationPdfService.js', pdfServiceText],
+    ['SecurePdfViewerModal.jsx', pdfModalText],
+  ]) {
+    assert.doesNotMatch(src, /\bgetDownloadURL\b/, `${label} must never call getDownloadURL`);
+    assert.doesNotMatch(src, /unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/i, `${label} must not reference external CDNs`);
+  }
+
+  assert.match(pdfServiceText, /\bgetBytes\b/);
+  assert.match(pdfServiceText, /getIdToken\s*\(\s*true\s*\)/);
+  assert.match(pdfModalText, /pdfjs-dist\/build\/pdf\.worker\.min\.mjs\?url/);
+  assert.match(helpersText, /clearPresentationPdfCache/);
+  assert.match(gateText, /clearPresentationPdfCache/);
+  assert.match(appText, /clearPresentationPdfCache/);
+  assert.match(appText, /lazy\s*\(\s*\(\)\s*=>\s*import\(\s*'\.\/components\/SecurePdfViewerModal'\s*\)/);
+  assert.match(appText, /if\s*\(\s*activePdfPresentation\s*\)/);
 });

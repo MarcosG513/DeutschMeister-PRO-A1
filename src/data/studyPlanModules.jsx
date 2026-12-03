@@ -30,7 +30,7 @@ export const studyPlanModules = [
     recommendedChapters: [1, 2],
     skillsFocused: ['grammar', 'speaking'],
     title: 'Capítulo 1: La Célula Sintáctica, V2 y Cambio Vocálico',
-    presentationUrl: 'https://drive.google.com/file/d/1D1x2fDb33331RzgNbJupn8jg-MpjiAzA/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_1.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -80,7 +80,7 @@ export const studyPlanModules = [
     recommendedChapters: [3, 4],
     skillsFocused: ['grammar', 'vocabulary'],
     title: 'Capítulo 2: El Universo del Sustantivo (Géneros, Plurales y Posesivos)',
-    presentationUrl: 'https://drive.google.com/file/d/1ydPXeoc5VGUyyP2C-_eBo7e0RB-CTTGS/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_2.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -131,7 +131,7 @@ export const studyPlanModules = [
     recommendedChapters: [8, 10],
     skillsFocused: ['grammar', 'vocabulary'],
     title: 'Capítulo 3: La Crisis del Masculino en Acusativo y Verbos Gatillo',
-    presentationUrl: 'https://drive.google.com/file/d/1QusIBIw3hhDxZvtnB3eocWlPWW43dlIp/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_3.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -191,7 +191,7 @@ export const studyPlanModules = [
     recommendedChapters: [6, 15],
     skillsFocused: ['grammar', 'speaking'],
     title: 'Capítulo 4: Verbos Separables e Inseparables (Satzklammer)',
-    presentationUrl: 'https://drive.google.com/file/d/1s4MSGKeK7xVZF2qGN4JSXu5dl43VkhOC/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_4.pdf',
     theme: 'notebook',
     slides: [
       {
@@ -243,7 +243,7 @@ export const studyPlanModules = [
     recommendedChapters: [6, 16],
     skillsFocused: ['grammar', 'speaking'],
     title: 'Capítulo 5: Verbos Modales y el Doble Sándwich Sintáctico',
-    presentationUrl: 'https://drive.google.com/file/d/12ef-35y8c5SaFbw4v1xIZX74-5E8mX6c/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_5.pdf',
     theme: 'notebook',
     slides: [
       {
@@ -315,7 +315,7 @@ export const studyPlanModules = [
     recommendedChapters: [5, 7],
     skillsFocused: ['listening', 'vocabulary'],
     title: 'Capítulo 6: El Reloj Dual (Formal vs. Informal) y Preposiciones Temporales',
-    presentationUrl: 'https://drive.google.com/file/d/19pXqHghxkD35YlPmPZqhgPh7yC8Uo33n/view?usp=sharing',
+    presentationStoragePath: 'presentations/sp_6.pdf',
     theme: 'notebook',
     slides: [
       {
@@ -379,7 +379,7 @@ export const studyPlanModules = [
     recommendedChapters: [9, 11],
     skillsFocused: ['grammar', 'reading'],
     title: 'Capítulo 7: El Objeto Indirecto: Dativo, Código M-R-M-N y Verbos Intrínsecos',
-    presentationUrl: 'https://drive.google.com/file/d/1n_dLlwAlx9mJMoytcMC4wV3TjNCb59-r/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_7.pdf',
     theme: 'medical',
     slides: [
       {
@@ -469,7 +469,7 @@ export const studyPlanModules = [
     recommendedChapters: [11, 13],
     skillsFocused: ['grammar', 'vocabulary'],
     title: 'Capítulo 8: El Mapa Espacial: Wechselpräpositionen (Wo vs. Wohin)',
-    presentationUrl: 'https://drive.google.com/file/d/1wS542v_rcsuYj1cpEsTzahsmKDBQQxjV/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_8.pdf',
     theme: 'medical',
     slides: [
       {
@@ -517,7 +517,7 @@ export const studyPlanModules = [
     recommendedChapters: [12, 14],
     skillsFocused: ['grammar', 'speaking'],
     title: 'Capítulo 9: Das Perfekt (haben vs. sein) y Präteritum de Supervivencia',
-    presentationUrl: 'https://drive.google.com/file/d/1rWmyyVBBceZm2lzbaNY8Luuvv5X6vgfU/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_9.pdf',
     theme: 'medical',
     slides: [
       {
@@ -577,7 +577,7 @@ export const studyPlanModules = [
     recommendedChapters: [10, 12],
     skillsFocused: ['grammar', 'writing'],
     title: 'Capítulo 10: Negación Sistémica (nicht vs. kein) y Conectores (Posición 0 y 1)',
-    presentationUrl: 'https://drive.google.com/file/d/1ja2uZyZv5RMsli1g6RVJAleFgRD4YVnG/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_10.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -686,7 +686,7 @@ export const studyPlanModules = [
     recommendedChapters: [10, 18],
     skillsFocused: ['grammar', 'writing'],
     title: 'Capítulo 11: Declinación de Adjetivos (Débil y Mixta)',
-    presentationUrl: 'https://drive.google.com/file/d/1uXg-DLwnQLSTdsSFbT8yPmHpTBWM2miu/view?usp=drive_web1',
+    presentationStoragePath: 'presentations/sp_11.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -863,7 +863,7 @@ export const studyPlanModules = [
     recommendedChapters: [16, 22],
     skillsFocused: ['speaking', 'writing'],
     title: 'Capítulo 12: Fórmulas de Cortesía (Konjunktiv II), Redemittel y Burocracia Oficial',
-    presentationUrl: 'https://drive.google.com/file/d/1hvauciZnzhQPR7Jcvlhktq7VRdc_Xvrq/view?usp=drive_web',
+    presentationStoragePath: 'presentations/sp_12.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -974,6 +974,7 @@ export const studyPlanModules = [
     recommendedChapters: [15, 16, 18],
     skillsFocused: ['grammar', 'writing', 'vocabulary'],
     title: 'Capítulo 13: Verbos con Preposición (Rektion) y Adverbios da-/wo-',
+    presentationStoragePath: 'presentations/sp_a2_1.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -1000,6 +1001,7 @@ export const studyPlanModules = [
     recommendedChapters: [14, 16],
     skillsFocused: ['grammar', 'speaking', 'reading'],
     title: 'Capítulo 14: Preguntas Indirectas (ob / W-Fragen) y Modales en Präteritum',
+    presentationStoragePath: 'presentations/sp_a2_2.pdf',
     theme: 'notebook',
     slides: [
       {
@@ -1024,6 +1026,7 @@ export const studyPlanModules = [
     recommendedChapters: [12, 17, 19],
     skillsFocused: ['grammar', 'writing'],
     title: 'Capítulo 15: Subordinadas Clave (weil, dass, wenn) y Doble Objeto (Dativ + Akkusativ)',
+    presentationStoragePath: 'presentations/sp_a2_3.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -1050,6 +1053,7 @@ export const studyPlanModules = [
     recommendedChapters: [16, 18, 20, 22],
     skillsFocused: ['reading', 'writing', 'speaking'],
     title: 'Capítulo 16: Trámites DTZ, Burocracia y Comunicación Técnica Indoor',
+    presentationStoragePath: 'presentations/sp_a2_4.pdf',
     theme: 'medical',
     slides: [
       {
@@ -1102,6 +1106,7 @@ export const studyPlanModules = [
     recommendedChapters: [16, 17, 22],
     skillsFocused: ['grammar', 'writing'],
     title: 'Capítulo 17: Oraciones Subordinadas (Nebensätze: weil, dass, obwohl, wenn/als)',
+    presentationStoragePath: 'presentations/sp_13.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -1195,6 +1200,7 @@ export const studyPlanModules = [
     recommendedChapters: [17, 18, 22],
     skillsFocused: ['grammar', 'writing'],
     title: 'Capítulo 18: Cohesión Lógica (deshalb, trotzdem, zwar ... aber, um ... zu / damit)',
+    presentationStoragePath: 'presentations/sp_14.pdf',
     theme: 'blueprint',
     slides: [
       {
@@ -1287,6 +1293,7 @@ export const studyPlanModules = [
     recommendedChapters: [12, 18, 20],
     skillsFocused: ['grammar', 'reading'],
     title: 'Capítulo 19: Dominio Temporal (Perfekt Avanzado, Präteritum y Plusquamperfekt)',
+    presentationStoragePath: 'presentations/sp_15.pdf',
     theme: 'medical',
     slides: [
       {
@@ -1352,6 +1359,7 @@ export const studyPlanModules = [
     recommendedChapters: [18, 20, 22],
     skillsFocused: ['grammar', 'speaking', 'writing'],
     title: 'Capítulo 20: Relativsätze, Passiv Vorgang, Konjunktiv II y Redemittel de Debate',
+    presentationStoragePath: 'presentations/sp_16.pdf',
     theme: 'blueprint',
     slides: [
       {

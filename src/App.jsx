@@ -60,6 +60,7 @@ import { playGermanAudio, stopCurrentAudio } from './services/aiAudioService';
 import { readSseJsonStream } from './utils/sseStreamReader';
 import { API_ENDPOINTS } from './config/apiEndpoints';
 import { mediaBlobStore, CHAPTER_STORIES_CACHE_KEY } from './services/syncMediaService';
+import { clearPresentationPdfCache } from './services/presentationPdfService';
 
 import HomeDashboard from './components/HomeDashboard';
 import InstallInstructionsModal from './components/InstallInstructionsModal';
@@ -74,6 +75,7 @@ const VerbPrepositionTrainer = lazy(() => import('./components/VerbPrepositionTr
 const SyntaxTransformLab = lazy(() => import('./components/SyntaxTransformLab'));
 const ReadingComprehension = lazy(() => import('./components/ReadingComprehension'));
 const PresentationViewer = lazy(() => import('./components/PresentationViewer'));
+const SecurePdfViewerModal = lazy(() => import('./components/SecurePdfViewerModal'));
 const DynamicQuiz = lazy(() => import('./components/DynamicQuiz'));
 const RoleplaySimulator = lazy(() => import('./components/RoleplaySimulator'));
 const TutorChat = lazy(() => import('./components/TutorChat'));
@@ -563,6 +565,7 @@ export default function App() {
     };
   }, []);
   const [fullscreenImage, setFullscreenImage] = useState(null);
+  const [activePdfPresentation, setActivePdfPresentation] = useState(null);
   const [user, setUser] = useState(null);
   const [accessStatus, setAccessStatus] = useState(() => (auth ? 'checking' : 'unauthenticated'));
   const [accessRole, setAccessRole] = useState('user');
@@ -948,6 +951,8 @@ export default function App() {
       const codeStr = String(err?.code || '').toLowerCase();
       setCachedAccessDecision(targetUser.uid, 'revoked', 'user');
       setAccessRole('user');
+      setActivePdfPresentation(null);
+      clearPresentationPdfCache().catch(() => {});
       if (codeStr.includes('unauthenticated')) {
         setAccessStatus('unauthenticated');
       } else {
@@ -972,6 +977,7 @@ export default function App() {
       onboardingDismissedThisSessionRef.current = false;
       setIsOnboardingOpen(false);
       setIsPyramidDiagnosticOpen(false);
+      setActivePdfPresentation(null);
       setVocabTierFilter(null);
       setUnlockedCards({});
       setCardImages({});
@@ -1064,6 +1070,8 @@ export default function App() {
           setAccessStatus('approved');
         } else {
           setCachedAccessDecision(user.uid, nextStatus, 'user');
+          setActivePdfPresentation(null);
+          clearPresentationPdfCache().catch(() => {});
           await user.getIdToken(true).catch(() => {});
           setAccessRole('user');
           setAccessStatus(nextStatus);
@@ -1165,6 +1173,10 @@ export default function App() {
   // --- GESTIÓN NATIVA DEL HARDWARE BACK BUTTON (ANDROID LIFO LAYER) ---
   useEffect(() => {
     const backButtonListener = CapacitorApp.addListener('backButton', () => {
+      if (activePdfPresentation) {
+        setActivePdfPresentation(null);
+        return;
+      }
       if (fullscreenImage) {
         setFullscreenImage(null);
         return;
@@ -1204,7 +1216,7 @@ export default function App() {
       backButtonListener.then(listener => listener.remove());
     };
   }, [
-    fullscreenImage, isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
+    activePdfPresentation, fullscreenImage, isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
     activePresentationId, activeStudyPlanId, viewMode, isHomeOpen,
     handleDismissOnboarding, closeStoryModal, handleExitToOrigin
   ]);
@@ -1951,6 +1963,7 @@ export default function App() {
           unlockedCards={unlockedCards}
           speakText={speakText}
           lazyLoadImage={lazyLoadImage}
+          onOpenPdfPresentation={setActivePdfPresentation}
           onNextModule={(nextId) => (nextId ? handleOpenGoetheModule(nextId) : setActivePresentationId(null))}
         />
       ) : viewMode === "studyPlan" && activeStudyPlanId ? (() => {
@@ -1968,6 +1981,7 @@ export default function App() {
             unlockedCards={unlockedCards}
             speakText={speakText}
             lazyLoadImage={lazyLoadImage}
+            onOpenPdfPresentation={setActivePdfPresentation}
             onNextModule={(nextId) => (nextId ? handleOpenStudyPlan(nextId) : setActiveStudyPlanId(null))}
           />
         );
@@ -2795,6 +2809,24 @@ export default function App() {
           chatEndRef={chatEndRef}
           user={user}
           externalNotice={tutorNotice}
+        />
+      </Suspense>
+    )}
+
+    {activePdfPresentation && (
+      <Suspense
+        fallback={
+          <div className="fixed inset-0 z-[95] bg-slate-950/90 text-white flex flex-col items-center justify-center p-6 gap-3">
+            <Loader2 className="animate-spin text-amber-400" size={34} />
+            <span className="text-sm font-bold text-slate-200">Cargando visor PDF seguro...</span>
+          </div>
+        }
+      >
+        <SecurePdfViewerModal
+          title={activePdfPresentation.title}
+          storagePath={activePdfPresentation.storagePath}
+          uid={user?.uid}
+          onClose={() => setActivePdfPresentation(null)}
         />
       </Suspense>
     )}

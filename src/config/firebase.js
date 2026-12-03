@@ -4,8 +4,9 @@ import { getFirestore } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
 import { getStorage } from 'firebase/storage';
 
-const rawAuthDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
-const rawProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+const env = import.meta.env || {};
+const rawAuthDomain = env.VITE_FIREBASE_AUTH_DOMAIN;
+const rawProjectId = env.VITE_FIREBASE_PROJECT_ID;
 // Firebase Auth OAuth handler expects `<projectId>.firebaseapp.com` to avoid redirect_uri_mismatch on Google Sign-In
 export const resolvedAuthDomain =
   rawAuthDomain && !rawAuthDomain.endsWith('.web.app')
@@ -15,12 +16,12 @@ export const resolvedAuthDomain =
       : 'deutschmeister-pro.firebaseapp.com';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  apiKey: env.VITE_FIREBASE_API_KEY,
   authDomain: resolvedAuthDomain,
   projectId: rawProjectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: env.VITE_FIREBASE_APP_ID
 };
 
 export const app =

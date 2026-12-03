@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   Clock,
@@ -27,6 +27,7 @@ import {
   resetPasswordUnified,
   signOutUnified
 } from '../services/authService';
+import { clearPresentationPdfCache } from '../services/presentationPdfService';
 
 const GoogleLogo = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -79,6 +80,12 @@ const AuthAccessGate = ({
   const isUnauthenticated = !user || user.isAnonymous || accessStatus === 'unauthenticated';
   const isRevoked = accessStatus === 'revoked';
   const isPending = accessStatus === 'pending' || (!isChecking && !isUnauthenticated && !isRevoked);
+
+  useEffect(() => {
+    if (isRevoked) {
+      clearPresentationPdfCache().catch(() => {});
+    }
+  }, [isRevoked]);
 
   const combinedError = localError || verificationError;
 
