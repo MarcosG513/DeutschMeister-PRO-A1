@@ -1,5 +1,5 @@
 // scripts/upload_presentations.mjs
-// Subida privada de las 20 presentaciones PDF (Capítulos 1..20) al bucket Firebase Storage Zero-Trust
+// Subida privada de las 24 presentaciones PDF (20 Clases Magistrales + 4 Goethe) al bucket Firebase Storage Zero-Trust.
 // Nunca genera enlaces públicos ni llama makePublic().
 
 import fs from 'node:fs';
@@ -40,7 +40,27 @@ export const MODULE_ID_TO_CHAPTER = Object.freeze(
   )
 );
 
-export const PRESENTATION_FILENAME_REGEX = /^sp_(?:[1-9]|1[0-6]|a2_[1-4])\.pdf$/;
+export const GOETHE_MODULE_IDS = Object.freeze([
+  'g_horen',
+  'g_lesen',
+  'g_schreiben',
+  'g_sprechen',
+]);
+
+export const ALL_EXPECTED_MODULE_IDS = Object.freeze([
+  ...Object.values(CHAPTER_TO_MODULE_ID),
+  ...GOETHE_MODULE_IDS,
+]);
+
+const GOETHE_SORT_ORDER = Object.freeze({
+  g_horen: 21,
+  g_lesen: 22,
+  g_schreiben: 23,
+  g_sprechen: 24,
+});
+
+export const PRESENTATION_FILENAME_REGEX =
+  /^(?:sp_(?:[1-9]|1[0-6]|a2_[1-4])|g_(?:horen|lesen|schreiben|sprechen))\.pdf$/;
 
 export const CORS_ALLOWED_ORIGINS = Object.freeze([
   'https://deutschmeister-pro.web.app',
@@ -72,20 +92,39 @@ const __dirname = path.dirname(__filename);
 const SCRIPT_REPO_ROOT = path.resolve(__dirname, '..');
 
 /**
- * Parsea el nombre de un archivo PDF local y lo mapea determinísticamente a su módulo (sp_*).
+ * Parsea el nombre de un archivo PDF local y lo mapea determinísticamente a su módulo (sp_* o g_*).
  */
 export function parsePresentationFilename(filename) {
   if (!filename || typeof filename !== 'string') return null;
   const normalizedName = path.basename(filename).normalize('NFC').trim();
   if (!normalizedName.toLowerCase().endsWith('.pdf')) return null;
 
-  const directMatch = normalizedName.match(/^(sp_(?:[1-9]|1[0-6]|a2_[1-4]))\.pdf$/i);
-  if (directMatch) {
-    const moduleId = directMatch[1].toLowerCase();
+  // Soportar extensiones duplicadas en Windows (ej. g_schreiben.pdf.pdf) sin alterar el origen
+  const stem = normalizedName.replace(/(?:\.pdf)+$/i, '').trim();
+  if (!stem) return null;
+
+  const directSpMatch = stem.match(/^(sp_(?:[1-9]|1[0-6]|a2_[1-4]))$/i);
+  if (directSpMatch) {
+    const moduleId = directSpMatch[1].toLowerCase();
     const chapter = MODULE_ID_TO_CHAPTER[moduleId];
     if (!chapter) return null;
     return {
+      kind: 'studyPlan',
       chapter,
+      sortOrder: chapter,
+      moduleId,
+      storagePath: `presentations/${moduleId}.pdf`,
+      normalizedName,
+    };
+  }
+
+  const directGoetheMatch = stem.match(/^(g_(?:horen|lesen|schreiben|sprechen))$/i);
+  if (directGoetheMatch) {
+    const moduleId = directGoetheMatch[1].toLowerCase();
+    return {
+      kind: 'goethe',
+      chapter: null,
+      sortOrder: GOETHE_SORT_ORDER[moduleId],
       moduleId,
       storagePath: `presentations/${moduleId}.pdf`,
       normalizedName,
@@ -93,29 +132,53 @@ export function parsePresentationFilename(filename) {
   }
 
   const chapterMatch =
-    normalizedName.match(/^(?:cap[ií]tulo|cap)[_\s-]*(\d{1,2})(?:[_\s.-]|$)/i) ||
-    normalizedName.match(/^(\d{1,2})[_\s.-]/);
+    stem.match(/^(?:cap[ií]tulo|cap)[_\s-]*(\d{1,2})(?:[_\s.-]|$)/i) ||
+    stem.match(/^(\d{1,2})[_\s.-]/);
 
-  if (!chapterMatch) return null;
+  if (chapterMatch) {
+    const chapter = Number.parseInt(chapterMatch[1], 10);
+    const moduleId = CHAPTER_TO_MODULE_ID[chapter];
+    if (!moduleId) return null;
+    return {
+      kind: 'studyPlan',
+      chapter,
+      sortOrder: chapter,
+      moduleId,
+      storagePath: `presentations/${moduleId}.pdf`,
+      normalizedName,
+    };
+  }
 
-  const chapter = Number.parseInt(chapterMatch[1], 10);
-  const moduleId = CHAPTER_TO_MODULE_ID[chapter];
-  if (!moduleId) return null;
+  const asciiStem = stem
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const goetheKeywordMatch = asciiStem.match(
+    /(?:^|[\s_.-])(horen|lesen|schreiben|sprechen)(?:$|[\s_.-])/i
+  );
+  if (goetheKeywordMatch) {
+    const moduleId = `g_${goetheKeywordMatch[1].toLowerCase()}`;
+    return {
+      kind: 'goethe',
+      chapter: null,
+      sortOrder: GOETHE_SORT_ORDER[moduleId],
+      moduleId,
+      storagePath: `presentations/${moduleId}.pdf`,
+      normalizedName,
+    };
+  }
 
-  return {
-    chapter,
-    moduleId,
-    storagePath: `presentations/${moduleId}.pdf`,
-    normalizedName,
-  };
+  return null;
 }
 
 /**
- * Parsea el valor de `--only=...` aceptando números de capítulo (1..20) o IDs (sp_*).
+ * Parsea `--only=...` aceptando capítulos `1..20`, IDs (`sp_*`, `g_*`), nombres Goethe o `goethe`.
  */
 export function parseOnlyFilter(rawValue) {
   if (!rawValue || typeof rawValue !== 'string') {
-    throw new Error('El filtro --only requiere al menos un capítulo (1..20) o ID de módulo (sp_*).');
+    throw new Error(
+      'El filtro --only requiere al menos un capítulo (1..20), módulo Goethe o ID (sp_* / g_*).'
+    );
   }
   const tokens = rawValue
     .split(',')
@@ -126,23 +189,31 @@ export function parseOnlyFilter(rawValue) {
     throw new Error('El filtro --only no contiene valores válidos.');
   }
 
-  const chapters = new Set();
+  const moduleIds = new Set();
   for (const token of tokens) {
-    const lower = token.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(MODULE_ID_TO_CHAPTER, lower)) {
-      chapters.add(MODULE_ID_TO_CHAPTER[lower]);
+    const lower = token.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (lower === 'goethe') {
+      for (const gid of GOETHE_MODULE_IDS) moduleIds.add(gid);
+      continue;
+    }
+    if (ALL_EXPECTED_MODULE_IDS.includes(lower)) {
+      moduleIds.add(lower);
+      continue;
+    }
+    if (['horen', 'lesen', 'schreiben', 'sprechen'].includes(lower)) {
+      moduleIds.add(`g_${lower}`);
       continue;
     }
     if (/^\d{1,2}$/.test(token)) {
       const num = Number.parseInt(token, 10);
       if (Object.prototype.hasOwnProperty.call(CHAPTER_TO_MODULE_ID, num)) {
-        chapters.add(num);
+        moduleIds.add(CHAPTER_TO_MODULE_ID[num]);
         continue;
       }
     }
     throw new Error(`Capítulo o módulo desconocido en --only: "${token}"`);
   }
-  return chapters;
+  return moduleIds;
 }
 
 /**
@@ -205,7 +276,7 @@ export function resolveServiceAccountPath({ explicitPath = null, currentRoot = S
 }
 
 /**
- * Extrae los títulos oficiales de `src/data/studyPlanModules.jsx` para verificación visual en `--dry-run`.
+ * Extrae los títulos oficiales de `src/data/studyPlanModules.jsx`.
  */
 export function readOfficialStudyPlanTitles(
   studyPlanPath = path.join(SCRIPT_REPO_ROOT, 'src', 'data', 'studyPlanModules.jsx')
@@ -222,11 +293,33 @@ export function readOfficialStudyPlanTitles(
 }
 
 /**
- * Planifica de forma pura qué archivos locales corresponden a cada capítulo (1..20),
- * reportando duplicados, archivos ignorados y capítulos faltantes.
+ * Extrae los títulos oficiales combinados de Plan de Estudios (`sp_*`) y Goethe (`g_*`).
  */
-export function planPresentationUploads(fileEntries, { onlyChapters = null, officialTitles = {} } = {}) {
-  const byChapter = new Map();
+export function readOfficialPresentationTitles(repoRoot = SCRIPT_REPO_ROOT) {
+  const titles = readOfficialStudyPlanTitles(
+    path.join(repoRoot, 'src', 'data', 'studyPlanModules.jsx')
+  );
+  const goethePath = path.join(repoRoot, 'src', 'data', 'goetheModules.jsx');
+  if (fs.existsSync(goethePath)) {
+    const source = fs.readFileSync(goethePath, 'utf8');
+    const goetheBlockRegex = /id:\s*'(g_(?:horen|lesen|schreiben|sprechen))'[\s\S]*?title:\s*'([^']+)'/g;
+    let match;
+    while ((match = goetheBlockRegex.exec(source)) !== null) {
+      titles[match[1]] = match[2];
+    }
+  }
+  return titles;
+}
+
+/**
+ * Planifica qué archivos locales corresponden a las 24 presentaciones (20 Study Plan + 4 Goethe),
+ * reportando duplicados, archivos ignorados y módulos/capítulos faltantes.
+ */
+export function planPresentationUploads(
+  fileEntries,
+  { onlyModules = null, onlyChapters = null, officialTitles = {} } = {}
+) {
+  const byModuleId = new Map();
   const duplicates = [];
   const ignored = [];
 
@@ -237,7 +330,9 @@ export function planPresentationUploads(fileEntries, { onlyChapters = null, offi
       continue;
     }
     const item = {
+      kind: parsed.kind,
       chapter: parsed.chapter,
+      sortOrder: parsed.sortOrder,
       moduleId: parsed.moduleId,
       storagePath: parsed.storagePath,
       fileName: parsed.normalizedName,
@@ -245,27 +340,38 @@ export function planPresentationUploads(fileEntries, { onlyChapters = null, offi
       sizeBytes: Number(entry.sizeBytes || 0),
       officialTitle: officialTitles[parsed.moduleId] || '',
     };
-    if (byChapter.has(parsed.chapter)) {
+    if (byModuleId.has(parsed.moduleId)) {
       duplicates.push({
+        moduleId: parsed.moduleId,
         chapter: parsed.chapter,
-        existing: byChapter.get(parsed.chapter).fileName,
+        existing: byModuleId.get(parsed.moduleId).fileName,
         duplicate: item.fileName,
       });
       continue;
     }
-    byChapter.set(parsed.chapter, item);
+    byModuleId.set(parsed.moduleId, item);
   }
 
-  const allMapped = Array.from(byChapter.values()).sort((a, b) => a.chapter - b.chapter);
+  const allMapped = Array.from(byModuleId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
   const missingChapters = [];
   for (let ch = 1; ch <= 20; ch += 1) {
-    if (!byChapter.has(ch)) {
+    if (!byModuleId.has(CHAPTER_TO_MODULE_ID[ch])) {
       missingChapters.push(ch);
     }
   }
+  const missingModules = ALL_EXPECTED_MODULE_IDS.filter((id) => !byModuleId.has(id));
 
-  const selected = onlyChapters
-    ? allMapped.filter((item) => onlyChapters.has(item.chapter))
+  let effectiveOnlyModules = onlyModules;
+  if (!effectiveOnlyModules && onlyChapters) {
+    effectiveOnlyModules = new Set(
+      Array.from(onlyChapters)
+        .map((ch) => CHAPTER_TO_MODULE_ID[ch])
+        .filter(Boolean)
+    );
+  }
+
+  const selected = effectiveOnlyModules
+    ? allMapped.filter((item) => effectiveOnlyModules.has(item.moduleId))
     : allMapped;
 
   return {
@@ -274,6 +380,7 @@ export function planPresentationUploads(fileEntries, { onlyChapters = null, offi
     duplicates,
     ignored,
     missingChapters,
+    missingModules,
   };
 }
 
@@ -330,12 +437,12 @@ async function runCli() {
 
   if (opts.help) {
     console.log(
-      'Uso: node scripts/upload_presentations.mjs [--dry-run] [--only=13,14,19,20] [--dir="..."] [--bucket="..."] [--configure-cors]'
+      'Uso: node scripts/upload_presentations.mjs [--dry-run] [--only=13,14,g_horen,goethe] [--dir="..."] [--bucket="..."] [--configure-cors]'
     );
     return;
   }
 
-  const onlyChapters = opts.only ? parseOnlyFilter(opts.only) : null;
+  const onlyModules = opts.only ? parseOnlyFilter(opts.only) : null;
 
   if (opts.configureCors && opts.dryRun) {
     console.log(`CORS planificado para bucket gs://${opts.bucket}:`);
@@ -367,15 +474,15 @@ async function runCli() {
       };
     });
 
-  const officialTitles = readOfficialStudyPlanTitles();
-  const plan = planPresentationUploads(fileEntries, { onlyChapters, officialTitles });
+  const officialTitles = readOfficialPresentationTitles();
+  const plan = planPresentationUploads(fileEntries, { onlyModules, officialTitles });
 
   if (opts.dryRun) {
     console.log(`\n📁 Carpeta origen: ${sourceDir}`);
     console.log(`🪣 Bucket destino: gs://${opts.bucket} (privado, sin enlaces públicos)\n`);
     console.table(
       plan.selected.map((item) => ({
-        Cap: item.chapter,
+        Cap: item.chapter ?? 'Goethe',
         ID: item.moduleId,
         Archivo_Local: item.fileName,
         Titulo_Oficial_App: item.officialTitle || '(sin título)',
@@ -386,31 +493,31 @@ async function runCli() {
 
     const totalBytes = plan.selected.reduce((acc, item) => acc + item.sizeBytes, 0);
     console.log(
-      `Resumen: ${plan.selected.length} seleccionado(s) | ${plan.allMapped.length}/20 capítulos detectados | Total seleccionado: ${formatMb(totalBytes)}`
+      `Resumen: ${plan.selected.length} seleccionado(s) | ${plan.allMapped.length}/24 presentaciones detectadas (20 Plan de Estudios + 4 Goethe) | Total seleccionado: ${formatMb(totalBytes)}`
     );
 
     if (plan.ignored.length > 0) {
       console.warn(`⚠️ Archivos ignorados (${plan.ignored.length}): ${plan.ignored.join(', ')}`);
     }
     if (plan.duplicates.length > 0) {
-      console.error('❌ Capítulos duplicados detectados:', plan.duplicates);
+      console.error('❌ Módulos duplicados detectados:', plan.duplicates);
       process.exitCode = 1;
       return;
     }
-    if (plan.missingChapters.length > 0) {
-      console.error(`❌ Capítulos faltantes (1..20): ${plan.missingChapters.join(', ')}`);
+    if (plan.missingModules.length > 0) {
+      console.error(`❌ Presentaciones faltantes (${plan.missingModules.length}): ${plan.missingModules.join(', ')}`);
       process.exitCode = 1;
       return;
     }
-    console.log('✅ Validación --dry-run completa: 20/20 capítulos mapeados sin duplicados ni faltantes.');
+    console.log('✅ Validación --dry-run completa: 24/24 presentaciones mapeadas sin duplicados ni faltantes.');
     return;
   }
 
   if (plan.duplicates.length > 0) {
-    throw new Error(`Existen capítulos duplicados: ${JSON.stringify(plan.duplicates)}`);
+    throw new Error(`Existen módulos duplicados: ${JSON.stringify(plan.duplicates)}`);
   }
-  if (!onlyChapters && plan.missingChapters.length > 0) {
-    throw new Error(`Faltan capítulos requeridos (1..20): ${plan.missingChapters.join(', ')}`);
+  if (!onlyModules && plan.missingModules.length > 0) {
+    throw new Error(`Faltan presentaciones requeridas: ${plan.missingModules.join(', ')}`);
   }
   if (plan.selected.length === 0) {
     throw new Error('No hay archivos seleccionados para subir.');
@@ -431,17 +538,18 @@ async function runCli() {
           cacheControl: 'private, max-age=86400',
           metadata: {
             moduleId: item.moduleId,
-            chapterNumber: String(item.chapter),
+            kind: item.kind,
+            chapterNumber: item.chapter !== null ? String(item.chapter) : 'goethe',
             sourceFileName: item.fileName,
             uploadedAt: new Date().toISOString(),
           },
         },
       });
       succeeded += 1;
-      console.log(`✅ [Cap ${item.chapter} -> ${item.storagePath}] Subido (${formatMb(item.sizeBytes)})`);
+      console.log(`✅ [${item.moduleId} -> ${item.storagePath}] Subido (${formatMb(item.sizeBytes)})`);
     } catch (err) {
       failed += 1;
-      console.error(`❌ [Cap ${item.chapter} -> ${item.storagePath}] Error: ${err?.message || err}`);
+      console.error(`❌ [${item.moduleId} -> ${item.storagePath}] Error: ${err?.message || err}`);
       if (err?.code === 404 || String(err?.message || '').includes('specified bucket does not exist')) {
         console.error(
           '👉 Verifica que Firebase Storage esté inicializado en https://console.firebase.google.com/project/deutschmeister-pro/storage'

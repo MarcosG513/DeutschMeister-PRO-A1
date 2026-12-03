@@ -14,7 +14,7 @@ service firebase.storage {
 
     match /presentations/{fileName} {
       allow read: if isApprovedUser()
-        && fileName.matches('^sp_(?:[1-9]|1[0-6]|a2_[1-4])\\.pdf$');
+        && fileName.matches('^(?:sp_(?:[1-9]|1[0-6]|a2_[1-4])|g_(?:horen|lesen|schreiben|sprechen))\\.pdf$');
       allow write: if false;
     }
 

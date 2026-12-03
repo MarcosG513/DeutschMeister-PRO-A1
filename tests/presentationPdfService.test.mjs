@@ -50,12 +50,15 @@ function makeFakePdfBytes(label = 'PDF', extraSize = 0) {
   return buf.buffer;
 }
 
-test('isValidPresentationStoragePath accepts all 20 official PDF paths and rejects invalid paths', () => {
+test('isValidPresentationStoragePath accepts all 24 official PDF paths (20 Study Plan + 4 Goethe) and rejects invalid paths', () => {
   for (let i = 1; i <= 16; i += 1) {
     assert.equal(isValidPresentationStoragePath(`presentations/sp_${i}.pdf`), true);
   }
   for (let i = 1; i <= 4; i += 1) {
     assert.equal(isValidPresentationStoragePath(`presentations/sp_a2_${i}.pdf`), true);
+  }
+  for (const gid of ['g_horen', 'g_lesen', 'g_schreiben', 'g_sprechen']) {
+    assert.equal(isValidPresentationStoragePath(`presentations/${gid}.pdf`), true);
   }
 
   for (const bad of [
@@ -64,6 +67,8 @@ test('isValidPresentationStoragePath accepts all 20 official PDF paths and rejec
     'presentations/sp_0.pdf',
     'presentations/sp_17.pdf',
     'presentations/sp_a2_5.pdf',
+    'presentations/g_extra.pdf',
+    'presentations/g_horen.png',
     'presentations/../sp_1.pdf',
     'other/sp_1.pdf',
     'https://drive.google.com/file/d/abc',

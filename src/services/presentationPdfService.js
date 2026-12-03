@@ -10,7 +10,7 @@ export const PDF_CACHE_STORE_NAME = 'dm_presentations_pdf_cache_v1';
 export const MAX_CACHED_PDFS = 5;
 export const MAX_CACHE_BYTES = 110 * 1024 * 1024;
 export const VALID_PRESENTATION_STORAGE_PATH_REGEX =
-  /^presentations\/sp_(?:[1-9]|1[0-6]|a2_[1-4])\.pdf$/;
+  /^presentations\/(?:sp_(?:[1-9]|1[0-6]|a2_[1-4])|g_(?:horen|lesen|schreiben|sprechen))\.pdf$/;
 
 let defaultPdfCacheStore = null;
 

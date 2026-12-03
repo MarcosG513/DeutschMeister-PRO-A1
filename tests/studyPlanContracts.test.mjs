@@ -477,8 +477,9 @@ test('curriculum modules and pedagogical tools have zero raw markdown or leaked 
   assert.ok(checkedSlides >= 30, `Expected at least 30 markdown slides audited, got ${checkedSlides}`);
 });
 
-test('Zero-Trust PDF viewer migrates all 20 modules without Google Drive, getDownloadURL, or external CDNs', () => {
+test('Zero-Trust PDF viewer migrates all 24 modules (20 Study Plan + 4 Goethe) without Google Drive, getDownloadURL, or external CDNs', () => {
   const studyPlanText = fs.readFileSync(path.join(REPO_ROOT, 'src/data/studyPlanModules.jsx'), 'utf8');
+  const goetheText = fs.readFileSync(path.join(REPO_ROOT, 'src/data/goetheModules.jsx'), 'utf8');
   const pdfServiceText = fs.readFileSync(path.join(REPO_ROOT, 'src/services/presentationPdfService.js'), 'utf8');
   const pdfModalText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/SecurePdfViewerModal.jsx'), 'utf8');
   const helpersText = fs.readFileSync(path.join(REPO_ROOT, 'src/utils/helpers.js'), 'utf8');
@@ -487,6 +488,37 @@ test('Zero-Trust PDF viewer migrates all 20 modules without Google Drive, getDow
 
   assert.doesNotMatch(studyPlanText, /drive\.google\.com/i);
   assert.doesNotMatch(studyPlanText, /\bpresentationUrl\b/);
+  assert.doesNotMatch(goetheText, /drive\.google\.com/i);
+  assert.doesNotMatch(goetheText, /\bpresentationUrl\b/);
+
+  // Parse goetheModules AST and verify exact 4 Goethe modules + presentationStoragePath
+  const { ast: goetheAst } = parseModuleAst('src/data/goetheModules.jsx', ['jsx']);
+  let goetheArrayNode = null;
+  traverse(goetheAst, {
+    VariableDeclarator(p) {
+      if (
+        p.node.id.type === 'Identifier' &&
+        p.node.id.name === 'goetheModules' &&
+        p.node.init?.type === 'ArrayExpression'
+      ) {
+        goetheArrayNode = p.node.init;
+      }
+    },
+  });
+  assert.ok(goetheArrayNode, 'goetheModules array must exist in src/data/goetheModules.jsx');
+  const parsedGoethe = goetheArrayNode.elements.map((el) => ({
+    id: resolveLiteralString(getObjectPropValueNode(el, 'id')),
+    presentationStoragePath: resolveLiteralString(getObjectPropValueNode(el, 'presentationStoragePath')),
+    presentationUrl: resolveLiteralString(getObjectPropValueNode(el, 'presentationUrl')),
+  }));
+  assert.deepEqual(
+    parsedGoethe.map((m) => m.id),
+    ['g_horen', 'g_lesen', 'g_schreiben', 'g_sprechen']
+  );
+  for (const mod of parsedGoethe) {
+    assert.equal(mod.presentationStoragePath, `presentations/${mod.id}.pdf`);
+    assert.equal(mod.presentationUrl, null);
+  }
 
   for (const [label, src] of [
     ['presentationPdfService.js', pdfServiceText],

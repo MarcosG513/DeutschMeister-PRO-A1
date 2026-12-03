@@ -18,7 +18,7 @@ export const goetheModules = [{
   title: 'Hören (Comprensión Auditiva)',
   desc: 'Supervivencia en estaciones, llamadas y puente A2/DTZ',
   theme: 'blueprint',
-  presentationUrl: 'https://drive.google.com/file/d/1HaRoaGMXPAHwQbmeVkqMoaotGvM5TjBH/view?usp=sharing',
+  presentationStoragePath: 'presentations/g_horen.pdf',
   slides: [{
     title: "Supervivencia Auditiva: El Examen Hören",
     subtitle: "Entrena tu oído para identificar información clave",
@@ -158,7 +158,7 @@ export const goetheModules = [{
   title: 'Lesen (Comprensión Lectora)',
   desc: 'Textos del día a día, letreros y puente DTZ',
   theme: 'notebook',
-  presentationUrl: 'https://drive.google.com/file/d/1v0X84LxezwiLTIOll5OqIs5VfY6khT5Z/view?usp=drive_link',
+  presentationStoragePath: 'presentations/g_lesen.pdf',
   slides: [{
     title: "Entendiendo Textos Diarios",
     subtitle: "El Examen Lesen (Comprensión Lectora)",
@@ -330,7 +330,7 @@ export const goetheModules = [{
   title: 'Schreiben (Expresión Escrita)',
   desc: 'Formularios, correos exactos y trámites DTZ',
   theme: 'medical',
-  presentationUrl: 'https://drive.google.com/file/d/19bbbF3M4RfIRbQ4PkxZlCsPcbibYQLPx/view?usp=drive_link',
+  presentationStoragePath: 'presentations/g_schreiben.pdf',
   slides: [{
     title: "Tu Firma y tu Voz",
     subtitle: "El Examen Schreiben (Escritura)",
@@ -582,7 +582,7 @@ export const goetheModules = [{
   title: 'Sprechen (Expresión Oral)',
   desc: 'Presentaciones, peticiones y planificación conjunta A2/DTZ',
   theme: 'blueprint',
-  presentationUrl: 'https://drive.google.com/file/d/1_yvgsDvmHvQvSYoXJvKImN9WLxkEdgGA/view?usp=drive_link',
+  presentationStoragePath: 'presentations/g_sprechen.pdf',
   slides: [{
     title: "Guía Maestra: El Examen Oral",
     subtitle: "Sprechen A1/A2",
