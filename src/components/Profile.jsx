@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { chapters, goetheModules, studyPlanModules } from '../data/chapters';
 import { 
   User, Mail, Lock, RefreshCw, CheckCircle2, 
@@ -39,8 +39,18 @@ import {
 
 const AVATARS = ['🦊', '🦉', '🐼', '🦁', '🐯', '🐸', '🦄', '🦖', '🚀', '👑', '⚡', '🎓'];
 
-const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, studiedCardsCount, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding, onOpenPyramidDiagnostic }) => {
+const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, initialSection = null, studiedCardsCount, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding, onOpenPyramidDiagnostic }) => {
   const isAdminUser = passedIsAdmin === true || accessRole === 'admin';
+  const adminSectionRef = useRef(null);
+  useEffect(() => {
+    if (initialSection === 'admin' && isAdminUser && adminSectionRef.current) {
+      const timer = setTimeout(() => {
+        adminSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [initialSection, isAdminUser]);
   const resolvedTotalCardsCount = useMemo(() => {
     const provided = Number(totalCardsCount);
     if (Number.isFinite(provided) && provided > 0) return provided;
@@ -777,7 +787,9 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
             {/* Panel de Administración Zero-Trust (Exclusivo role === 'admin') */}
             {isAdminUser && (
-              <AdminAccessPanel user={user} isAdmin={isAdminUser} />
+              <div id="admin-access-panel" ref={adminSectionRef} className="scroll-mt-24">
+                <AdminAccessPanel user={user} isAdmin={isAdminUser} />
+              </div>
             )}
           </div>
 

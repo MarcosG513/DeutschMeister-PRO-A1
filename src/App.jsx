@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
-import { ArrowLeft, User, Search, BookOpen, Car, Home, List, LayoutGrid, Gamepad2, GraduationCap, MessageCircle, Bot, ImagePlus, Volume2, X, Loader2, Star as Sparkles, ChevronRight, PlayCircle, Mic, Headphones, Menu, Filter, Download } from 'lucide-react';
+import { ArrowLeft, User, Search, BookOpen, Car, Home, List, LayoutGrid, Gamepad2, GraduationCap, MessageCircle, Bot, ImagePlus, Volume2, X, Loader2, Star as Sparkles, ChevronRight, PlayCircle, Mic, Headphones, Menu, Filter, Download, Compass, Layers, HelpCircle, ShieldCheck, Mail, FileText, Trophy, Link2, GitBranch } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
@@ -11,6 +11,7 @@ import { auth, db, functions, appId } from './config/firebase';
 import { getCachedAccessDecision, setCachedAccessDecision, isOfflineOrTransientNetworkError, signOutUnified, processAuthRedirectResult } from './services/authService';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { chapters, goetheModules, studyPlanModules } from './data/chapters';
+import { HELP_TABS } from './data/helpGuidesContent';
 import {
   compressImageBase64 as compressImage,
   getSafeId,
@@ -157,7 +158,24 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isTablasOpen, setIsTablasOpen] = useState(false);
   const [isPlanOpen, setIsPlanOpen] = useState(false);
-  const [isGoetheOpen, setIsGoetheOpen] = useState(false);
+  const [profileInitialSection, setProfileInitialSection] = useState(null);
+  const [helpCenterState, setHelpCenterState] = useState({ isOpen: false, tab: 'start', topicId: null });
+  const [openDrawerZones, setOpenDrawerZones] = useState({
+    home: true,
+    classes: true,
+    practice: false,
+    exams: false,
+    helpProfile: true,
+  });
+
+  const toggleDrawerZone = (zoneKey) => {
+    setOpenDrawerZones((prev) => ({ ...prev, [zoneKey]: !prev[zoneKey] }));
+  };
+
+  const openHelpCenter = useCallback((tab = 'start', topicId = null) => {
+    setIsMenuOpen(false);
+    setHelpCenterState({ isOpen: true, tab, topicId });
+  }, []);
 
   const recordLastActivity = (activity) => {
     if (!activity?.type || activity?.id === undefined || activity?.id === null) return;
@@ -181,6 +199,7 @@ export default function App() {
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
     setVocabTierFilter(null);
+    setProfileInitialSection(null);
     setQuizInitialScope('chapter');
     setSearchTerm("");
     setViewMode("flashcards");
@@ -192,6 +211,7 @@ export default function App() {
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
     setVocabTierFilter(null);
+    setProfileInitialSection(null);
     setQuizInitialScope('chapter');
     setViewMode("flashcards");
     if (returnToHomeRef.current) {
@@ -259,6 +279,7 @@ export default function App() {
 
   const handleOpenSpecialView = (targetView, options = {}) => {
     setPhaseBannerNotice(null);
+    setProfileInitialSection(targetView === 'profile' ? (options.section || null) : null);
     if (targetView === 'podcast' && !options.preservePodcastPreset) {
       setPodcastLaunchPreset({ subtitleMode: 'full', speed: null });
     }
@@ -2008,6 +2029,7 @@ export default function App() {
         auth={auth}
         accessRole={accessRole}
         isAdmin={accessRole === 'admin'}
+        initialSection={profileInitialSection}
         studiedCardsCount={studiedCardsCount}
         unlockedCardsCount={Object.keys(unlockedCards || {}).length}
         totalCardsCount={totalUniqueCardsCount}
@@ -2134,182 +2156,393 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
-                  {/* Accesos rápidos */}
-                  <div className="grid grid-cols-2 gap-2 pb-4 border-b border-slate-800">
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-3">
+                  {/* ZONA 1: Inicio y Mi Ruta */}
+                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
                     <button
                       type="button"
-                      onClick={handleGoHome}
-                      className={`col-span-2 py-2.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md active:scale-95 cursor-pointer border ${
-                        isHomeOpen
-                          ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/20'
-                          : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-400/40'
-                      }`}
+                      onClick={() => toggleDrawerZone('home')}
+                      aria-expanded={openDrawerZones.home}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 font-bold text-xs text-slate-200 uppercase tracking-wider hover:bg-slate-800/50 transition cursor-pointer"
                     >
-                      <Home size={16} />
-                      <span>🏠 Inicio y Guía de Estudio</span>
+                      <span className="flex items-center gap-2">
+                        <Home size={15} className="text-amber-400 shrink-0" />
+                        <span>Inicio y Mi Ruta</span>
+                      </span>
+                      <ChevronRight size={16} className={`transform transition-transform ${openDrawerZones.home ? 'rotate-90' : ''}`} />
                     </button>
-                    <button
-                      onClick={() => handleOpenSpecialView("driving")}
-                      className="bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-emerald-500/40 col-span-2 py-2.5 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md shadow-emerald-500/10 active:scale-95 cursor-pointer"
-                    >
-                      <Car size={18} />
-                      <span>🚗 Modo Conducción (Fahrmodus)</span>
-                    </button>
-                    <button onClick={() => {
-                setTutorNotice(null);
-                setTutorInitialMode('tutor');
-                setIsTutorOpen(true);
-                setIsMenuOpen(false);
-              }} className="bg-slate-800 text-yellow-400 border border-yellow-500/20 py-2.5 rounded-lg font-bold hover:bg-slate-700 transition flex flex-col items-center justify-center gap-1 text-xs cursor-pointer">
-                      <Bot size={18} /> Tutor IA
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('roleplay')} className="bg-purple-900/60 text-purple-200 border border-purple-500/20 py-2.5 rounded-lg font-bold hover:bg-purple-800 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <Sparkles size={18} /> Rol ✨
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('call')} className="bg-emerald-950 text-emerald-300 border border-emerald-500/30 py-2.5 rounded-lg font-bold hover:bg-emerald-900 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <Mic size={18} /> Llamada 📞
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('photo')} className="bg-amber-950 text-amber-300 border border-amber-500/30 py-2.5 rounded-lg font-bold hover:bg-amber-900 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <ImagePlus size={18} /> Foto 📸
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('phrase')} className="bg-sky-900/60 text-sky-200 border border-sky-500/20 py-2.5 rounded-lg font-bold hover:bg-sky-800 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <MessageCircle size={18} /> Frase / Diálogo
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('podcast')} className="bg-violet-900/60 text-violet-200 border border-violet-500/20 py-2.5 rounded-lg font-bold hover:bg-violet-800 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <Headphones size={18} /> Pódcasts 🎙️
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('reading')} className="bg-emerald-900/60 text-emerald-200 border border-emerald-500/20 col-span-2 py-2.5 rounded-lg font-bold hover:bg-emerald-800 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer">
-                      <BookOpen size={18} /> Lectura 📖
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('verb_prep_lab')} className="bg-sky-950/70 text-sky-200 border border-sky-500/30 py-2.5 rounded-lg font-bold hover:bg-sky-900/70 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <span>🔗</span> Verbos + Prep
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('syntax_lab')} className="bg-indigo-950/70 text-indigo-200 border border-indigo-500/30 py-2.5 rounded-lg font-bold hover:bg-indigo-900/70 transition flex flex-col items-center justify-center gap-1 text-xs shadow-sm cursor-pointer">
-                      <span>🔀</span> Sintaxis A2–B1
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('quiz')} className="bg-yellow-600 text-slate-900 col-span-2 py-2.5 rounded-lg font-bold hover:bg-yellow-500 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer">
-                      <Gamepad2 size={18} /> Quiz Dinámico / SRS
-                    </button>
-                    <button onClick={() => handleOpenSpecialView('profile')} className="bg-blue-600 text-white col-span-2 py-2.5 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 text-xs shadow-sm">
-                      <User size={18} /> Mi Perfil y Configuración
-                    </button>
-                    <button
-                      onClick={() => handleOpenChapter(22, "flashcards")}
-                      className="bg-indigo-900/70 text-indigo-200 border border-indigo-500/30 col-span-2 py-2.5 rounded-lg font-bold hover:bg-indigo-800 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
-                    >
-                      <MessageCircle className="text-indigo-400" size={18} />
-                      <span>💬 Kapitel 22: Redemittel & Alltagskommunikation</span>
-                    </button>
-                    {showWebInstallCard && (
-                      <button onClick={() => {
-                        setIsMenuOpen(false);
-                        handleInstallApp();
-                      }} className="bg-emerald-600 hover:bg-emerald-500 text-white col-span-2 py-2.5 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md shadow-emerald-500/20 active:scale-95 cursor-pointer">
-                        <Download size={18} />
-                        <span>📲 Instalar App en este Dispositivo</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* ACORDEÓN 1: Tablas Maestras */}
-                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
-                    <button onClick={() => setIsTablasOpen(!isTablasOpen)} className="w-full flex items-center justify-between p-3 font-bold text-xs text-slate-300 uppercase tracking-wider hover:bg-slate-800/40 transition">
-                      <span>📘 Tablas Maestras</span>
-                      <ChevronRight size={16} className={`transform transition-transform ${isTablasOpen ? 'rotate-90' : ''}`} />
-                    </button>
-                    {isTablasOpen && (
-                      <div className="space-y-1 py-1 border-t border-slate-800/50 bg-slate-950/20 p-1.5">
-                        {chapters.map((chap) => {
-                          const isSelected = !isHomeOpen && activeChapterId === chap.id && (viewMode === 'flashcards' || viewMode === 'table');
-                          return (
+                    {openDrawerZones.home && (
+                      <div className="p-2 space-y-2 border-t border-slate-800/70 bg-slate-950/30">
+                        <button
+                          type="button"
+                          onClick={handleGoHome}
+                          className={`w-full min-h-[44px] py-2.5 px-3 rounded-lg font-bold transition flex items-center gap-2 text-xs shadow-sm active:scale-95 cursor-pointer border ${
+                            isHomeOpen
+                              ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-amber-500/20'
+                              : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-400/40'
+                          }`}
+                        >
+                          <Home size={16} className="shrink-0" />
+                          <span>Inicio y Guía de Estudio</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMenuOpen(false);
+                            setIsOnboardingOpen(true);
+                          }}
+                          className="w-full min-h-[44px] py-2.5 px-3 rounded-lg font-bold bg-slate-800/80 hover:bg-slate-800 text-amber-200 border border-slate-700 transition flex items-center gap-2 text-xs cursor-pointer"
+                        >
+                          <Compass size={16} className="text-amber-400 shrink-0" />
+                          <span>Diagnóstico Inicial</span>
+                        </button>
+                        <div className="pt-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1 flex items-center gap-1.5">
+                            <Layers size={12} className="text-indigo-400" />
+                            <span>Método de aprendizaje</span>
+                          </div>
+                          <div role="group" aria-label="Cambiar método en el menú" className="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
                             <button
-                              key={chap.id}
-                              onClick={() => handleOpenChapter(chap.id, 'flashcards')}
-                              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
-                                isSelected
-                                  ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                                  : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                              type="button"
+                              aria-pressed={learningMethod !== 'skill_pyramid'}
+                              onClick={() => {
+                                handleChangeLearningMethod('official_cefr');
+                                if (!isHomeOpen) handleGoHome();
+                                else setIsMenuOpen(false);
+                              }}
+                              className={`min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                                learningMethod !== 'skill_pyramid'
+                                  ? 'bg-indigo-600 text-white shadow-xs'
+                                  : 'text-slate-400 hover:text-white'
                               }`}
                             >
-                              <span className="text-lg shrink-0">{chap.emoji || '📚'}</span>
-                              <div className="flex flex-col min-w-0">
-                                <span className={`text-[10px] font-bold uppercase tracking-wider ${isSelected ? 'text-indigo-200' : 'text-indigo-400'}`}>
-                                  CAPÍTULO {chap.id}
-                                </span>
-                                <span className="text-xs truncate font-medium">
-                                  {chap.title.replace(/^(Capítulo|Kapitel)\s+\d+:\s*/i, '')}
-                                </span>
-                              </div>
+                              Plan Oficial A1–B1
                             </button>
-                          );
-                        })}
+                            <button
+                              type="button"
+                              aria-pressed={learningMethod === 'skill_pyramid'}
+                              onClick={() => {
+                                handleChangeLearningMethod('skill_pyramid');
+                                if (!isHomeOpen) handleGoHome();
+                                else setIsMenuOpen(false);
+                              }}
+                              className={`min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                                learningMethod === 'skill_pyramid'
+                                  ? 'bg-indigo-600 text-white shadow-xs'
+                                  : 'text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              Pirámide 5 Hab.
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  {/* ACORDEÓN 2: Plan de Estudio */}
-                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
-                    <button onClick={() => setIsPlanOpen(!isPlanOpen)} className="w-full flex items-center justify-between p-3 font-bold text-xs text-slate-300 uppercase tracking-wider hover:bg-slate-800/40 transition">
-                      <span>🎓 Plan de Estudio</span>
-                      <ChevronRight size={16} className={`transform transition-transform ${isPlanOpen ? 'rotate-90' : ''}`} />
+                  {/* ZONA 2: Clases y Vocabulario */}
+                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
+                    <button
+                      type="button"
+                      onClick={() => toggleDrawerZone('classes')}
+                      aria-expanded={openDrawerZones.classes}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 font-bold text-xs text-slate-200 uppercase tracking-wider hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <GraduationCap size={15} className="text-indigo-400 shrink-0" />
+                        <span>Clases y Vocabulario</span>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 normal-case">
+                          20 PDFs
+                        </span>
+                        <ChevronRight size={16} className={`transform transition-transform ${openDrawerZones.classes ? 'rotate-90' : ''}`} />
+                      </div>
                     </button>
-                    {isPlanOpen && <div className="flex flex-col border-t border-slate-800/50 bg-slate-950/20 p-1.5 space-y-1">
-                        {studyPlanModules.map(mod => {
-                          const isActive = !isHomeOpen && activeStudyPlanId === mod.id && viewMode === 'studyPlan';
-                          const cefr = mod.cefrLevel || 'A1';
-                          const cefrPillClass = cefr === 'B1'
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                            : cefr === 'A2'
-                              ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-                          const stageText = mod.stageLabel || (mod.id ? String(mod.id).replace(/(sp_|g_|kap_)/i, 'Módulo ') : 'Sección');
-                          return (
-                            <button
-                              key={mod.id}
-                              onClick={() => handleOpenStudyPlan(mod.id)}
-                              className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left ${
-                                isActive
-                                  ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 shadow-sm'
-                                  : 'hover:bg-slate-800/60 text-slate-300 border border-transparent'
-                              }`}
-                            >
-                              <span className="mt-0.5 text-amber-400 shrink-0">
-                                <Sparkles size={16} />
+                    {openDrawerZones.classes && (
+                      <div className="p-2 space-y-2 border-t border-slate-800/70 bg-slate-950/30">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenChapter(22, 'flashcards')}
+                          className="w-full min-h-[44px] bg-indigo-900/70 text-indigo-200 border border-indigo-500/30 px-3 py-2 rounded-lg font-bold hover:bg-indigo-800 transition flex items-center justify-between gap-2 text-xs shadow-sm cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <MessageCircle className="text-indigo-400 shrink-0" size={16} />
+                            <span className="truncate">Redemittel A1+ (Kap. 22)</span>
+                          </span>
+                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-100 shrink-0">
+                            Destacado
+                          </span>
+                        </button>
+
+                        {/* Sub-acordeón: Plan de Estudios (20 Clases + 20 PDFs) */}
+                        <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
+                          <button
+                            type="button"
+                            onClick={() => setIsPlanOpen(!isPlanOpen)}
+                            className="w-full min-h-[44px] flex items-center justify-between p-2.5 font-bold text-xs text-slate-300 hover:bg-slate-800/40 transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span>🎓 Plan de Estudios</span>
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                                20 PDFs
                               </span>
-                              <div className="flex flex-col min-w-0 flex-1 space-y-1">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${cefrPillClass}`}>
-                                    {cefr}
-                                  </span>
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 truncate">
-                                    {stageText}
-                                  </span>
-                                </div>
-                                <span className="text-xs font-medium text-slate-100 leading-snug whitespace-normal break-words">
-                                  {mod.title.replace(/^(Capítulo|Kapitel)\s+\d+:\s*/i, '')}
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>}
+                            </span>
+                            <ChevronRight size={16} className={`transform transition-transform ${isPlanOpen ? 'rotate-90' : ''}`} />
+                          </button>
+                          {isPlanOpen && (
+                            <div className="flex flex-col border-t border-slate-800/50 bg-slate-950/20 p-1.5 space-y-1">
+                              {studyPlanModules.map(mod => {
+                                const isActive = !isHomeOpen && activeStudyPlanId === mod.id && viewMode === 'studyPlan';
+                                const cefr = mod.cefrLevel || 'A1';
+                                const cefrPillClass = cefr === 'B1'
+                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                  : cefr === 'A2'
+                                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                                const stageText = mod.stageLabel || (mod.id ? String(mod.id).replace(/(sp_|g_|kap_)/i, 'Módulo ') : 'Sección');
+                                return (
+                                  <button
+                                    key={mod.id}
+                                    type="button"
+                                    onClick={() => handleOpenStudyPlan(mod.id)}
+                                    className={`w-full min-h-[44px] flex items-start gap-2.5 p-2.5 rounded-xl transition-all text-left cursor-pointer ${
+                                      isActive
+                                        ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 shadow-sm'
+                                        : 'hover:bg-slate-800/60 text-slate-300 border border-transparent'
+                                    }`}
+                                  >
+                                    <span className="mt-0.5 text-amber-400 shrink-0">
+                                      <Sparkles size={15} />
+                                    </span>
+                                    <div className="flex flex-col min-w-0 flex-1 space-y-1">
+                                      <div className="flex items-center justify-between gap-1.5 min-w-0">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                          <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded border shrink-0 ${cefrPillClass}`}>
+                                            {cefr}
+                                          </span>
+                                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 truncate">
+                                            {stageText}
+                                          </span>
+                                        </div>
+                                        {mod.presentationStoragePath && (
+                                          <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-400/30 shrink-0">
+                                            <FileText size={10} />
+                                            <span>PDF</span>
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="text-xs font-medium text-slate-100 leading-snug whitespace-normal break-words">
+                                        {mod.title.replace(/^(Capítulo|Kapitel)\s+\d+:\s*/i, '')}
+                                      </span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Sub-acordeón: 22 Capítulos (Flashcards / Tablas Maestras) */}
+                        <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
+                          <button
+                            type="button"
+                            onClick={() => setIsTablasOpen(!isTablasOpen)}
+                            className="w-full min-h-[44px] flex items-center justify-between p-2.5 font-bold text-xs text-slate-300 hover:bg-slate-800/40 transition cursor-pointer"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span>📘 22 Capítulos (Tablas y Flashcards)</span>
+                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                                {chapters.length}
+                              </span>
+                            </span>
+                            <ChevronRight size={16} className={`transform transition-transform ${isTablasOpen ? 'rotate-90' : ''}`} />
+                          </button>
+                          {isTablasOpen && (
+                            <div className="space-y-1 py-1 border-t border-slate-800/50 bg-slate-950/20 p-1.5">
+                              {chapters.map((chap) => {
+                                const isSelected = !isHomeOpen && activeChapterId === chap.id && (viewMode === 'flashcards' || viewMode === 'table');
+                                return (
+                                  <button
+                                    key={chap.id}
+                                    type="button"
+                                    onClick={() => handleOpenChapter(chap.id, 'flashcards')}
+                                    className={`w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-all cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-indigo-600 text-white font-semibold shadow-sm'
+                                        : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                                    }`}
+                                  >
+                                    <span className="text-lg shrink-0">{chap.emoji || '📚'}</span>
+                                    <div className="flex flex-col min-w-0">
+                                      <span className={`text-[10px] font-bold uppercase tracking-wider ${isSelected ? 'text-indigo-200' : 'text-indigo-400'}`}>
+                                        CAPÍTULO {chap.id}
+                                      </span>
+                                      <span className="text-xs truncate font-medium">
+                                        {chap.title.replace(/^(Capítulo|Kapitel)\s+\d+:\s*/i, '')}
+                                      </span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {/* ACORDEÓN 3: Módulos Goethe */}
-                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
-                    <button onClick={() => setIsGoetheOpen(!isGoetheOpen)} className="w-full flex items-center justify-between p-3 font-bold text-xs text-slate-300 uppercase tracking-wider hover:bg-slate-800/40 transition">
-                      <span>🏛️ Módulos Goethe</span>
-                      <ChevronRight size={16} className={`transform transition-transform ${isGoetheOpen ? 'rotate-90' : ''}`} />
+                  {/* ZONA 3: Practicar (IA, Audio y Labs) */}
+                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
+                    <button
+                      type="button"
+                      onClick={() => toggleDrawerZone('practice')}
+                      aria-expanded={openDrawerZones.practice}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 font-bold text-xs text-slate-200 uppercase tracking-wider hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Sparkles size={15} className="text-emerald-400 shrink-0" />
+                        <span>Practicar: IA, Audio y Labs</span>
+                      </span>
+                      <ChevronRight size={16} className={`transform transition-transform ${openDrawerZones.practice ? 'rotate-90' : ''}`} />
                     </button>
-                    {isGoetheOpen && <div className="flex flex-col border-t border-slate-800/50 bg-slate-950/20 p-1.5 space-y-1">
+                    {openDrawerZones.practice && (
+                      <div className="p-2 space-y-2 border-t border-slate-800/70 bg-slate-950/30">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpecialView('driving')}
+                          className="w-full min-h-[44px] bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-emerald-500/40 px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
+                        >
+                          <Car size={17} />
+                          <span>Modo Conducción (Fahrmodus)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpecialView('reading')}
+                          className="w-full min-h-[44px] bg-emerald-900/60 text-emerald-200 border border-emerald-500/20 px-3 py-2 rounded-lg font-bold hover:bg-emerald-800 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
+                        >
+                          <BookOpen size={17} />
+                          <span>Laboratorio de Lectura (Leselabor)</span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSpecialView('verb_prep_lab')}
+                            className="min-h-[44px] bg-sky-950/70 text-sky-200 border border-sky-500/30 py-2 px-2 rounded-lg font-bold hover:bg-sky-900/70 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                          >
+                            <Link2 size={14} className="shrink-0" />
+                            <span>Verbos + Prep</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSpecialView('syntax_lab')}
+                            className="min-h-[44px] bg-indigo-950/70 text-indigo-200 border border-indigo-500/30 py-2 px-2 rounded-lg font-bold hover:bg-indigo-900/70 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                          >
+                            <GitBranch size={14} className="shrink-0" />
+                            <span>Sintaxis A2–B1</span>
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpecialView('quiz')}
+                          className="w-full min-h-[44px] bg-yellow-600 text-slate-900 px-3 py-2 rounded-lg font-bold hover:bg-yellow-500 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
+                        >
+                          <Gamepad2 size={17} />
+                          <span>Quiz Dinámico / SRS</span>
+                        </button>
+                        <div className="pt-1">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
+                            Suite Conversacional IA
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTutorNotice(null);
+                                setTutorInitialMode('tutor');
+                                setIsTutorOpen(true);
+                                setIsMenuOpen(false);
+                              }}
+                              className="min-h-[44px] bg-slate-800 text-yellow-400 border border-yellow-500/20 py-2 px-2 rounded-lg font-bold hover:bg-slate-700 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <Bot size={16} />
+                              <span>Tutor IA</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpecialView('roleplay')}
+                              className="min-h-[44px] bg-purple-900/60 text-purple-200 border border-purple-500/20 py-2 px-2 rounded-lg font-bold hover:bg-purple-800 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <Sparkles size={16} />
+                              <span>Rol</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpecialView('call')}
+                              className="min-h-[44px] bg-emerald-950 text-emerald-300 border border-emerald-500/30 py-2 px-2 rounded-lg font-bold hover:bg-emerald-900 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <Mic size={16} />
+                              <span>Llamada</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpecialView('photo')}
+                              className="min-h-[44px] bg-amber-950 text-amber-300 border border-amber-500/30 py-2 px-2 rounded-lg font-bold hover:bg-amber-900 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <ImagePlus size={16} />
+                              <span>Foto</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpecialView('phrase')}
+                              className="min-h-[44px] bg-sky-900/60 text-sky-200 border border-sky-500/20 py-2 px-2 rounded-lg font-bold hover:bg-sky-800 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <MessageCircle size={16} />
+                              <span>Frase / Diálogo</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenSpecialView('podcast')}
+                              className="min-h-[44px] bg-violet-900/60 text-violet-200 border border-violet-500/20 py-2 px-2 rounded-lg font-bold hover:bg-violet-800 transition flex items-center justify-center gap-1.5 text-xs cursor-pointer"
+                            >
+                              <Headphones size={16} />
+                              <span>Pódcasts</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ZONA 4: Exámenes Oficiales */}
+                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
+                    <button
+                      type="button"
+                      onClick={() => toggleDrawerZone('exams')}
+                      aria-expanded={openDrawerZones.exams}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 font-bold text-xs text-slate-200 uppercase tracking-wider hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Trophy size={15} className="text-purple-400 shrink-0" />
+                        <span>Exámenes Oficiales</span>
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30 normal-case">
+                          4 PDFs
+                        </span>
+                        <ChevronRight size={16} className={`transform transition-transform ${openDrawerZones.exams ? 'rotate-90' : ''}`} />
+                      </div>
+                    </button>
+                    {openDrawerZones.exams && (
+                      <div className="p-2 space-y-1.5 border-t border-slate-800/70 bg-slate-950/30">
                         {goetheModules.map(pres => {
                           const isActive = !isHomeOpen && activePresentationId === pres.id && viewMode === 'presentation';
                           return (
                             <button
                               key={pres.id}
+                              type="button"
                               onClick={() => handleOpenGoetheModule(pres.id)}
-                              className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all text-left ${
+                              className={`w-full min-h-[44px] flex items-start gap-2.5 p-2.5 rounded-xl transition-all text-left cursor-pointer ${
                                 isActive
                                   ? 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/40 shadow-sm'
                                   : 'hover:bg-slate-800/60 text-slate-300 border border-transparent'
@@ -2319,9 +2552,17 @@ export default function App() {
                                 <PlayCircle size={16} />
                               </span>
                               <div className="flex flex-col min-w-0 flex-1 space-y-0.5">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
-                                  {pres.id ? String(pres.id).replace(/(sp_|g_|kap_)/i, 'Módulo ') : 'Sección'}
-                                </span>
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400">
+                                    {pres.id ? String(pres.id).replace(/(sp_|g_|kap_)/i, 'Módulo ') : 'Sección'}
+                                  </span>
+                                  {pres.presentationStoragePath && (
+                                    <span className="inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30 shrink-0">
+                                      <FileText size={10} />
+                                      <span>PDF</span>
+                                    </span>
+                                  )}
+                                </div>
                                 <span className="text-xs font-medium text-slate-100 leading-snug whitespace-normal break-words">
                                   {pres.title.replace(/^(Capítulo|Kapitel)\s+\d+:\s*/i, '')}
                                 </span>
@@ -2329,7 +2570,75 @@ export default function App() {
                             </button>
                           );
                         })}
-                      </div>}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpecialView('long_essay')}
+                          className="w-full min-h-[44px] mt-1 bg-indigo-900/60 hover:bg-indigo-800 text-indigo-100 border border-indigo-500/30 px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs cursor-pointer"
+                        >
+                          <Mail size={16} className="shrink-0" />
+                          <span>Evaluador de Correos IA</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ZONA 5: Ayuda y Perfil */}
+                  <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
+                    <button
+                      type="button"
+                      onClick={() => toggleDrawerZone('helpProfile')}
+                      aria-expanded={openDrawerZones.helpProfile}
+                      className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 font-bold text-xs text-slate-200 uppercase tracking-wider hover:bg-slate-800/50 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <HelpCircle size={15} className="text-sky-400 shrink-0" />
+                        <span>Ayuda y Perfil</span>
+                      </span>
+                      <ChevronRight size={16} className={`transform transition-transform ${openDrawerZones.helpProfile ? 'rotate-90' : ''}`} />
+                    </button>
+                    {openDrawerZones.helpProfile && (
+                      <div className="p-2 space-y-2 border-t border-slate-800/70 bg-slate-950/30">
+                        <button
+                          type="button"
+                          onClick={() => openHelpCenter('start')}
+                          className="w-full min-h-[44px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/35 px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs cursor-pointer"
+                        >
+                          <HelpCircle size={16} className="shrink-0" />
+                          <span>Centro de Ayuda y Guías (?)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSpecialView('profile')}
+                          className="w-full min-h-[44px] bg-blue-600 text-white px-3 py-2 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
+                        >
+                          <User size={16} />
+                          <span>Mi Perfil y Modo Offline</span>
+                        </button>
+                        {showWebInstallCard && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsMenuOpen(false);
+                              handleInstallApp();
+                            }}
+                            className="w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md shadow-emerald-500/20 active:scale-95 cursor-pointer"
+                          >
+                            <Download size={16} />
+                            <span>Instalar App en este Dispositivo</span>
+                          </button>
+                        )}
+                        {accessRole === 'admin' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSpecialView('profile', { section: 'admin' })}
+                            className="w-full min-h-[44px] bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs cursor-pointer"
+                          >
+                            <ShieldCheck size={16} className="shrink-0" />
+                            <span>Control de Accesos Admin</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </aside>
@@ -2348,6 +2657,45 @@ export default function App() {
             </div>
           }>
           
+          {helpCenterState.isOpen && (() => {
+            const activeHelpTab = HELP_TABS.find((t) => t.id === helpCenterState.tab) || HELP_TABS[0];
+            return (
+              <div
+                role="status"
+                className="bg-sky-50 border border-sky-200 text-sky-950 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex flex-wrap items-center justify-between gap-3 shadow-xs"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <HelpCircle size={18} className="text-sky-600 shrink-0" />
+                  <span>
+                    <strong>Centro de Ayuda · {activeHelpTab.label}:</strong> {activeHelpTab.description}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {helpCenterState.tab === 'presentations' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
+                        handleOpenStudyPlan('sp_1');
+                      }}
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      Abrir Cap. 1 + PDF
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setHelpCenterState((prev) => ({ ...prev, isOpen: false }))}
+                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-sky-700 hover:bg-sky-100 rounded-lg cursor-pointer"
+                    aria-label="Cerrar aviso del Centro de Ayuda"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {phaseBannerNotice && !isHomeOpen && (
             <div className="bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
               <span>{phaseBannerNotice}</span>
@@ -2396,6 +2744,7 @@ export default function App() {
               onOpenSpecialView={handleOpenSpecialView}
               onOpenTutor={handleOpenTutorFromHome}
               onOpenChapterStory={handleOpenChapterStory}
+              onOpenHelpCenter={openHelpCenter}
             />
           )}
 
