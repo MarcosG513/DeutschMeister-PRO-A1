@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Compass,
   Headphones,
+  HelpCircle,
   Layers,
   Mic,
   PenTool,
@@ -240,6 +241,7 @@ export default function SkillPyramidHub({
   onManualValidateStep,
   onOpenDiagnostic,
   onStartSrsReview,
+  onOpenHelp = null,
 }) {
   const [confirmingKey, setConfirmingKey] = useState(null);
 
@@ -290,6 +292,15 @@ export default function SkillPyramidHub({
               <span>
                 {pyramidState?.diagnosticCompleted ? 'Reajustar diagnóstico' : 'Hacer diagnóstico inicial'}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenHelp?.('start', 'pyramid')}
+              aria-label="Ayuda sobre la Pirámide de 5 Habilidades"
+              title="Ayuda sobre la Pirámide de 5 Habilidades"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-sky-200 border border-white/20 flex items-center justify-center transition cursor-pointer"
+            >
+              <HelpCircle size={18} aria-hidden="true" />
             </button>
           </div>
         </div>

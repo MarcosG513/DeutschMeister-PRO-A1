@@ -22,7 +22,8 @@ import {
   Shuffle,
   Check,
   Sun,
-  Moon
+  Moon,
+  HelpCircle
 } from 'lucide-react';
 import { auth, db, functions, appId } from '../config/firebase';
 import { httpsCallable } from 'firebase/functions';
@@ -207,7 +208,7 @@ function renderHighlightedSentence(sentenceDe, highlightedPart, isDarkMode = fal
   );
 }
 
-const ReadingComprehension = ({ onExit }) => {
+const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
   // Tema visual (Editorial Diurno por defecto + alternancia Noche OLED)
   const [isDarkMode, setIsDarkMode] = useState(false);
 
@@ -1123,6 +1124,19 @@ const ReadingComprehension = ({ onExit }) => {
                 ✨ Generar Nueva Historia IA
               </button>
               <button
+                type="button"
+                onClick={() => onOpenHelp?.('tools', 'leselabor')}
+                aria-label="Ayuda sobre Leselabor"
+                title="Ayuda sobre Leselabor"
+                className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-2 rounded-xl border transition cursor-pointer ${
+                  isDarkMode
+                    ? 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
+                    : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
+                }`}
+              >
+                <HelpCircle size={18} aria-hidden="true" />
+              </button>
+              <button
                 onClick={() => {
                   cleanupPlayback();
                   if (onExit) onExit();
@@ -1547,6 +1561,20 @@ const ReadingComprehension = ({ onExit }) => {
               }`}
             >
               {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenHelp?.('tools', 'leselabor')}
+              aria-label="Ayuda sobre Leselabor"
+              title="Ayuda sobre Leselabor"
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center p-1.5 rounded-lg border transition cursor-pointer ${
+                isDarkMode
+                  ? 'bg-slate-800 hover:bg-slate-700 text-sky-300 border-slate-700'
+                  : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
+              }`}
+            >
+              <HelpCircle size={16} aria-hidden="true" />
             </button>
 
             <button

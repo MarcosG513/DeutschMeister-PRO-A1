@@ -23,7 +23,8 @@ import {
   Zap,
   Route,
   ListOrdered,
-  Bookmark
+  Bookmark,
+  HelpCircle
 } from "lucide-react";
 import { useDrivingModePlayer } from "../hooks/useDrivingModePlayer";
 import { splitGermanTitle } from "../utils/helpers";
@@ -49,6 +50,7 @@ export default function DrivingMode({
   chapters = [],
   activeChapterId,
   onExit,
+  onOpenHelp = null,
   onWordStudied,
   pendingAutoCommand = null,
   onClearAutoCommand = null
@@ -575,6 +577,17 @@ export default function DrivingMode({
             <SlidersHorizontal className="w-4 h-4 text-emerald-400" />
             <span className="hidden sm:inline">Ruta / Nivel</span>
             {activePanel === "routes" ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          {/* Botón Ayuda contextual */}
+          <button
+            type="button"
+            onClick={() => onOpenHelp?.("tools", "fahrmodus")}
+            aria-label="Ayuda sobre Modo Conducción (Fahrmodus)"
+            title="Ayuda sobre Modo Conducción (Fahrmodus)"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-sky-300 active:scale-95 transition cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4" />
           </button>
 
           {/* Salir */}

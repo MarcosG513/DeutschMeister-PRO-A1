@@ -11,7 +11,6 @@ import { auth, db, functions, appId } from './config/firebase';
 import { getCachedAccessDecision, setCachedAccessDecision, isOfflineOrTransientNetworkError, signOutUnified, processAuthRedirectResult } from './services/authService';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { chapters, goetheModules, studyPlanModules } from './data/chapters';
-import { HELP_TABS } from './data/helpGuidesContent';
 import {
   compressImageBase64 as compressImage,
   getSafeId,
@@ -87,11 +86,14 @@ const ShadowingTrainer = lazy(() => import('./components/ShadowingTrainer'));
 const SerializedBookReader = lazy(() => import('./components/SerializedBookReader'));
 const RealWorldMissionsPanel = lazy(() => import('./components/RealWorldMissionsPanel'));
 const EmailSimulator = lazy(() => import('./components/EmailSimulator'));
+const HelpCenterModal = lazy(() => import('./components/HelpCenterModal'));
+const WelcomeTourModal = lazy(() => import('./components/WelcomeTourModal'));
 
 // --- CONFIGURACIÓN API & FIREBASE ---
 // Se removió el apiKey local, ahora se usan Firebase Functions.
 
 const LAST_ACTIVITY_STORAGE_KEY = 'dm_last_activity';
+const WELCOME_TOUR_STORAGE_KEY = 'dm_welcome_tour_v1_seen';
 
 const sanitizeUnlockedCardsForStorage = (cardsMap) => {
   if (!cardsMap || typeof cardsMap !== 'object') return {};
@@ -154,7 +156,10 @@ export default function App() {
   const storyAbortRef = useRef(null);
   const prevUidRef = useRef(null);
   const onboardingDismissedThisSessionRef = useRef(false);
+  const welcomeTourCheckedRef = useRef(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
+  const [isWelcomeTourOpen, setIsWelcomeTourOpen] = useState(false);
+  const [hasLoadedLearningProfile, setHasLoadedLearningProfile] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isTablasOpen, setIsTablasOpen] = useState(false);
   const [isPlanOpen, setIsPlanOpen] = useState(false);
@@ -1144,6 +1149,7 @@ export default function App() {
       if (!profile?.onboardingCompleted && !profile?.skipped && !onboardingDismissedThisSessionRef.current) {
         setIsOnboardingOpen(true);
       }
+      setHasLoadedLearningProfile(true);
     })();
     return () => {
       cancelled = true;
@@ -1191,6 +1197,52 @@ export default function App() {
     });
   }, [chatMessages, isTutorOpen, isChatLoading, isTutorFullscreen]);
 
+  const markWelcomeTourSeen = useCallback(() => {
+    welcomeTourCheckedRef.current = true;
+    try {
+      localStorage.setItem(WELCOME_TOUR_STORAGE_KEY, '1');
+    } catch {
+      // Ignorar cuota o modo privado
+    }
+  }, []);
+
+  const handleDismissWelcomeTour = useCallback(() => {
+    markWelcomeTourSeen();
+    setIsWelcomeTourOpen(false);
+  }, [markWelcomeTourSeen]);
+
+  const handleReplayWelcomeTour = useCallback(() => {
+    setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
+    setIsWelcomeTourOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (accessStatus !== 'approved' || !hasLoadedLearningProfile || !isHomeOpen) return undefined;
+    if (isOnboardingOpen || isPyramidDiagnosticOpen || activePdfPresentation || helpCenterState.isOpen) return undefined;
+    if (welcomeTourCheckedRef.current) return undefined;
+    try {
+      if (localStorage.getItem(WELCOME_TOUR_STORAGE_KEY) === '1') {
+        welcomeTourCheckedRef.current = true;
+        return undefined;
+      }
+    } catch {
+      return undefined;
+    }
+    welcomeTourCheckedRef.current = true;
+    const timer = setTimeout(() => {
+      setIsWelcomeTourOpen(true);
+    }, 80);
+    return () => clearTimeout(timer);
+  }, [
+    accessStatus,
+    hasLoadedLearningProfile,
+    isHomeOpen,
+    isOnboardingOpen,
+    isPyramidDiagnosticOpen,
+    activePdfPresentation,
+    helpCenterState.isOpen,
+  ]);
+
   // --- GESTIÓN NATIVA DEL HARDWARE BACK BUTTON (ANDROID LIFO LAYER) ---
   useEffect(() => {
     const backButtonListener = CapacitorApp.addListener('backButton', () => {
@@ -1200,6 +1252,18 @@ export default function App() {
       }
       if (fullscreenImage) {
         setFullscreenImage(null);
+        return;
+      }
+      if (helpCenterState.isOpen) {
+        setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
+        return;
+      }
+      if (isWelcomeTourOpen) {
+        handleDismissWelcomeTour();
+        return;
+      }
+      if (isMenuOpen) {
+        setIsMenuOpen(false);
         return;
       }
       if (isPyramidDiagnosticOpen) {
@@ -1237,9 +1301,10 @@ export default function App() {
       backButtonListener.then(listener => listener.remove());
     };
   }, [
-    activePdfPresentation, fullscreenImage, isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
+    activePdfPresentation, fullscreenImage, helpCenterState.isOpen, isWelcomeTourOpen, isMenuOpen,
+    isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
     activePresentationId, activeStudyPlanId, viewMode, isHomeOpen,
-    handleDismissOnboarding, closeStoryModal, handleExitToOrigin
+    handleDismissWelcomeTour, handleDismissOnboarding, closeStoryModal, handleExitToOrigin
   ]);
   const activeChapter = useMemo(() => chapters.find(c => c.id === Number(activeChapterId)) || chapters[0], [activeChapterId]);
   const activePresentation = useMemo(() => goetheModules.find(p => p.id === activePresentationId), [activePresentationId]);
@@ -1952,6 +2017,78 @@ export default function App() {
   const markCardAsStudied = (safeId) => {
     recordCardStudied(safeId);
   };
+
+  const handleHelpAction = (actionId) => {
+    setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
+    setIsMenuOpen(false);
+    switch (actionId) {
+      case 'open_study_plan_cap1':
+        handleOpenStudyPlan('sp_1');
+        break;
+      case 'open_goethe_horen':
+        handleOpenGoetheModule('g_horen');
+        break;
+      case 'open_flashcards':
+        handleOpenChapter(activeChapterId || 1, 'flashcards');
+        break;
+      case 'open_table_redemittel':
+        handleOpenChapter(22, 'table');
+        break;
+      case 'open_chapter_story':
+        handleOpenChapterStory(activeChapterId || 1);
+        break;
+      case 'open_leselabor':
+        handleOpenSpecialView('reading');
+        break;
+      case 'open_verb_prep_lab':
+        handleOpenSpecialView('verb_prep_lab');
+        break;
+      case 'open_syntax_lab':
+        handleOpenSpecialView('syntax_lab');
+        break;
+      case 'open_tutor_ai':
+        handleOpenTutorFromHome();
+        break;
+      case 'open_roleplay':
+        handleOpenSpecialView('roleplay');
+        break;
+      case 'open_call_mode':
+        handleOpenSpecialView('call');
+        break;
+      case 'open_photo_mode':
+        handleOpenSpecialView('photo');
+        break;
+      case 'open_podcasts':
+        handleOpenSpecialView('podcast');
+        break;
+      case 'open_fahrmodus':
+        handleOpenSpecialView('driving');
+        break;
+      case 'open_email_simulator':
+        handleOpenSpecialView('long_essay');
+        break;
+      case 'open_quiz_srs':
+        handleStartSrsReview();
+        break;
+      case 'open_profile_offline':
+        handleOpenSpecialView('profile');
+        break;
+      case 'switch_official_cefr':
+        handleChangeLearningMethod('official_cefr');
+        handleGoHome();
+        break;
+      case 'switch_skill_pyramid':
+        handleChangeLearningMethod('skill_pyramid');
+        handleGoHome();
+        break;
+      case 'open_onboarding':
+        setIsOnboardingOpen(true);
+        break;
+      default:
+        break;
+    }
+  };
+
   if (!user || user.isAnonymous || accessStatus !== 'approved') {
     return (
       <AuthAccessGate
@@ -1985,6 +2122,7 @@ export default function App() {
           speakText={speakText}
           lazyLoadImage={lazyLoadImage}
           onOpenPdfPresentation={setActivePdfPresentation}
+          onOpenHelp={openHelpCenter}
           onNextModule={(nextId) => (nextId ? handleOpenGoetheModule(nextId) : setActivePresentationId(null))}
         />
       ) : viewMode === "studyPlan" && activeStudyPlanId ? (() => {
@@ -2003,6 +2141,7 @@ export default function App() {
             speakText={speakText}
             lazyLoadImage={lazyLoadImage}
             onOpenPdfPresentation={setActivePdfPresentation}
+            onOpenHelp={openHelpCenter}
             onNextModule={(nextId) => (nextId ? handleOpenStudyPlan(nextId) : setActiveStudyPlanId(null))}
           />
         );
@@ -2011,6 +2150,7 @@ export default function App() {
           activeChapterId={activeChapterId}
           chapters={chapters}
           onExit={handleExitToOrigin}
+          onOpenHelp={openHelpCenter}
           pendingAutoCommand={pendingAutoCommand}
           onClearAutoCommand={() => setPendingAutoCommand(null)}
           onWordStudied={(wordObj) => {
@@ -2047,50 +2187,59 @@ export default function App() {
       /> : <>
           {/* HEADER NAVBAR */}
           <header className="bg-slate-900 text-white shadow-md sticky top-0 z-30 flex-shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <div className="max-w-7xl mx-auto px-4 pb-3 flex flex-col md:flex-row items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 w-full md:w-auto">
+            <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-3 flex flex-col md:flex-row items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
                 <button
                   type="button"
                   onClick={handleGoHome}
                   aria-label="Ir al Inicio y Guía de Estudio"
-                  className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 rounded-xl p-1 -m-1 transition"
+                  className="flex items-center gap-2 sm:gap-3 text-left min-w-0 flex-1 md:flex-initial cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 rounded-xl p-1 -m-1 transition"
                 >
                   <div className="bg-yellow-500 group-hover:bg-yellow-400 text-slate-900 p-2 rounded-lg shrink-0 transition">
-                    <GraduationCap size={26} />
+                    <GraduationCap size={24} className="sm:w-[26px] sm:h-[26px]" />
                   </div>
                   <div className="min-w-0">
-                    <h1 className="text-lg sm:text-xl font-black tracking-wide leading-tight truncate">DeutschMeister <span className="text-yellow-400">PRO A1–B1</span></h1>
+                    <h1 className="text-base sm:text-xl font-black tracking-wide leading-tight truncate">DeutschMeister <span className="text-yellow-400">PRO A1–B1</span></h1>
                     <p className="text-[11px] sm:text-xs text-slate-400 truncate">Alemán Integral A1–B1 &amp; Preparación Oficial Goethe / DTZ</p>
                   </div>
                 </button>
-                {/* HAMBURGER + PROFILE ON MOBILE */}
-                <div className="flex items-center gap-1.5 sm:gap-2 md:hidden shrink-0">
+                {/* HELP + HAMBURGER + PROFILE ON MOBILE */}
+                <div className="flex items-center gap-1 sm:gap-2 md:hidden shrink-0">
                   {!isHomeOpen && (
                     <button
                       type="button"
                       onClick={handleGoHome}
-                      className="min-h-[40px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 text-xs shadow-sm cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] sm:px-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold p-2 rounded-lg transition flex items-center justify-center gap-1.5 text-xs shadow-sm cursor-pointer"
                       aria-label="Volver al Inicio"
                       title="Volver al Inicio"
                     >
                       <Home size={16} />
-                      <span>Inicio</span>
+                      <span className="hidden sm:inline">Inicio</span>
                     </button>
                   )}
                   <button
                     type="button"
+                    onClick={() => openHelpCenter('start')}
+                    className="min-h-[44px] min-w-[44px] bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 p-2 rounded-lg transition flex items-center justify-center shadow-sm cursor-pointer"
+                    aria-label="Centro de Ayuda y Guías"
+                    title="Centro de Ayuda y Guías"
+                  >
+                    <HelpCircle size={19} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenSpecialView('driving')}
-                    className="min-h-[40px] min-w-[40px] bg-zinc-900 text-emerald-400 p-2 rounded-lg border border-emerald-500/40 transition flex items-center justify-center shadow-sm cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] bg-zinc-900 text-emerald-400 p-2 rounded-lg border border-emerald-500/40 transition flex items-center justify-center shadow-sm cursor-pointer"
                     aria-label="Modo Conducción"
                     title="Modo Conducción"
                   >
-                    <Car size={20} />
+                    <Car size={19} />
                   </button>
-                  <button type="button" onClick={() => handleOpenSpecialView('profile')} className="min-h-[40px] min-w-[40px] bg-slate-800 text-blue-400 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm" aria-label="Perfil">
-                    <User size={20} />
+                  <button type="button" onClick={() => handleOpenSpecialView('profile')} className="min-h-[44px] min-w-[44px] bg-slate-800 text-blue-400 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer" aria-label="Perfil">
+                    <User size={19} />
                   </button>
-                  <button type="button" onClick={() => setIsMenuOpen(true)} className="min-h-[40px] min-w-[40px] bg-slate-800 text-slate-300 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm" aria-label="Abrir menú">
-                    <Menu size={20} />
+                  <button type="button" onClick={() => setIsMenuOpen(true)} className="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer" aria-label="Abrir menú">
+                    <Menu size={19} />
                   </button>
                 </div>
               </div>
@@ -2109,13 +2258,13 @@ export default function App() {
                 <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
               </div>
 
-              {/* PROFILE + MENU ON DESKTOP */}
+              {/* PROFILE + HELP + MENU ON DESKTOP */}
               <div className="hidden md:flex items-center gap-2 shrink-0">
                 {!isHomeOpen && (
                   <button
                     type="button"
                     onClick={handleGoHome}
-                    className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-md cursor-pointer text-sm"
+                    className="min-h-[44px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-md cursor-pointer text-sm"
                     title="Volver al Inicio y Guía de Estudio"
                   >
                     <Home size={17} />
@@ -2124,17 +2273,27 @@ export default function App() {
                 )}
                 <button
                   type="button"
+                  onClick={() => openHelpCenter('start')}
+                  aria-label="Centro de Ayuda y Guías"
+                  title="Centro de Ayuda y Guías"
+                  className="min-h-[44px] min-w-[44px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer text-sm"
+                >
+                  <HelpCircle size={18} />
+                  <span className="hidden lg:inline">Guía</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleOpenSpecialView('driving')}
-                  className="bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-emerald-500/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm"
+                  className="min-h-[44px] bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-emerald-500/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm"
                   title="Modo Conducción Manos Libres (Fahrmodus)"
                 >
                   <Car size={18} />
                   <span>Modo Conducción</span>
                 </button>
-                <button type="button" onClick={() => handleOpenSpecialView('profile')} className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm">
+                <button type="button" onClick={() => handleOpenSpecialView('profile')} className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm">
                   <User size={18} /> Perfil
                 </button>
-                <button type="button" onClick={() => setIsMenuOpen(true)} className="bg-slate-800 text-slate-300 hover:text-white border border-slate-700 px-4 py-2 rounded-lg transition flex items-center gap-2 font-bold shadow-md text-sm cursor-pointer">
+                <button type="button" onClick={() => setIsMenuOpen(true)} className="min-h-[44px] bg-slate-800 text-slate-300 hover:text-white border border-slate-700 px-4 py-2 rounded-lg transition flex items-center gap-2 font-bold shadow-md text-sm cursor-pointer">
                   <Menu size={18} /> Menú
                 </button>
               </div>
@@ -2657,45 +2816,6 @@ export default function App() {
             </div>
           }>
           
-          {helpCenterState.isOpen && (() => {
-            const activeHelpTab = HELP_TABS.find((t) => t.id === helpCenterState.tab) || HELP_TABS[0];
-            return (
-              <div
-                role="status"
-                className="bg-sky-50 border border-sky-200 text-sky-950 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex flex-wrap items-center justify-between gap-3 shadow-xs"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <HelpCircle size={18} className="text-sky-600 shrink-0" />
-                  <span>
-                    <strong>Centro de Ayuda · {activeHelpTab.label}:</strong> {activeHelpTab.description}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {helpCenterState.tab === 'presentations' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
-                        handleOpenStudyPlan('sp_1');
-                      }}
-                      className="min-h-[36px] px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer"
-                    >
-                      Abrir Cap. 1 + PDF
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setHelpCenterState((prev) => ({ ...prev, isOpen: false }))}
-                    className="min-h-[36px] min-w-[36px] flex items-center justify-center text-sky-700 hover:bg-sky-100 rounded-lg cursor-pointer"
-                    aria-label="Cerrar aviso del Centro de Ayuda"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
           {phaseBannerNotice && !isHomeOpen && (
             <div className="bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-2xl px-4 py-3 text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
               <span>{phaseBannerNotice}</span>
@@ -2775,7 +2895,7 @@ export default function App() {
           )}
 
           {/* VISTA: COMPRENSIÓN LECTORA IA 📖 */}
-          {viewMode === "reading" && <ReadingComprehension onExit={handleExitToOrigin} />}
+          {viewMode === "reading" && <ReadingComprehension onExit={handleExitToOrigin} onOpenHelp={openHelpCenter} />}
 
           {/* VISTAS PIRÁMIDE FASE 2 (Lazy-loaded) */}
           {viewMode === "transcription" && (
@@ -2922,6 +3042,15 @@ export default function App() {
                         <List size={16} /> Tabla
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => openHelpCenter('tools', 'flashcards')}
+                      aria-label="Ayuda sobre Flashcards 3D y Tablas Maestras"
+                      title="Ayuda sobre Flashcards y Tablas"
+                      className="min-h-[44px] min-w-[44px] rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center transition cursor-pointer"
+                    >
+                      <HelpCircle size={18} aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
 
@@ -3258,6 +3387,35 @@ export default function App() {
           onComplete={handleCompletePyramidDiagnostic}
           onSkip={handleSkipPyramidDiagnostic}
           onDismiss={() => setIsPyramidDiagnosticOpen(false)}
+        />
+      </Suspense>
+    )}
+
+    {/* Centro de Ayuda Interactivo (React.lazy) */}
+    {helpCenterState.isOpen && (
+      <Suspense fallback={null}>
+        <HelpCenterModal
+          isOpen={helpCenterState.isOpen}
+          initialTab={helpCenterState.tab}
+          initialTopicId={helpCenterState.topicId}
+          onClose={() => setHelpCenterState((prev) => ({ ...prev, isOpen: false }))}
+          onExecuteAction={handleHelpAction}
+          onReplayTour={handleReplayWelcomeTour}
+        />
+      </Suspense>
+    )}
+
+    {/* Tour de Bienvenida Opcional de 3 Pasos (React.lazy) */}
+    {isWelcomeTourOpen && accessStatus === 'approved' && (
+      <Suspense fallback={null}>
+        <WelcomeTourModal
+          isOpen={isWelcomeTourOpen}
+          onComplete={handleDismissWelcomeTour}
+          onSkip={handleDismissWelcomeTour}
+          onOpenHelp={(tab = 'start') => {
+            handleDismissWelcomeTour();
+            openHelpCenter(tab);
+          }}
         />
       </Suspense>
     )}

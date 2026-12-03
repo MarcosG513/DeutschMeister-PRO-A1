@@ -166,3 +166,94 @@ test('Phase 1 UI contracts: 5-zone Drawer in App.jsx, Profile admin jump, and si
   assert.match(homeText, /<span>PDF<\/span>/);
   assert.match(homeText, /Ver Presentaciones PDF/);
 });
+
+test('Phase 2 contracts: 100% parity between HELP_ACTION_IDS and App.jsx handleHelpAction', () => {
+  const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
+  const startIdx = appText.indexOf('const handleHelpAction =');
+  assert.notEqual(startIdx, -1, 'App.jsx must define handleHelpAction');
+  const endIdx = appText.indexOf('if (!user || user.isAnonymous', startIdx);
+  assert.notEqual(endIdx, -1, 'Unable to bound handleHelpAction block');
+  const handlerBlock = appText.slice(startIdx, endIdx);
+
+  const allActionIds = Object.values(HELP_ACTION_IDS);
+  assert.equal(allActionIds.length, 20);
+  for (const id of allActionIds) {
+    assert.ok(
+      handlerBlock.includes(`case '${id}':`),
+      `handleHelpAction in App.jsx is missing case '${id}':`
+    );
+  }
+});
+
+test('Phase 2 contracts: React.lazy loading, no eager catalog import, anti-collision tour, and Android Back LIFO in App.jsx', () => {
+  const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
+
+  assert.match(appText, /const HelpCenterModal = lazy\(\(\) => import\('\.\/components\/HelpCenterModal'\)\)/);
+  assert.match(appText, /const WelcomeTourModal = lazy\(\(\) => import\('\.\/components\/WelcomeTourModal'\)\)/);
+  assert.ok(
+    !appText.includes('./data/helpGuidesContent'),
+    'App.jsx must not eagerly import helpGuidesContent so the main bundle stays lean'
+  );
+
+  // Persistencia y regla anti-colisión del Tour
+  assert.match(appText, /dm_welcome_tour_v1_seen/);
+  const tourGuardMatch = appText.match(/if \(isOnboardingOpen \|\| isPyramidDiagnosticOpen \|\| activePdfPresentation/);
+  assert.ok(tourGuardMatch, 'App.jsx must enforce WelcomeTour anti-collision against OnboardingModal, PyramidDiagnosticModal, and SecurePdfViewerModal');
+
+  // Orden estricto LIFO en backButton
+  const backStart = appText.indexOf("CapacitorApp.addListener('backButton'");
+  const backEnd = appText.indexOf('CapacitorApp.exitApp()', backStart);
+  assert.ok(backStart !== -1 && backEnd !== -1);
+  const backBlock = appText.slice(backStart, backEnd);
+
+  const idxPdf = backBlock.indexOf('if (activePdfPresentation)');
+  const idxFullscreen = backBlock.indexOf('if (fullscreenImage)');
+  const idxHelp = backBlock.indexOf('if (helpCenterState.isOpen)');
+  const idxTour = backBlock.indexOf('if (isWelcomeTourOpen)');
+  const idxMenu = backBlock.indexOf('if (isMenuOpen)');
+  const idxPyramid = backBlock.indexOf('if (isPyramidDiagnosticOpen)');
+
+  assert.ok(idxPdf !== -1 && idxFullscreen > idxPdf);
+  assert.ok(idxHelp > idxFullscreen);
+  assert.ok(idxTour > idxHelp);
+  assert.ok(idxMenu > idxTour);
+  assert.ok(idxPyramid > idxMenu);
+});
+
+test('Phase 2 contracts: accessible ? buttons across global header and all 6 target views', () => {
+  const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
+  const homeText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  const presText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/PresentationViewer.jsx'), 'utf8');
+  const pyrText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/SkillPyramidHub.jsx'), 'utf8');
+  const readText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/ReadingComprehension.jsx'), 'utf8');
+  const driveText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/DrivingMode.jsx'), 'utf8');
+
+  assert.match(appText, /aria-label="Centro de Ayuda y Guías"/);
+  assert.match(appText, /openHelpCenter\('tools',\s*'flashcards'\)/);
+  assert.match(homeText, /onOpenHelpCenter\?\.\('start'\)/);
+  assert.match(homeText, /onOpenHelp=\{onOpenHelpCenter\}/);
+  assert.match(presText, /onOpenHelp\?\.\('presentations'\)/);
+  assert.match(pyrText, /onOpenHelp\?\.\('start',\s*'pyramid'\)/);
+  assert.match(readText, /onOpenHelp\?\.\('tools',\s*'leselabor'\)/);
+  assert.match(driveText, /onOpenHelp\?\.\("tools",\s*"fahrmodus"\)/);
+});
+
+test('Phase 2 contracts: HelpCenterModal and WelcomeTourModal meet accessibility & UX specs', () => {
+  const helpModalText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HelpCenterModal.jsx'), 'utf8');
+  const tourModalText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/WelcomeTourModal.jsx'), 'utf8');
+
+  assert.match(helpModalText, /role="dialog"/);
+  assert.match(helpModalText, /role="tablist"/);
+  assert.match(helpModalText, /role="tabpanel"/);
+  assert.match(helpModalText, /Escape/);
+  assert.match(helpModalText, /scrollIntoView/);
+  assert.match(helpModalText, /filterToolsAtlas/);
+  assert.match(helpModalText, /onReplayTour/);
+  assert.match(helpModalText, /min-h-\[44px\]/);
+
+  assert.match(tourModalText, /role="dialog"/);
+  assert.match(tourModalText, /WELCOME_TOUR_STEPS/);
+  assert.match(tourModalText, /Omitir/);
+  assert.match(tourModalText, /Escape/);
+  assert.match(tourModalText, /min-h-\[44px\]/);
+});

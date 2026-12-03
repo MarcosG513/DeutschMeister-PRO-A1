@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { Presentation, X, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
+import { Presentation, X, ChevronLeft, ChevronRight, FileText, HelpCircle } from 'lucide-react';
 import { goetheModules, studyPlanModules } from '../data/chapters';
 import { recordDailyStudyActivity, recordModuleCompleted, recordCardStudied, getSafeId } from '../utils/helpers';
 import { stopCurrentAudio } from '../services/aiAudioService';
@@ -16,6 +16,7 @@ const PresentationViewer = ({
   speakText,
   lazyLoadImage,
   onOpenPdfPresentation,
+  onOpenHelp = null,
   onNextModule
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -341,13 +342,24 @@ const PresentationViewer = ({
               {presentation.title}
             </h2>
           </div>
-          <button 
-            onClick={onClose} 
-            className="p-2 rounded-full transition shrink-0 hover:bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer active:scale-95"
-            aria-label="Cerrar presentación"
-          >
-            <X size={22} />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenHelp?.('presentations')}
+              aria-label="Ayuda sobre Clases y 24 Presentaciones PDF"
+              title="Ayuda sobre Clases y 24 PDFs"
+              className="min-h-[44px] min-w-[44px] p-2 rounded-full transition shrink-0 hover:bg-sky-50 text-sky-600 hover:text-sky-800 cursor-pointer active:scale-95 flex items-center justify-center"
+            >
+              <HelpCircle size={20} aria-hidden="true" />
+            </button>
+            <button 
+              onClick={onClose} 
+              className="min-h-[44px] min-w-[44px] p-2 rounded-full transition shrink-0 hover:bg-slate-100 text-slate-500 hover:text-slate-800 cursor-pointer active:scale-95 flex items-center justify-center"
+              aria-label="Cerrar presentación"
+            >
+              <X size={22} />
+            </button>
+          </div>
         </div>
 
         {/* Fila 2: Barra de Controles (< Slide X / Y > y [Diapositivas]) */}

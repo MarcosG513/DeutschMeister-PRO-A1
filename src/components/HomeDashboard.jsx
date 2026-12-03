@@ -644,6 +644,7 @@ function HomeDashboard({
             onManualValidateStep={onManualValidatePyramidStep}
             onOpenDiagnostic={onOpenPyramidDiagnostic}
             onStartSrsReview={onStartSrsReview}
+            onOpenHelp={onOpenHelpCenter}
           />
         </Suspense>
       ) : (
