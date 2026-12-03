@@ -1,9 +1,9 @@
-# DeutschMeister PRO A1–B1 (v3.2.1) — Reglas Canónicas de Arquitectura
+# DeutschMeister PRO A1–B1 (v3.3.0) — Reglas Canónicas de Arquitectura
 
-> **Estado del Sistema:** Release v3.2.1 Activa (**Plan Oficial A1–B1 (`Capítulo 1–20`) + Sistema Dual Pirámide de 5 Habilidades Independientes**)  
-> **Hosting / Despliegue Activo:** `https://deutschmeister-pro.web.app` (`firestore:rules`, 12 Cloud Functions v2, Hosting)  
-> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado v3.2.1: `DeutschMeister-PRO-A1-B1-v3.2.1-release.apk`)  
-> **Plataformas:** Web (Vite + React 19 PWA `dm-pwa-v3.2.1`), Android (Capacitor 8 + Android Auto), Backend (Firebase Cloud Functions v2)
+> **Estado del Sistema:** Release v3.3.0 Activa (**Plan Oficial A1–B1 (`Capítulo 1–20`) + Sistema Dual Pirámide + `24 / 24` Presentaciones PDF Privadas Zero-Trust**)  
+> **Hosting / Despliegue Activo:** `https://deutschmeister-pro.web.app` (`firestore:rules`, `storage:rules`, 12 Cloud Functions v2, Hosting)  
+> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado v3.3.0: `DeutschMeister-PRO-A1-B1-v3.3.0-release.apk`)  
+> **Plataformas:** Web (Vite + React 19 PWA `dm-pwa-v3.3.0`), Android (Capacitor 8 + Android Auto), Backend (Firebase Cloud Functions v2)
 
 Este documento define la arquitectura canónica, las restricciones operativas y los guardrails obligatorios para cualquier agente de Antigravity o desarrollador trabajando en este repositorio. **Prohibido violar estas reglas para evitar regresiones críticas en producción.**
 
@@ -13,7 +13,7 @@ Este documento define la arquitectura canónica, las restricciones operativas y 
 
 - **Identidad de la Aplicación:**
   - El `applicationId` y `namespace` canónico es **`com.deutschmeister.app`** en `android/app/build.gradle` y `capacitor.config.json` (nombre comercial corto `"Deutsch B1"`).
-  - Versionado actual: `versionCode 5`, `versionName "3.2.1"` (artefacto Release v3.2.1 generado: `DeutschMeister-PRO-A1-B1-v3.2.1-release.apk`).
+  - Versionado actual: `versionCode 6`, `versionName "3.3.0"` (artefacto Release v3.3.0 generado: `DeutschMeister-PRO-A1-B1-v3.3.0-release.apk`).
 - **Firma de Producción (Release Signing):**
   - Configurada en `android/app/build.gradle` leyendo `android/keystore.properties` y `android/app/deutschmeister-release.jks`.
   - **GUARDRAIL CRÍTICO DE SEGURIDAD:** Estos archivos están explícitamente ignorados en `.gitignore` (`*.jks`, `*.keystore`, `keystore.properties`). Está **ESTRICTAMENTE PROHIBIDO** eliminarlos, renombrarlos o subirlos al control de versiones (Git).
@@ -48,14 +48,14 @@ Este documento define la arquitectura canónica, las restricciones operativas y 
 - **Configuración Centralizada de Firebase:**
   - Todo el SDK de Firebase (`app`, `auth`, `db`, `functions`, `storage`, `appId`) se inicializa exclusivamente en `src/config/firebase.js` (con lectura segura `import.meta.env || {}` para compatibilidad con tests ESM en Node).
   - Queda prohibida la reinicialización duplicada en componentes; se debe importar directamente desde `src/config/firebase.js`.
-- **Code-Splitting, Bundling Vite & Caché Offline PWA v3.2.1:**
+- **Code-Splitting, Bundling Vite & Caché Offline PWA v3.3.0:**
   - Los componentes interactivos se importan mediante `React.lazy()` en `src/data/studyPlanModules.jsx` y `src/data/goetheModules.jsx`, y las vistas secundarias o modales (`Profile`, `DrivingMode`, `OnboardingModal`, `StoryModal`, `VerbPrepositionTrainer`, `SyntaxTransformLab`, `MicroPodcastPlayer`, `PhraseDialogueTrainer`, `RoleplaySimulator`, `ReadingComprehension`, `DynamicQuiz`, `PresentationViewer`, `SecurePdfViewerModal`, `TutorChat`) mediante `React.lazy()` + `<Suspense>` en `src/App.jsx` (montando `TutorChat`, `StoryModal`, `OnboardingModal` y `SecurePdfViewerModal` condicionalmente solo cuando están abiertos).
   - **Streaming SSE Unificado & Resiliencia Local:** `src/utils/sseStreamReader.js` (`readSseJsonStream`) centraliza el parseo SSE con `AbortController`, guardia de concurrencia `isChatLoadingRef.current` frente a ecos `onSnapshot`, sanitización de `deutschmeister_unlocked` (sin URLs `data:` ni `> 2048` chars) y aislamiento de caché (`resetLocalUserCaches`, `resetSrsLocalCache`, `clearPresentationPdfCache`) ante cambios de UID.
   - **Chunking (`vite.config.js`):** Separa `vendor-firebase`, `vendor-react`, `vendor-markdown`, `vendor-lucide`, `vendor-pdfjs` (`pdfjs-dist`), `vendor-native-storage`, y divide los catálogos en `data-chapters-core` (`chaptersCore.jsx` K1–K10), `data-chapters-extended` (`chaptersExtended.jsx` K11–K21), `data-studyplan-curriculum` (`studyPlanModules.jsx` `20` módulos: `sp_1..sp_12` A1 + `sp_a2_1..sp_a2_4` A2 + `sp_13..sp_16` B1), `data-goethe-curriculum` (`goetheModules.jsx`), `data-stories-curriculum`, `data-redemittel-curriculum` y `data-driving-curriculum` (0 warnings de Vite `< 950 kB`, 0 warnings de importación dinámica), emitiendo `dist/precache-manifest.json` incluyendo archivos `.mjs` (`/\.(m?js|css)$/i`, e.g. `pdf.worker.min-*.mjs`).
-  - **Service Worker (`public/sw.js` `dm-pwa-v3.2.1` / `dm-assets-v3.2.1`):** Precachea `/precache-manifest.json` en instalación y sirve los chunks `/assets/*.js|mjs|css` con estrategia Cache-First (`/\.(m?js|css|woff2?|png|svg|webp)$/i`) para garantizar que todos los módulos lazy y el worker local de PDFs abran sin conexión (Modo Avión).
+  - **Service Worker (`public/sw.js` `dm-pwa-v3.3.0` / `dm-assets-v3.3.0`):** Precachea `/precache-manifest.json` en instalación y sirve los chunks `/assets/*.js|mjs|css` con estrategia Cache-First (`/\.(m?js|css|woff2?|png|svg|webp)$/i`) para garantizar que todos los módulos lazy y el worker local de PDFs abran sin conexión (Modo Avión).
   - **Deduplicación IndexedDB & Packs Offline (`src/services/aiAudioService.js` + `src/services/syncMediaService.js`):** Almacena cada binario `Blob` de audio una sola vez en `audioStore` (`sha256Id`) y guarda punteros ligeros en `audioAliasStore`; `syncPodcastEpisodeOffline` (`podcastPackStore`) y `syncDialoguePackOffline` (`phrasePackStore`) cachean líneas curadas de catálogo sin escribir turnos efímeros en `global_audio_pronunciations`.
   - **GUARDRAIL:** Toda diapositiva o vista interactiva en `src/components/PresentationViewer.jsx` y `src/App.jsx` debe estar envuelta en un contenedor `<Suspense fallback={...}>` para evitar pantallas blancas durante la navegación.
-- **Puente A2/DTZ, Laboratorios Gramaticales & Nuevos Modos Prácticos (v3.2.1):**
+- **Puente A2/DTZ, Laboratorios Gramaticales & Nuevos Modos Prácticos (v3.3.0):**
   - **Plan de Estudios de 20 Clases Magistrales (`src/data/studyPlanModules.jsx`) & 4 Simulacros Goethe (`src/data/goetheModules.jsx`):** Títulos normalizados correlativamente de `Capítulo 1:` a `Capítulo 20:` preservando los IDs internos intactos (`sp_1..sp_12` → `sp_a2_1..sp_a2_4` → `sp_13..sp_16`) junto con los `4` módulos Goethe (`g_horen..g_sprechen`), todos migrados con **`presentationStoragePath: 'presentations/<id>.pdf'`** (`24 / 24` PDFs privados y **`0` enlaces externos de Google Drive** en toda la app). El parser Markdown inline/bloque en `src/components/PresentationViewer.jsx` (`formatInlineMarkdown` con soporte de negritas anidadas dentro de cursivas, `renderTextOrBulletLine` y detección estricta de tablas) está blindado contra fugas de asteriscos crudos mediante contratos AST en `tests/studyPlanContracts.test.mjs`, y abre `<SecurePdfViewerModal />` directamente para las 24 presentaciones.
 - **Visor PDF Privado Zero-Trust & Caché Offline (`src/services/presentationPdfService.js` + `src/components/SecurePdfViewerModal.jsx`):**
   - **Descarga Autenticada Sin URL Pública:** `fetchAuthenticatedPresentationPdf` descarga exclusivamente mediante `getBytes(ref(storage, storagePath))` (**PROHIBIDO** `getDownloadURL()`), realiza un único reintento tras `auth.currentUser.getIdToken(true)` ante `storage/unauthorized` y normaliza errores (`permission-denied`, `not-found`, `network`, `aborted`).
