@@ -39,9 +39,9 @@ export const studyPlanModules = [
         content: `El alemán funciona como una arquitectura matemática de bloques. La regla absoluta e inquebrantable de la sintaxis alemana es que el verbo conjugado **SIEMPRE ocupa la Posición 2** en oraciones enunciativas y en preguntas abiertas (*W-Fragen*).\n\n* **Posición 1 (Elemento de Enfoque):** \`Ich\` / \`Heute\` / \`In Berlin\`\n* **Posición 2 (VERBO CONJUGADO):** \`wohne\` / \`wohne\` / \`wohne\`\n* **Posición 3 (Sujeto invertido o Resto):** \`in Madrid\` / \`ich in Madrid\` / \`ich seit einem Jahr\`\n\n⚠️ **Inversión Sintáctica Obligatoria:**\nSi mueves un elemento de tiempo o lugar a la Posición 1 para darle énfasis, el sujeto salta inmediatamente a la Posición 3 para salvaguardar la Posición 2 del verbo:\n* *"Heute **wohne** ich in Berlin."*\n\n🚫 **Trampa Hispanohablante Fatal:** En español es común decir *"Hoy yo vivo en Berlín"*. Traducir esto palabra por palabra al alemán como \`❌ Heute ich wohne in Berlin\` viola la regla V2 y supone la pérdida inmediata de puntos en la redacción y expresión oral del Goethe-Zertifikat A1. La única estructura legal es: **Heute wohne ich in Berlin**.`
       },
       {
-        title: "El Motor de Conjugación Regular y la -e- Epentética",
+        title: "El Motor de Conjugación Regular y la ‑e‑ Epentética",
         subtitle: "Extracción de la raíz, desinencias estándar y la solución fonética de apoyo",
-        content: `Para conjugar cualquier verbo regular en presente (*Präsens*), se retira la desinencia del infinitivo **-en** y se inyecta la matriz estándar:\n\n* **ich:** -e (*ich lerne*)\n* **du:** -st (*du lernst*)\n* **er / sie / es:** -t (*er lernt*)\n* **wir:** -en (*wir lernen*)\n* **ihr:** -t (*ihr lernt*)\n* **sie / Sie:** -en (*sie lernen*)\n\n⚡ **La Regla de la -e- Epentética (Apoyo Fonético Obligatorio):**\nCuando la raíz del verbo termina en consonante dental (**-t**, **-d**) o grupo nasal (**-m**, **-n** tras consonante) como en *arbeit-en*, *find-en*, *bad-en* o *öffn-en*, es fisiológicamente imposible articular las consonantes juntas (\`❌ du arbeitst\` / \`❌ er findt\`). Por ley fonética, se inserta una **-e- de apoyo** en la 2ª y 3ª persona del singular y 2ª del plural:\n\n* *du arbeit-**e**-st* | *er find-**e**-t* | *ihr arbeit-**e**-t*\n* *du öffn-**e**-st* | *sie öffn-**e**-t* | *ihr öffn-**e**-t*`
+        content: `Para conjugar cualquier verbo regular en presente (*Präsens*), se retira la desinencia del infinitivo **‑en** y se inyecta la matriz estándar:\n\n* **ich:** ‑e (*ich lerne*)\n* **du:** ‑st (*du lernst*)\n* **er / sie / es:** ‑t (*er lernt*)\n* **wir:** ‑en (*wir lernen*)\n* **ihr:** ‑t (*ihr lernt*)\n* **sie / Sie:** ‑en (*sie lernen*)\n\n⚡ **La Regla de la ‑e‑ Epentética (Apoyo Fonético Obligatorio):**\nCuando la raíz del verbo termina en consonante dental (**‑t**, **‑d**) o grupo nasal (**‑m**, **‑n** tras consonante) como en *arbeit‑en*, *find‑en*, *bad‑en* o *öffn‑en*, es fisiológicamente imposible articular las consonantes juntas (\`❌ du arbeitst\` / \`❌ er findt\`). Por ley fonética, se inserta una **‑e‑ de apoyo** en la 2ª y 3ª persona del singular y 2ª del plural:\n\n* *du arbeit‑**e**‑st* | *er find‑**e**‑t* | *ihr arbeit‑**e**‑t*\n* *du öffn‑**e**‑st* | *sie öffn‑**e**‑t* | *ihr öffn‑**e**‑t*`
       },
       {
         title: "Cambios Vocálicos Fuertes en Singular (e ➔ i/ie, a ➔ ä)",
@@ -51,7 +51,7 @@ export const studyPlanModules = [
       {
         title: "Verbos Auxiliares Irregulares Absolutos: sein y haben",
         subtitle: "Los dos pilares maestros para la identidad, posesión y tiempos compuestos",
-        content: `Los verbos **sein** (ser/estar) y **haben** (tener/haber) rompen cualquier patrón regular. Deben memorizarse como fórmulas sintácticas automáticas:\n\n**1. sein (Ser / Estar):**\n* ich **bin** | du **bist** | er/sie/es **ist**\n* wir **sind** | ihr **seid** *(ojo con la ortografía: con d, no t)* | sie/Sie **sind**\n\n**2. haben (Tener / Haber):**\n* ich **habe** | du **hast** *(¡pierde la -b- radical!)* | er/sie/es **hat** *(¡pierde la -b- radical!)*\n* wir **haben** | ihr **habt** | sie/Sie **haben**\n\n🎯 **Fórmulas de Oro para Sprechen Teil 1 (Presentación):**\n* *"Ich **bin** Juan."* (Nombre)\n* *"Ich **bin** 28 Jahre alt."* (Edad - ¡se usa 'sein', no 'haben'!)\n* *"Ich **habe** zwei Brüder."* (Familia)\n* *"Ich **habe** keine Kinder."* (Familia)`
+        content: `Los verbos **sein** (ser/estar) y **haben** (tener/haber) rompen cualquier patrón regular. Deben memorizarse como fórmulas sintácticas automáticas:\n\n**1. sein (Ser / Estar):**\n* ich **bin** | du **bist** | er/sie/es **ist**\n* wir **sind** | ihr **seid** *(ojo con la ortografía: con d, no t)* | sie/Sie **sind**\n\n**2. haben (Tener / Haber):**\n* ich **habe** | du **hast** *(¡pierde la ‑b‑ radical!)* | er/sie/es **hat** *(¡pierde la ‑b‑ radical!)*\n* wir **haben** | ihr **habt** | sie/Sie **haben**\n\n🎯 **Fórmulas de Oro para Sprechen Teil 1 (Presentación):**\n* *"Ich **bin** Juan."* (Nombre)\n* *"Ich **bin** 28 Jahre alt."* (Edad - ¡se usa 'sein', no 'haben'!)\n* *"Ich **habe** zwei Brüder."* (Familia)\n* *"Ich **habe** keine Kinder."* (Familia)`
       },
       {
         title: "Reto Interactivo: Inversión Sintáctica V2",
@@ -101,7 +101,7 @@ export const studyPlanModules = [
       {
         title: "Morfología Temprana del Plural y Precios en Goethe A1",
         subtitle: "Las 5 desinencias del plural alemán y la lectura comercial de números",
-        content: `En alemán, todo sustantivo en plural adopta el artículo definido **die**. Los 5 patrones morfológicos de plural en nivel A1 son:\n\n1. **-e (frecuente con masculinos):** *der Hund ➔ die Hunde* | *der Tisch ➔ die Tische*.\n2. **-er con Umlaut (frecuente con neutros):** *das Buch ➔ die Bücher* | *das Kind ➔ die Kinder*.\n3. **-n / -en (frecuente con femeninos):** *die Frau ➔ die Frauen* | *die Straße ➔ die Straßen*.\n4. **-s (extranjerismos y siglas):** *das Auto ➔ die Autos* | *das Foto ➔ die Fotos*.\n5. **Sin desinencia (a veces con Umlaut):** *das Fenster ➔ die Fenster* | *der Apfel ➔ die Äpfel*.\n\n💶 **Trampa Acústica de Precios (Goethe Hören Teil 1):**\nEn alemán, la unidad monetaria (*Euro* o *Cent*) interrumpe físicamente la lectura entre enteros y decimales:\n* **4,99 €** se lee estrictamente: **vier Euro neunundneunzig** (jamás \`❌ vier Komma neunundneunzig\`)..\n* **0,80 €** se lee: **achtzig Cent**.\n* Recuerda que los números del 21 al 99 se pronuncian con las unidades primero: *24 = vierundzwanzig*.`
+        content: `En alemán, todo sustantivo en plural adopta el artículo definido **die**. Los 5 patrones morfológicos de plural en nivel A1 son:\n\n1. **-e (frecuente con masculinos):** *der Hund ➔ die Hunde* | *der Tisch ➔ die Tische*.\n2. **-er con Umlaut (frecuente con neutros):** *das Buch ➔ die Bücher* | *das Kind ➔ die Kinder*.\n3. **-n / -en (frecuente con femeninos):** *die Frau ➔ die Frauen* | *die Straße ➔ die Straßen*.\n4. **-s (extranjerismos y siglas):** *das Auto ➔ die Autos* | *das Foto ➔ die Fotos*.\n5. **Sin desinencia (a veces con Umlaut):** *das Fenster ➔ die Fenster* | *der Apfel ➔ die Äpfel*.\n\n💶 **Trampa Acústica de Precios (Goethe Hören Teil 1):**\nEn alemán, la unidad monetaria (*Euro* o *Cent*) interrumpe físicamente la lectura entre enteros y decimales:\n* **4,99 €** se lee estrictamente: **vier Euro neunundneunzig** (jamás \`❌ vier Komma neunundneunzig\`).\n* **0,80 €** se lee: **achtzig Cent**.\n* Recuerda que los números del 21 al 99 se pronuncian con las unidades primero: *24 = vierundzwanzig*.`
       },
       {
         title: "Reto Interactivo: Escudo de Posesivos y Género",
@@ -143,7 +143,7 @@ export const studyPlanModules = [
               El caso Acusativo (<em>Akkusativ</em>) identifica al <strong>Objeto Directo</strong> de la oración: la entidad física o concepto que recibe directamente el impacto de la acción verbal (¿Qué compras? ¿A quién buscas?).
             </p>
             <div className="p-3 bg-amber-50 border-l-4 border-amber-500 rounded-r-xl text-amber-900 text-xs md:text-sm font-medium">
-              ⚡ <strong>LEY DE INMUNIDAD:</strong> El Acusativo <strong>SOLO ALTERA LOS ARTÍCULOS MASCULINOS</strong>, transmutando el sonido al morfema <strong>-en</strong>. Femenino, Neutro y Plural son 100% inmunes y conservan exactamente su forma de Nominativo.
+              ⚡ <strong>LEY DE INMUNIDAD:</strong> El Acusativo <strong>SOLO ALTERA LOS ARTÍCULOS MASCULINOS</strong>, transmutando el sonido al morfema <strong className="whitespace-nowrap">‑en</strong>. Femenino, Neutro y Plural son 100% inmunes y conservan exactamente su forma de Nominativo.
             </div>
             <AccusativeCards {...props}/>
           </div>
@@ -289,12 +289,12 @@ export const studyPlanModules = [
       {
         title: "La Anomalía Fonética del Singular (Cero Terminación)",
         subtitle: "Las personas ich y er/sie/es son 100% IDÉNTICAS en verbos modales",
-        content: `La regla más importante al conjugar verbos modales es que en singular pierden el Umlaut y **la 1ª persona (ich) y la 3ª persona (er/sie/es) son EXACTAMENTE IGUALES y carecen de terminación**:\n\n* **können:** ich **kann** | du kannst | er/sie/es **kann** *(¡sin -t!)*\n* **müssen:** ich **muss** | du musst | er/sie/es **muss** *(¡sin -t!)*\n* **dürfen:** ich **darf** | du darfst | er/sie/es **darf** *(¡sin -t!)*\n* **wollen:** ich **will** | du willst | er/sie/es **will** *(¡sin -t!)*\n* **sollen:** ich **soll** | du sollst | er/sie/es **soll** *(¡sin -t!)*\n* **möchten:** ich **möchte** | du möchtest | er/sie/es **möchte**\n\n🚫 **Error Típico:** Nunca digas \`❌ er kannt\` o \`❌ er musst\`. En singular no llevan la terminación estándar -t.`
+        content: `La regla más importante al conjugar verbos modales es que en singular pierden el Umlaut y **la 1ª persona (ich) y la 3ª persona (er/sie/es) son EXACTAMENTE IGUALES y carecen de terminación**:\n\n* **können:** ich **kann** | du kannst | er/sie/es **kann** *(¡sin ‑t!)*\n* **müssen:** ich **muss** | du musst | er/sie/es **muss** *(¡sin ‑t!)*\n* **dürfen:** ich **darf** | du darfst | er/sie/es **darf** *(¡sin ‑t!)*\n* **wollen:** ich **will** | du willst | er/sie/es **will** *(¡sin ‑t!)*\n* **sollen:** ich **soll** | du sollst | er/sie/es **soll** *(¡sin ‑t!)*\n* **möchten:** ich **möchte** | du möchtest | er/sie/es **möchte**\n\n🚫 **Error Típico:** Nunca digas \`❌ er kannt\` o \`❌ er musst\`. En singular no llevan la terminación estándar ‑t.`
       },
       {
         title: "El Doble Sándwich: Desactivación de Verbos Separables",
         subtitle: "Cuando un verbo modal entra en juego, el verbo separable NO se rompe",
-        content: `Estructura Sintáctica del Sándwich Modal:\n\`[Sujeto Pos 1] + [MODAL CONJUGADO Pos 2] + [Complementos Pos 3] + [VERBO PRINCIPAL EN INFINITIVO AL FINAL]\`\n\n🔒 **Regla de Desactivación de Verbos Separables:**\nSi el verbo principal es separable (*aufstehen, einkaufen, anrufen*), el verbo modal **DESACTIVA la pinza separable**. El verbo viaja completo en infinitivo al final de la oración, sin partirse jamás:\n\n* **Normal:** *Ich **stehe** um 6 Uhr **auf**.*\n* **Con Modal:** *Ich **muss** morgen um 6 Uhr **aufstehen**.*\n  (NUNCA \`❌ Ich muss um 6 Uhr auf stehen\` ni \`❌ Ich muss aufstehen um 6 Uhr\`)..\n\n* **Normal:** *Er **kauft** im Supermarkt **ein**.*\n* **Con Modal:** *Er **will** heute im Supermarkt **einkaufen**.*`
+        content: `Estructura Sintáctica del Sándwich Modal:\n\`[Sujeto Pos 1] + [MODAL CONJUGADO Pos 2] + [Complementos Pos 3] + [VERBO PRINCIPAL EN INFINITIVO AL FINAL]\`\n\n🔒 **Regla de Desactivación de Verbos Separables:**\nSi el verbo principal es separable (*aufstehen, einkaufen, anrufen*), el verbo modal **DESACTIVA la pinza separable**. El verbo viaja completo en infinitivo al final de la oración, sin partirse jamás:\n\n* **Normal:** *Ich **stehe** um 6 Uhr **auf**.*\n* **Con Modal:** *Ich **muss** morgen um 6 Uhr **aufstehen**.*\n  (NUNCA \`❌ Ich muss um 6 Uhr auf stehen\` ni \`❌ Ich muss aufstehen um 6 Uhr\`).\n\n* **Normal:** *Er **kauft** im Supermarkt **ein**.*\n* **Con Modal:** *Er **will** heute im Supermarkt **einkaufen**.*`
       },
       {
         title: "Tablero de Control: El Sándwich Modal",
@@ -408,11 +408,11 @@ export const studyPlanModules = [
               </div>
               <div className="p-2.5 bg-purple-50 border border-purple-200 rounded-xl font-mono text-center space-y-1">
                 <span className="text-[10px] bg-purple-200 text-purple-900 font-bold px-1.5 py-0.5 rounded block">🟣 Plural (N)</span>
-                <strong className="text-purple-900 block text-sm">den + -n</strong>
+                <strong className="text-purple-900 block text-sm">den + ‑n</strong>
                 <span className="text-[11px] text-slate-500">meinen Kinder<strong>n</strong></span>
               </div>
             </div>
-            <p className="text-xs text-slate-600 pt-1">⚠️ <strong>La -n del Plural:</strong> En Dativo Plural, los sustantivos reciben obligatoriamente una <strong>-n</strong> final (salvo que ya terminen en -n o en -s): <em>den Kindern, den Freunden</em>.</p>
+            <p className="text-xs text-slate-600 pt-1">⚠️ <strong className="whitespace-nowrap">La ‑n del Plural:</strong> En Dativo Plural, los sustantivos reciben obligatoriamente una <strong className="whitespace-nowrap">‑n</strong> final (salvo que ya terminen en <span className="whitespace-nowrap">‑n</span> o en <span className="whitespace-nowrap">‑s</span>): <em>den Kindern, den Freunden</em>.</p>
           </div>
         )
       },
@@ -700,49 +700,49 @@ export const studyPlanModules = [
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-indigo-950 text-sm">1. El Club de la -e</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-200 text-indigo-800">Singular Base</span>
+                  <span className="font-bold text-indigo-950 text-sm">1. El Club de la ‑e</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-200 text-indigo-800 whitespace-nowrap shrink-0">Singular Base</span>
                 </div>
                 <p className="text-indigo-900/80 text-[11px]">Nominativo Singular de todos los géneros y Acusativo Femenino/Neutro:</p>
                 <div className="space-y-1 font-mono text-[11px]">
                   <div className="p-1.5 bg-white rounded border border-indigo-100 flex justify-between">
                     <span>🔵 Masc Nom:</span>
-                    <strong className="text-indigo-700">der gut-e Mann</strong>
+                    <strong className="text-indigo-700">der gut‑e Mann</strong>
                   </div>
                   <div className="p-1.5 bg-white rounded border border-indigo-100 flex justify-between">
                     <span>🔴 Fem Nom/Akk:</span>
-                    <strong className="text-indigo-700">die schön-e Frau</strong>
+                    <strong className="text-indigo-700">die schön‑e Frau</strong>
                   </div>
                   <div className="p-1.5 bg-white rounded border border-indigo-100 flex justify-between">
                     <span>🟢 Neut Nom/Akk:</span>
-                    <strong className="text-indigo-700">das klein-e Kind</strong>
+                    <strong className="text-indigo-700">das klein‑e Kind</strong>
                   </div>
                 </div>
               </div>
               <div className="p-3 bg-rose-50/80 border border-rose-200 rounded-xl space-y-2">
                 <div className="flex justify-between items-center">
-                  <span className="font-bold text-rose-950 text-sm">2. El Club de la -en</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-800">Akk Masc + Plural</span>
+                  <span className="font-bold text-rose-950 text-sm">2. El Club de la ‑en</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-200 text-rose-800 whitespace-nowrap shrink-0">Akk Masc + Plural</span>
                 </div>
                 <p className="text-rose-900/80 text-[11px]">Acusativo Masculino, Dativo y TODOS los Plurales:</p>
                 <div className="space-y-1 font-mono text-[11px]">
                   <div className="p-1.5 bg-white rounded border border-rose-100 flex justify-between">
                     <span>🔵 Masc Akk:</span>
-                    <strong className="text-rose-700">den gut-en Mann</strong>
+                    <strong className="text-rose-700">den gut‑en Mann</strong>
                   </div>
                   <div className="p-1.5 bg-white rounded border border-rose-100 flex justify-between">
                     <span>🟣 Plural (Todos):</span>
-                    <strong className="text-rose-700">die alt-en Bücher</strong>
+                    <strong className="text-rose-700">die alt‑en Bücher</strong>
                   </div>
                   <div className="p-1.5 bg-white rounded border border-rose-100 flex justify-between">
                     <span>📍 Dativo:</span>
-                    <strong className="text-rose-700">mit dem alt-en Mann</strong>
+                    <strong className="text-rose-700">mit dem alt‑en Mann</strong>
                   </div>
                 </div>
               </div>
             </div>
             <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-950">
-              💡 <strong>Regla de Oro:</strong> Si el artículo cambia de forma (ej. <em>der ➔ den / dem</em>) o es plural, ¡el adjetivo siempre termina en <strong>-en</strong>!
+              💡 <strong>Regla de Oro:</strong> Si el artículo cambia de forma (ej. <em>der ➔ den / dem</em>) o es plural, ¡el adjetivo siempre termina en <strong className="whitespace-nowrap">‑en</strong>!
             </div>
           </div>
         )
@@ -757,38 +757,38 @@ export const studyPlanModules = [
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs font-mono">
               <div className="p-3 bg-blue-50/80 border border-blue-200 rounded-xl space-y-1">
-                <span className="font-bold text-blue-900 font-sans block mb-1">🔵 Masculino (Rescata -er de 'der')</span>
+                <span className="font-bold text-blue-900 font-sans block mb-1">🔵 Masculino (Rescata ‑er de 'der')</span>
                 <div className="p-2 bg-white rounded border border-blue-100 text-slate-800 flex justify-between">
-                  <span>ein gut<strong className="text-blue-700 underline decoration-2">-er</strong> Mann</span>
+                  <span>ein gut<strong className="text-blue-700 underline decoration-2">‑er</strong> Mann</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Nom)</span>
                 </div>
                 <div className="p-2 bg-white rounded border border-blue-100 text-slate-800 flex justify-between">
-                  <span>einen alt<strong className="text-rose-600 underline decoration-2">-en</strong> Käse</span>
+                  <span>einen alt<strong className="text-rose-600 underline decoration-2">‑en</strong> Käse</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Akk)</span>
                 </div>
               </div>
               <div className="p-3 bg-emerald-50/80 border border-emerald-200 rounded-xl space-y-1">
-                <span className="font-bold text-emerald-900 font-sans block mb-1">🟢 Neutro (Rescata -es de 'das')</span>
+                <span className="font-bold text-emerald-900 font-sans block mb-1">🟢 Neutro (Rescata ‑es de 'das')</span>
                 <div className="p-2 bg-white rounded border border-emerald-100 text-slate-800 flex justify-between">
-                  <span>ein kalt<strong className="text-emerald-700 underline decoration-2">-es</strong> Bier</span>
+                  <span>ein kalt<strong className="text-emerald-700 underline decoration-2">‑es</strong> Bier</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Nom/Akk)</span>
                 </div>
                 <div className="p-2 bg-white rounded border border-emerald-100 text-slate-800 flex justify-between">
-                  <span>mein neu<strong className="text-emerald-700 underline decoration-2">-es</strong> Auto</span>
+                  <span>mein neu<strong className="text-emerald-700 underline decoration-2">‑es</strong> Auto</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Posesivo)</span>
                 </div>
               </div>
               <div className="p-3 bg-rose-50/80 border border-rose-200 rounded-xl space-y-1">
-                <span className="font-bold text-rose-900 font-sans block mb-1">🔴 Femenino (Rescata -e de 'die')</span>
+                <span className="font-bold text-rose-900 font-sans block mb-1">🔴 Femenino (Rescata ‑e de 'die')</span>
                 <div className="p-2 bg-white rounded border border-rose-100 text-slate-800 flex justify-between">
-                  <span>eine schön<strong className="text-rose-700 underline decoration-2">-e</strong> Frau</span>
+                  <span>eine schön<strong className="text-rose-700 underline decoration-2">‑e</strong> Frau</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Nom/Akk)</span>
                 </div>
               </div>
               <div className="p-3 bg-purple-50/80 border border-purple-200 rounded-xl space-y-1">
-                <span className="font-bold text-purple-900 font-sans block mb-1">🟣 Plural (Siempre -en)</span>
+                <span className="font-bold text-purple-900 font-sans block mb-1">🟣 Plural <span className="whitespace-nowrap">(Siempre ‑en)</span></span>
                 <div className="p-2 bg-white rounded border border-purple-100 text-slate-800 flex justify-between">
-                  <span>meine alt<strong className="text-purple-700 underline decoration-2">-en</strong> Bücher</span>
+                  <span>meine alt<strong className="text-purple-700 underline decoration-2">‑en</strong> Bücher</span>
                   <span className="text-[10px] text-slate-400 font-sans">(Plural)</span>
                 </div>
               </div>
@@ -804,7 +804,7 @@ export const studyPlanModules = [
             <div className="p-3.5 bg-rose-50 border-l-4 border-rose-500 rounded-r-xl space-y-1.5 text-xs">
               <div className="flex justify-between items-center">
                 <span className="font-bold text-rose-950 text-sm">🚨 TRAMPA #1 DEL GOETHE: Adjetivo Predicativo (SIN DECLINACIÓN)</span>
-                <span className="text-[10px] bg-rose-200 text-rose-800 font-bold px-2 py-0.5 rounded-full">Atención</span>
+                <span className="text-[10px] bg-rose-200 text-rose-800 font-bold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">Atención</span>
               </div>
               <p className="text-rose-900 leading-relaxed">
                 Si el adjetivo va <strong>DETRÁS del verbo</strong> (especialmente con <em>sein, werden, bleiben</em>) y NO acompaña directamente a un sustantivo, <strong>¡NO SE DECLINA NUNCA!</strong>
@@ -825,15 +825,15 @@ export const studyPlanModules = [
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
                 <div className="p-2 bg-white rounded border border-slate-200 text-center">
                   <span className="text-slate-500 font-sans block text-[10px]">¿Es Plural?</span>
-                  <strong className="text-indigo-700 text-xs">Terminación -EN</strong>
+                  <strong className="text-indigo-700 text-xs whitespace-nowrap">Terminación ‑EN</strong>
                 </div>
                 <div className="p-2 bg-white rounded border border-slate-200 text-center">
                   <span className="text-slate-500 font-sans block text-[10px]">¿Acusativo Masc (den/einen)?</span>
-                  <strong className="text-indigo-700 text-xs">Terminación -EN</strong>
+                  <strong className="text-indigo-700 text-xs whitespace-nowrap">Terminación ‑EN</strong>
                 </div>
                 <div className="p-2 bg-white rounded border border-slate-200 text-center">
                   <span className="text-slate-500 font-sans block text-[10px]">¿Dativo (dem/der/den)?</span>
-                  <strong className="text-indigo-700 text-xs">Terminación -EN</strong>
+                  <strong className="text-indigo-700 text-xs whitespace-nowrap">Terminación ‑EN</strong>
                 </div>
               </div>
             </div>
@@ -1298,25 +1298,25 @@ export const studyPlanModules = [
     slides: [
       {
         title: "Los Tres Escudos del Partizip II en Nivel B1",
-        subtitle: "Regulares con -t, irregulares con -en y cuándo NUNCA añadir 'ge-'",
+        subtitle: "Regulares con ‑t, irregulares con ‑en y cuándo NUNCA añadir 'ge‑'",
         content: () => (
           <div className="space-y-3 my-2">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
               <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1.5">
                 <span className="font-bold text-emerald-950 block">1. Separables: prefijo + GE + raíz</span>
-                <p className="text-slate-600">El prefijo tónico abre paso al infijo <em>-ge-</em>:</p>
+                <p className="text-slate-600">El prefijo tónico abre paso al infijo <em className="whitespace-nowrap">‑ge‑</em>:</p>
                 <p className="font-mono text-emerald-800">ab|holen ➔ ab<strong>ge</strong>holt</p>
                 <p className="font-mono text-emerald-800">an|schließen ➔ an<strong>ge</strong>schlossen</p>
               </div>
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1.5">
-                <span className="font-bold text-rose-950 block">2. Inseparables: SIN GE-</span>
-                <p className="text-slate-600">Prefijos <em>be-, ge-, er-, ver-, zer-, ent-, emp-, miss-</em>:</p>
+                <span className="font-bold text-rose-950 block">2. Inseparables: SIN GE‑</span>
+                <p className="text-slate-600">Prefijos <em>be‑, ge‑, er‑, ver‑, zer‑, ent‑, emp‑, miss‑</em>:</p>
                 <p className="font-mono text-rose-800">verstehen ➔ <strong>verstanden</strong></p>
                 <p className="font-mono text-rose-800">besprechen ➔ <strong>besprochen</strong></p>
               </div>
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl space-y-1.5">
-                <span className="font-bold text-indigo-950 block">3. Terminados en -ieren: SIN GE-</span>
-                <p className="text-slate-600">Todo verbo técnico/latino en <em>-ieren</em> termina en <em>-iert</em>:</p>
+                <span className="font-bold text-indigo-950 block">3. Terminados en ‑ieren: SIN GE‑</span>
+                <p className="text-slate-600">Todo verbo técnico/latino en <em className="whitespace-nowrap">‑ieren</em> termina en <em className="whitespace-nowrap">‑iert</em>:</p>
                 <p className="font-mono text-indigo-800">installieren ➔ <strong>installiert</strong></p>
                 <p className="font-mono text-indigo-800">reparieren ➔ <strong>repariert</strong></p>
               </div>

@@ -103,16 +103,16 @@ export const goetheModules = [{
         <p className="text-lg mb-4">Para superar el examen de comprensión auditiva, debes entrenar tu oído para identificar las vocales modificadas (Umlaute) y las combinaciones de consonantes.</p>
         <GrammarAccordion title="1. Las Vocales Umlaute (ä, ö, ü)">
           <ul className="space-y-2 list-disc pl-5">
-            <li><strong>Ä, ä (e abierta):</strong> Suena como una 'e' larga. Ejemplo: <em>Käse</em> (ké-se).</li>
+            <li><strong>Ä, ä (e abierta):</strong> Suena como una 'e' larga. Ejemplo: <em>Käse</em> (ké‑se).</li>
             <li><strong>Ö, ö (o cerrada):</strong> Pon los labios para decir 'o', pero pronuncia 'e'. Ejemplo: <em>schön</em> (shön).</li>
-            <li><strong>Ü, ü (u cerrada):</strong> Pon los labios para decir 'u', pero pronuncia 'i'. Ejemplo: <em>müde</em> (mü-de).</li>
+            <li><strong>Ü, ü (u cerrada):</strong> Pon los labios para decir 'u', pero pronuncia 'i'. Ejemplo: <em>müde</em> (mü‑de).</li>
           </ul>
         </GrammarAccordion>
         <GrammarAccordion title="2. Dígrafos Vocálicos (ei, ie, eu)">
           <ul className="space-y-2 list-disc pl-5">
             <li><strong>ei / ai:</strong> Suena como "ai". Ejemplo: <em>zwei</em> (tsvai).</li>
-            <li><strong>ie:</strong> Suena como una "i" alargada. Ejemplo: <em>spielen</em> (shpi-len).</li>
-            <li><strong>eu / äu:</strong> Suena como "oi". Ejemplo: <em>heute</em> (hoi-te), <em>Häuser</em> (hoi-sa).</li>
+            <li><strong>ie:</strong> Suena como una "i" alargada. Ejemplo: <em>spielen</em> (shpi‑len).</li>
+            <li><strong>eu / äu:</strong> Suena como "oi". Ejemplo: <em>heute</em> (hoi‑te), <em>Häuser</em> (hoi‑sa).</li>
           </ul>
         </GrammarAccordion>
         <GrammarAccordion title="3. Consonantes Clave (ß, v, w, z, sch, st, sp)">

@@ -8,24 +8,10 @@ import { httpsCallable } from 'firebase/functions';
 import localforage from 'localforage';
 import { Capacitor } from '@capacitor/core';
 import { isMotionVideoEligible } from '../utils/motionVerbs';
+import { hasExactClockTime, getClockConfig } from '../utils/uiVisualHelpers';
 
 const SVGClock = ({ deWord }) => {
-  const cleanWord = deWord.trim().toLowerCase();
-  
-  const clockConfigs = {
-    "ein uhr": { hr: 1, min: 0 },
-    "halb zwei": { hr: 1, min: 30 },
-    "viertel vor drei": { hr: 2, min: 45 },
-    "kurz vor 4": { hr: 3, min: 55 },
-    "gleich 4": { hr: 3, min: 58 },
-    "genau 4 uhr": { hr: 4, min: 0 },
-    "fünf nach 4": { hr: 4, min: 5 },
-    "um 3 uhr": { hr: 3, min: 0 },
-    "von 2 bis 3 uhr": { hr: 2, min: 0, rangeTo: 3 },
-    "ab 3 uhr": { hr: 3, min: 0, startFrom: true }
-  };
-
-  const config = clockConfigs[cleanWord] || { hr: 10, min: 10, isQuestion: true };
+  const config = getClockConfig(deWord);
 
   const minAngle = config.min * 6; 
   const hrAngle = ((config.hr % 12) * 30) + (config.min * 0.5); 
@@ -39,30 +25,30 @@ const SVGClock = ({ deWord }) => {
 
   let highlightArc = null;
   if (config.rangeTo) {
-    const startX = 100 + 70 * Math.sin(60 * Math.PI / 180);
-    const startY = 100 - 70 * Math.cos(60 * Math.PI / 180);
-    const endX = 100 + 70 * Math.sin(90 * Math.PI / 180);
-    const endY = 100 - 70 * Math.cos(90 * Math.PI / 180);
-    
+    const startX = 100 + 56 * Math.sin(60 * Math.PI / 180);
+    const startY = 100 - 56 * Math.cos(60 * Math.PI / 180);
+    const endX = 100 + 56 * Math.sin(90 * Math.PI / 180);
+    const endY = 100 - 56 * Math.cos(90 * Math.PI / 180);
+
     highlightArc = (
-      <path 
-        d={`M 100 100 L ${startX} ${startY} A 70 70 0 0 1 ${endX} ${endY} Z`} 
-        fill={highlightColor} 
-        stroke="#3b82f6" 
+      <path
+        d={`M 100 100 L ${startX} ${startY} A 56 56 0 0 1 ${endX} ${endY} Z`}
+        fill={highlightColor}
+        stroke="#3b82f6"
         strokeWidth="1.5"
         strokeDasharray="3 3"
       />
     );
   } else if (config.startFrom) {
-    const startX = 100 + 70 * Math.sin(90 * Math.PI / 180);
-    const startY = 100 - 70 * Math.cos(90 * Math.PI / 180);
-    const endX = 100 + 70 * Math.sin(180 * Math.PI / 180);
-    const endY = 100 - 70 * Math.cos(180 * Math.PI / 180);
+    const startX = 100 + 56 * Math.sin(90 * Math.PI / 180);
+    const startY = 100 - 56 * Math.cos(90 * Math.PI / 180);
+    const endX = 100 + 56 * Math.sin(180 * Math.PI / 180);
+    const endY = 100 - 56 * Math.cos(180 * Math.PI / 180);
 
     highlightArc = (
-      <path 
-        d={`M 100 100 L ${startX} ${startY} A 70 70 0 0 1 ${endX} ${endY} Z`} 
-        fill={highlightColor} 
+      <path
+        d={`M 100 100 L ${startX} ${startY} A 56 56 0 0 1 ${endX} ${endY} Z`}
+        fill={highlightColor}
         stroke="#10b981"
         strokeWidth="1.5"
         strokeDasharray="3 3"
@@ -74,8 +60,8 @@ const SVGClock = ({ deWord }) => {
   for (let i = 0; i < 12; i++) {
     const angle = i * 30 * Math.PI / 180;
     const isMain = i % 3 === 0;
-    const r1 = isMain ? 78 : 83;
-    const r2 = 90;
+    const r1 = isMain ? 79 : 81;
+    const r2 = 87;
     const x1 = 100 + r1 * Math.sin(angle);
     const y1 = 100 - r1 * Math.cos(angle);
     const x2 = 100 + r2 * Math.sin(angle);
@@ -104,35 +90,35 @@ const SVGClock = ({ deWord }) => {
         {highlightArc}
         {markers}
 
-        <text x="100" y="32" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">12</text>
-        <text x="168" y="104" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">3</text>
-        <text x="100" y="177" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">6</text>
-        <text x="32" y="104" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">9</text>
+        <text x="100" y="38" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">12</text>
+        <text x="162" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">3</text>
+        <text x="100" y="162" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">6</text>
+        <text x="38" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">9</text>
 
         {config.isQuestion ? (
           <g>
-            <circle cx="100" cy="100" r="8" fill={minHandColor} />
-            <text x="100" y="112" textAnchor="middle" fontSize="36" fontWeight="900" fill="#3b82f6" fontFamily="sans-serif" opacity="0.85">?</text>
+            <circle cx="100" cy="100" r="30" fill="#eff6ff" stroke="#bfdbfe" strokeWidth="2" />
+            <text x="100" y="101" textAnchor="middle" dominantBaseline="central" fontSize="38" fontWeight="800" fill="#2563eb" fontFamily="sans-serif">?</text>
           </g>
         ) : (
           <g>
-            <line 
-              x1="100" 
-              y1="100" 
-              x2="100" 
-              y2="52" 
-              stroke={hrHandColor} 
-              strokeWidth="4.5" 
+            <line
+              x1="100"
+              y1="100"
+              x2="100"
+              y2="60"
+              stroke={hrHandColor}
+              strokeWidth="4.5"
               strokeLinecap="round"
               transform={`rotate(${hrAngle} 100 100)`}
             />
-            <line 
-              x1="100" 
-              y1="100" 
-              x2="100" 
-              y2="40" 
-              stroke={minHandColor} 
-              strokeWidth="3" 
+            <line
+              x1="100"
+              y1="100"
+              x2="100"
+              y2="46"
+              stroke={minHandColor}
+              strokeWidth="3"
               strokeLinecap="round"
               transform={`rotate(${minAngle} 100 100)`}
             />
@@ -157,6 +143,8 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [localMediaUrl, setLocalMediaUrl] = useState(null);
   const [localMediaType, setLocalMediaType] = useState(null);
+  const [imgLoadFailed, setImgLoadFailed] = useState(false);
+  const [prevMediaUrl, setPrevMediaUrl] = useState(null);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regenType, setRegenType] = useState(null); // 'image' | 'video'
   const feedbackTimeoutRef = useRef(null);
@@ -172,6 +160,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
     setPrevWordDe(wordObj?.de);
     setLocalMediaUrl(null);
     setLocalMediaType(null);
+    setImgLoadFailed(false);
     setIsRegenerating(false);
     setRegenType(null);
   }
@@ -249,6 +238,13 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
     (cardImage && (cardImage.endsWith('.mp4') || cardImage.includes('.mp4') || cardImage.startsWith('data:video/')))
   );
   const activeMediaUrl = (isVideo && wordObj.videoUrl) ? wordObj.videoUrl : cardImage;
+  if (prevMediaUrl !== activeMediaUrl) {
+    setPrevMediaUrl(activeMediaUrl);
+    setImgLoadFailed(false);
+  }
+  const isExactTimeClock = wordObj.category === 'Uhrzeit' && hasExactClockTime(wordObj.de);
+  const isConceptualTimeCard = wordObj.category === 'Uhrzeit' && !isExactTimeClock;
+  const shouldShowClock = isExactTimeClock || (isConceptualTimeCard && (!activeMediaUrl || imgLoadFailed));
 
   useEffect(() => {
     const currentVideo = videoRef.current;
@@ -508,7 +504,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
             </div>
           )}
 
-          {wordObj.category === 'Uhrzeit' ? (
+          {shouldShowClock ? (
             <div className="w-full h-[140px] md:h-[150px] shrink-0 border-b border-slate-100 relative">
                <SVGClock deWord={wordObj.de} />
             </div>
@@ -541,6 +537,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                  <img
                    src={cardImage || activeMediaUrl || "/placeholder-card.png"}
                    alt={wordObj.de}
+                   onError={() => setImgLoadFailed(true)}
                    className="w-44 h-44 max-h-full max-w-full object-contain rounded-2xl drop-shadow-md mx-auto mix-blend-multiply cursor-zoom-in hover:scale-105 transition-transform"
                    onClick={(e) => {
                      e.stopPropagation();

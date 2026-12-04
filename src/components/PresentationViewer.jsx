@@ -3,6 +3,11 @@ import { Presentation, X, ChevronLeft, ChevronRight, FileText, HelpCircle } from
 import { goetheModules, studyPlanModules } from '../data/chapters';
 import { recordDailyStudyActivity, recordModuleCompleted, recordCardStudied, getSafeId } from '../utils/helpers';
 import { stopCurrentAudio } from '../services/aiAudioService';
+import {
+  protectGrammarHyphens,
+  tokenizeInlineCodeWithPunctuation,
+  SHORT_ITALIC_NOTE_MAX_CHARS,
+} from '../utils/uiVisualHelpers';
 
 const PresentationViewer = ({
   presentation,
@@ -107,7 +112,8 @@ const PresentationViewer = ({
 
   // Helper de Formato Inline para Negritas (**texto**), Cursivas (*texto* con **negritas** anidadas) y Código (`texto`)
   const formatBoldOnly = (str, keyPrefix = '') => {
-    const boldParts = str.split(/(\*\*[^*]+\*\*)/g);
+    const safeStr = protectGrammarHyphens(str);
+    const boldParts = safeStr.split(/(\*\*[^*]+\*\*)/g);
     return boldParts.map((bp, bi) => {
       if (bp.startsWith('**') && bp.endsWith('**') && bp.length > 4) {
         return <strong key={`${keyPrefix}b${bi}`} className="font-extrabold text-slate-900">{bp.slice(2, -2)}</strong>;
@@ -120,30 +126,57 @@ const PresentationViewer = ({
     if (!text) return '';
 
     const clean = text.trim();
-    const codeSplit = clean.split(/(`[^`]+`)/g);
+    const tokens = tokenizeInlineCodeWithPunctuation(clean);
+    const codeColorClass = isBlueprint
+      ? 'bg-blue-100/80 text-blue-900 border-blue-200'
+      : 'bg-amber-100 text-amber-900 border-amber-200';
 
-    return codeSplit.map((chunk, cIdx) => {
-      if (chunk.startsWith('`') && chunk.endsWith('`') && chunk.length > 2) {
+    return tokens.map((token, tIdx) => {
+      if (token.type === 'code') {
+        const safeCodeContent = protectGrammarHyphens(token.content);
+        if (token.isShort) {
+          return (
+            <span key={`c${tIdx}`} className="whitespace-nowrap">
+              <code className={`inline-flex items-baseline whitespace-nowrap px-1.5 py-0.5 rounded font-mono text-[0.86em] leading-snug font-semibold border ${codeColorClass}`}>
+                {safeCodeContent}
+              </code>
+              {token.trailingPunct}
+            </span>
+          );
+        }
         return (
-          <code key={`c${cIdx}`} className={`px-1.5 py-0.5 rounded font-mono text-sm font-semibold border ${isBlueprint ? 'bg-blue-100/80 text-blue-900 border-blue-200' : 'bg-amber-100 text-amber-900 border-amber-200'}`}>
-            {chunk.slice(1, -1)}
-          </code>
+          <React.Fragment key={`c${tIdx}`}>
+            <code className={`inline-block max-w-full whitespace-normal break-words align-baseline px-1.5 py-0.5 rounded font-mono text-[0.86em] leading-snug font-semibold border ${codeColorClass}`}>
+              {safeCodeContent}
+            </code>
+            {token.trailingPunct}
+          </React.Fragment>
         );
       }
 
-      const inlineParts = chunk.split(/(\*\*[^*]+\*\*|(?<!\*)\*(?!\*)(?!\s)(?:[^*]|\*\*[^*]+\*\*)+?(?<!\s)(?<!\*)\*(?!\*))/g);
+      const inlineParts = token.value.split(/(\*\*[^*]+\*\*|(?<!\*)\*(?!\*)(?!\s)(?:[^*]|\*\*[^*]+\*\*)+?(?<!\s)(?<!\*)\*(?!\*))/g);
       return inlineParts.map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-          return <strong key={`c${cIdx}_s${i}`} className="font-extrabold text-slate-900">{part.slice(2, -2)}</strong>;
+          return (
+            <strong key={`c${tIdx}_s${i}`} className="font-extrabold text-slate-900">
+              {protectGrammarHyphens(part.slice(2, -2))}
+            </strong>
+          );
         }
         if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+          const inner = part.slice(1, -1);
+          const isShortParenNote =
+            inner.startsWith('(') && inner.endsWith(')') && inner.length <= SHORT_ITALIC_NOTE_MAX_CHARS;
           return (
-            <em key={`c${cIdx}_e${i}`} className="italic text-indigo-950 font-semibold">
-              {formatBoldOnly(part.slice(1, -1), `c${cIdx}_e${i}_`)}
+            <em
+              key={`c${tIdx}_e${i}`}
+              className={`italic text-indigo-950 font-semibold${isShortParenNote ? ' whitespace-nowrap' : ''}`}
+            >
+              {formatBoldOnly(inner, `c${tIdx}_e${i}_`)}
             </em>
           );
         }
-        return part;
+        return protectGrammarHyphens(part);
       });
     });
   };
