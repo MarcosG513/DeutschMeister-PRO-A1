@@ -20,7 +20,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-test('HELP_TABS defines the exact 4 ordered Help Center tabs', () => {
+test('HELP_TABS defines the exact 4 ordered Help Center tabs with plain-language labels', () => {
   assert.equal(HELP_TABS.length, 4);
   assert.deepEqual(
     HELP_TABS.map((t) => t.id),
@@ -30,9 +30,11 @@ test('HELP_TABS defines the exact 4 ordered Help Center tabs', () => {
     assert.ok(tab.label && tab.label.length > 0);
     assert.ok(tab.description && tab.description.length > 0);
   }
+  const faqTab = HELP_TABS.find((t) => t.id === 'faq');
+  assert.equal(faqTab?.shortLabel, 'Dudas');
 });
 
-test('PRESENTATIONS_GUIDE accurately reflects 24 private PDFs (20 Study Plan + 4 Goethe) and 5-PDF LRU cache', () => {
+test('PRESENTATIONS_GUIDE accurately reflects 24 private PDFs (20 Study Plan + 4 Goethe) and 5-PDF local cache without jargon', () => {
   assert.equal(PRESENTATIONS_GUIDE.totalCount, 24);
   assert.equal(PRESENTATIONS_GUIDE.studyPlanCount, 20);
   assert.equal(PRESENTATIONS_GUIDE.goetheCount, 4);
@@ -46,7 +48,8 @@ test('PRESENTATIONS_GUIDE accurately reflects 24 private PDFs (20 Study Plan + 4
   assert.match(summaryBlob, /24/);
   assert.match(summaryBlob, /20/);
   assert.match(summaryBlob, /4/);
-  assert.match(summaryBlob, /LRU/);
+  assert.match(summaryBlob, /5 PDFs/i);
+  assert.doesNotMatch(summaryBlob, /\bLRU\b|IndexedDB|Firebase Storage|Zero-Trust|Actualizar PDF/i);
   assert.equal(PRESENTATIONS_GUIDE.steps.length, 3);
   assert.equal(PRESENTATIONS_GUIDE.breakdown.length, 4);
 });
@@ -256,4 +259,64 @@ test('Phase 2 contracts: HelpCenterModal and WelcomeTourModal meet accessibility
   assert.match(tourModalText, /Omitir/);
   assert.match(tourModalText, /Escape/);
   assert.match(tourModalText, /min-h-\[44px\]/);
+});
+
+test('Phase 1 v3.4.1 UX copy contracts: no technical jargon in user guides and silent PDF updates in SecurePdfViewerModal', () => {
+  const forbiddenVisibleJargon =
+    /IndexedDB|localforage|\bLRU\b|Firebase Storage|Zero-Trust|0 ms|\bPWA\b|Charon|WSOLA|\bDSP\b|Actualizar PDF|\bFAQ\b|\bSRS\b|\bPMI\b|\bTier\s*[12]\b|\bInput\b|\bOutput\b|110\s*MB/i;
+
+  const visibleHelpCopy = JSON.stringify({
+    tabs: HELP_TABS.map(({ label, shortLabel, description }) => ({ label, shortLabel, description })),
+    zones: HELP_ZONES.map(({ label }) => label),
+    start: START_GUIDE,
+    presentations: PRESENTATIONS_GUIDE,
+    tools: TOOLS_ATLAS.map(({ title, zoneBadge, whatIs, whenToUse, proTip, actionLabel, secondaryActionLabel }) => ({
+      title,
+      zoneBadge,
+      whatIs,
+      whenToUse,
+      proTip,
+      actionLabel,
+      secondaryActionLabel,
+    })),
+    questions: FAQ_ITEMS.map(({ question, answer }) => ({ question, answer })),
+    replay: REPLAY_TOUR_META,
+    tour: WELCOME_TOUR_STEPS,
+  });
+
+  assert.doesNotMatch(
+    visibleHelpCopy,
+    forbiddenVisibleJargon,
+    'Help guides content must remain 100% free of engineering jargon'
+  );
+  assert.ok(
+    FAQ_ITEMS.some((item) => /actualizan solas/i.test(item.question) || /se actualizan/i.test(item.question)),
+    'FAQ_ITEMS should explain automatic PDF updates'
+  );
+
+  const secureViewerText = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/SecurePdfViewerModal.jsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(secureViewerText, /Actualizar PDF/);
+  assert.doesNotMatch(secureViewerText, /handleForceRefresh|forceRefreshNext/);
+  assert.doesNotMatch(secureViewerText, /IndexedDB|\bLRU\b|Firebase Storage|Zero-Trust/i);
+  assert.match(secureViewerText, /Guardado en tu teléfono/);
+  assert.match(secureViewerText, /Cargado desde la nube/);
+  assert.match(secureViewerText, /Abriendo presentación\.\.\./);
+
+  const helpModalText = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/HelpCenterModal.jsx'),
+    'utf8'
+  );
+  assert.doesNotMatch(helpModalText, /\bFAQ\b|IndexedDB|\bLRU\b|Charon|WSOLA|Zero-Trust/);
+
+  const pyramidText = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/SkillPyramidHub.jsx'),
+    'utf8'
+  );
+  assert.match(pyramidText, /Bloque 1 \(Básico\)/);
+  assert.match(pyramidText, /Bloque 2 \(Intermedio\)/);
+  assert.doesNotMatch(pyramidText, />Input</);
+  assert.doesNotMatch(pyramidText, />Output</);
 });

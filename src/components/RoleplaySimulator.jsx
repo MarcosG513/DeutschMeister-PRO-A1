@@ -449,8 +449,8 @@ const RoleplaySimulator = ({
           </h2>
           <p className="text-slate-500 text-sm sm:text-base mt-2">
             {initialMode === 'call'
-              ? 'Elige una situación para hablar por voz en pantalla negra OLED con Charon y evaluación SRS al colgar.'
-              : 'Practica situaciones reales de trámites en Alemania y trabajo técnico con 3 misiones y diagnóstico SRS.'}
+              ? 'Elige una situación para hablar por voz en pantalla oscura con tu profesor y evaluación al colgar.'
+              : 'Practica situaciones reales de trámites en Alemania y trabajo técnico con 3 misiones y diagnóstico.'}
           </p>
         </div>
 

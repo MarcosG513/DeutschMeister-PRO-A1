@@ -443,7 +443,7 @@ export default function StoryModal({
                     <span>Escucha Enfocada (- Subt)</span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-sm">
-                    Audio Charon activo a {storySpeed === 1 ? '1.0x' : `${storySpeed}x`} sin texto en pantalla.
+                    Audio en alemán activo a {storySpeed === 1 ? '1.0x' : `${storySpeed}x`} sin texto en pantalla.
                     Pulsa escuchar y comprueba cuánto captas de oído.
                   </p>
                   <button

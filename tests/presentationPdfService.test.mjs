@@ -256,3 +256,159 @@ test('computeLruEvictions and cache write tolerate limits (5 PDFs / 110 MB) and 
   assert.equal(res.fromCache, false);
   assert.ok(res.byteLength > 0);
 });
+
+test('silent auto-update refreshes cached PDF when remote generation changes and stays silent otherwise', async () => {
+  const store = createMemoryStore();
+  let currentRemoteGen = 'gen-1';
+  let getBytesCalls = 0;
+  let getMetadataCalls = 0;
+
+  const service = createPresentationPdfService({
+    getStorageInstance: () => ({ bucket: 'mock-bucket' }),
+    getAuthInstance: () => ({
+      currentUser: {
+        uid: 'u_auto',
+        isAnonymous: false,
+        getIdToken: async () => 'token',
+      },
+    }),
+    refFn: (_storage, p) => ({ fullPath: p }),
+    getMetadataFn: async () => {
+      getMetadataCalls += 1;
+      return { generation: currentRemoteGen, updated: '2026-12-04T00:00:00Z' };
+    },
+    getBytesFn: async () => {
+      getBytesCalls += 1;
+      return makeFakePdfBytes(`version-${currentRemoteGen}`);
+    },
+    isOnlineFn: () => true,
+    getCacheStore: () => store,
+  });
+
+  // 1. Initial fetch downloads v1 and stores generation token
+  const first = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/sp_1.pdf',
+  });
+  assert.equal(first.fromCache, false);
+  assert.equal(first.autoUpdated, false);
+  assert.equal(getBytesCalls, 1);
+
+  // 2. Unchanged generation serves local cache without re-downloading bytes
+  const second = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/sp_1.pdf',
+  });
+  assert.equal(second.fromCache, true);
+  assert.equal(second.autoUpdated, false);
+  assert.equal(getBytesCalls, 1);
+  assert.match(new TextDecoder().decode(second.data), /version-gen-1/);
+
+  // 3. New generation on server triggers silent background update cleanly
+  currentRemoteGen = 'gen-2';
+  const third = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/sp_1.pdf',
+  });
+  assert.equal(third.fromCache, false);
+  assert.equal(third.autoUpdated, true);
+  assert.equal(getBytesCalls, 2);
+  assert.match(new TextDecoder().decode(third.data), /version-gen-2/);
+
+  // 4. Subsequent open reuses updated v2 from cache
+  const fourth = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/sp_1.pdf',
+  });
+  assert.equal(fourth.fromCache, true);
+  assert.equal(fourth.autoUpdated, false);
+  assert.equal(getBytesCalls, 2);
+  assert.match(new TextDecoder().decode(fourth.data), /version-gen-2/);
+  assert.ok(getMetadataCalls >= 4);
+});
+
+test('silent auto-update preserves instant offline fallback on offline mode, metadata errors, timeouts, or download failure', async () => {
+  const store = createMemoryStore();
+  let online = true;
+  let remoteGen = 'gen-a';
+  let metadataMode = 'ok'; // 'ok' | 'throw' | 'hang' | 'unauth-then-new'
+  let failDownload = false;
+  let getMetadataCalls = 0;
+  let tokenRefreshes = 0;
+
+  const service = createPresentationPdfService({
+    getStorageInstance: () => ({ bucket: 'mock-bucket' }),
+    getAuthInstance: () => ({
+      currentUser: {
+        uid: 'u_offline',
+        isAnonymous: false,
+        getIdToken: async (force) => {
+          if (force) tokenRefreshes += 1;
+          return 'fresh';
+        },
+      },
+    }),
+    refFn: (_storage, p) => ({ fullPath: p }),
+    isOnlineFn: () => online,
+    metadataTimeoutMs: 25,
+    getMetadataFn: async () => {
+      getMetadataCalls += 1;
+      if (metadataMode === 'throw') {
+        throw new Error('network down');
+      }
+      if (metadataMode === 'hang') {
+        await new Promise((r) => setTimeout(r, 100));
+        return { generation: 'too-late' };
+      }
+      if (metadataMode === 'unauth-then-new' && tokenRefreshes === 0) {
+        const unauth = new Error('Unauthorized');
+        unauth.code = 'storage/unauthorized';
+        throw unauth;
+      }
+      return { generation: remoteGen };
+    },
+    getBytesFn: async () => {
+      if (failDownload) {
+        throw new Error('download dropped');
+      }
+      return makeFakePdfBytes(`doc-${remoteGen}`);
+    },
+    getCacheStore: () => store,
+  });
+
+  await service.fetchAuthenticatedPresentationPdf({ storagePath: 'presentations/g_lesen.pdf' });
+
+  // Offline skips getMetadata completely
+  online = false;
+  const callsBeforeOffline = getMetadataCalls;
+  const offlineRes = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/g_lesen.pdf',
+  });
+  assert.equal(offlineRes.fromCache, true);
+  assert.equal(offlineRes.autoUpdated, false);
+  assert.equal(getMetadataCalls, callsBeforeOffline);
+
+  // Back online, metadata throw or timeout still delivers cached copy cleanly
+  online = true;
+  metadataMode = 'throw';
+  const errFallback = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/g_lesen.pdf',
+  });
+  assert.equal(errFallback.fromCache, true);
+  assert.match(new TextDecoder().decode(errFallback.data), /doc-gen-a/);
+
+  metadataMode = 'hang';
+  const timeoutFallback = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/g_lesen.pdf',
+  });
+  assert.equal(timeoutFallback.fromCache, true);
+  assert.match(new TextDecoder().decode(timeoutFallback.data), /doc-gen-a/);
+
+  // New remote generation detected after token refresh, but byte download fails -> keeps cached v1
+  metadataMode = 'unauth-then-new';
+  remoteGen = 'gen-b';
+  failDownload = true;
+  const dlFailFallback = await service.fetchAuthenticatedPresentationPdf({
+    storagePath: 'presentations/g_lesen.pdf',
+  });
+  assert.equal(tokenRefreshes, 1);
+  assert.equal(dlFailFallback.fromCache, true);
+  assert.equal(dlFailFallback.autoUpdated, false);
+  assert.match(new TextDecoder().decode(dlFailFallback.data), /doc-gen-a/);
+});

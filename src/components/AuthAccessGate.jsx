@@ -218,7 +218,7 @@ const AuthAccessGate = ({
                 DeutschMeister <span className="text-amber-400">PRO A1–B1</span>
               </h1>
               <p className="text-[11px] text-slate-400 font-medium">
-                Acceso Privado · Protección Zero-Trust
+                Acceso Privado Verificado
               </p>
             </div>
           </div>

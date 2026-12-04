@@ -308,7 +308,7 @@ const TutorChatPanel = ({
             <Bot className="text-yellow-400 shrink-0" />
             <div className="min-w-0">
               <h3 className="font-bold text-base sm:text-lg leading-tight truncate">Tutor Alemán</h3>
-              <p className="text-[11px] text-slate-400 truncate">Socrático A1 · Sugerencias &amp; SRS</p>
+              <p className="text-[11px] text-slate-400 truncate">Socrático A1 · Sugerencias y Repaso</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -317,7 +317,7 @@ const TutorChatPanel = ({
                 type="button"
                 onClick={handleRequestDiagnostic}
                 className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-2.5 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer"
-                title="Evaluar sesión y guardar errores en tu mazo SRS"
+                title="Evaluar sesión y guardar errores para repasar"
               >
                 <ClipboardCheck size={15} />
                 <span className="hidden sm:inline">Diagnóstico</span>

@@ -494,7 +494,7 @@ export default function SyntaxTransformLab({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
             >
               <BookmarkPlus size={14} className="text-violet-600" />
-              {srsSavedState.vocab ? 'Guardado en SRS ✓' : 'Guardar en SRS'}
+              {srsSavedState.vocab ? 'Guardado para repasar ✓' : 'Guardar para repasar'}
             </button>
 
             {evalResult && !evalResult.isCorrect && (
@@ -505,7 +505,7 @@ export default function SyntaxTransformLab({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
               >
                 <AlertTriangle size={14} />
-                {srsSavedState.error ? 'Fallo guardado en SRS ✓' : 'Guardar fallo en SRS'}
+                {srsSavedState.error ? 'Fallo guardado para repasar ✓' : 'Guardar fallo para repasar'}
               </button>
             )}
           </div>

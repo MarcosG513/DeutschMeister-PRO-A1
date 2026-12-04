@@ -188,10 +188,10 @@ export function getRecommendedNextStep({
       actionType: 'srs',
       targetId: 'srs_review',
       cefrLevel: profile.startingLevel,
-      badge: 'Repaso SRS prioritario',
-      title: `Tienes ${srsStats.dueNow} tarjetas vencidas listas en tu cola SRS`,
+      badge: 'Repaso inteligente prioritario',
+      title: `Tienes ${srsStats.dueNow} tarjetas pendientes en tu lista de repaso`,
       subtitle: 'Consolidar lo que ya aprendiste multiplica tu retención a largo plazo antes de avanzar.',
-      ctaLabel: `Repasar ${srsStats.dueNow} tarjetas SRS`,
+      ctaLabel: `Repasar ${srsStats.dueNow} tarjetas pendientes`,
       locked: false,
     };
   }
@@ -203,7 +203,7 @@ export function getRecommendedNextStep({
       cefrLevel: profile.startingLevel,
       badge: 'Ruta Hands-Free · Auto',
       title: 'Modo Conducción Manos Libres (Fahrmodus)',
-      subtitle: '12 clases guiadas en 4 olas sin pantallas y con repaso SRS al volante.',
+      subtitle: '12 clases guiadas en 4 olas sin pantallas y con repaso inteligente al volante.',
       ctaLabel: 'Abrir Fahrmodus',
       locked: false,
     };

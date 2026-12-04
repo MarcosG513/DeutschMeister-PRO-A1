@@ -144,7 +144,7 @@ export default function DrivingMode({
       case "redemittel":
         return "Redemittel & Alltag (Kap. 22)";
       case "srs":
-        return `Repaso SRS Vencido (${dueSrsCards.length})`;
+        return `Repaso Inteligente Pendiente (${dueSrsCards.length})`;
       case "mix":
         return "Mix 50 Supervivencia";
       default: {
@@ -176,7 +176,7 @@ export default function DrivingMode({
       return fallbackWords.map((w, idx) => ({
         ...w,
         id: `srs_fallback_${idx}`,
-        chapter: "Sin tarjetas SRS vencidas • Redemittel",
+        chapter: "Sin tarjetas pendientes • Redemittel",
         tipEs: "Guarda palabras o errores en Pódcasts, Frases o Tutor IA para repasarlos aquí.",
       }));
     }
@@ -446,7 +446,7 @@ export default function DrivingMode({
       case "revealing_word":
       case "revealing_sentence":
         return {
-          badge: "SOLUCIÓN NATIVA (CHARON)",
+          badge: "SOLUCIÓN EN ALEMÁN",
           colorClass: "text-emerald-400 border-emerald-500/50 bg-emerald-950/40",
           icon: <CheckCircle2 className="w-8 h-8 md:w-10 md:h-10 text-emerald-400" />
         };
@@ -803,7 +803,7 @@ export default function DrivingMode({
                     { id: "enpal", label: "⚡ Enpal / Baustelle (Kap. 20)", icon: <Wrench className="w-5 h-5 text-amber-400" /> },
                     { id: "stvo", label: "🛑 Señales StVO (Kap. 21)", icon: <ShieldAlert className="w-5 h-5 text-red-400" /> },
                     { id: "redemittel", label: "💬 Redemittel & Alltag (Kap. 22)", icon: <MessageCircle className="w-5 h-5 text-indigo-400" /> },
-                    { id: "srs", label: `🧠 Repaso SRS Vencido (${dueSrsCards.length})`, icon: <Zap className="w-5 h-5 text-emerald-400" /> },
+                    { id: "srs", label: `🧠 Repaso Inteligente Pendiente (${dueSrsCards.length})`, icon: <Zap className="w-5 h-5 text-emerald-400" /> },
                     { id: "active", label: "🎯 Capítulo Actual", icon: <BookOpen className="w-5 h-5 text-blue-400" /> },
                     { id: "mix", label: "🔥 Mix 50 Supervivencia", icon: <Flame className="w-5 h-5 text-orange-400" /> }
                   ].map((route) => (
@@ -1149,7 +1149,7 @@ export default function DrivingMode({
             className="h-20 sm:h-24 rounded-2xl bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-700 border-2 border-zinc-700 flex flex-col items-center justify-center gap-1 text-amber-400 font-black transition active:scale-95 cursor-pointer shadow-lg"
           >
             <RotateCcw className="w-7 h-7 sm:w-8 sm:h-8" />
-            <span className="text-xs sm:text-sm tracking-wide">REPETIR (+SRS)</span>
+            <span className="text-xs sm:text-sm tracking-wide">REPETIR (+REPASO)</span>
           </button>
 
           <button

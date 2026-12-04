@@ -148,13 +148,13 @@ function SkillPyramidCard({
             {skill.id === 'vocabulary' && vocabularyTiers && (
               <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px]">
                 <div className="rounded-lg bg-white border border-slate-200 px-2 py-1">
-                  <div className="font-bold text-slate-500">Tier 1</div>
+                  <div className="font-bold text-slate-500">Bloque 1 (Básico)</div>
                   <div className="font-black text-slate-900">
                     {vocabularyTiers.tier1Studied}/{vocabularyTiers.tier1Total}
                   </div>
                 </div>
                 <div className="rounded-lg bg-white border border-slate-200 px-2 py-1">
-                  <div className="font-bold text-slate-500">Tier 2</div>
+                  <div className="font-bold text-slate-500">Bloque 2 (Intermedio)</div>
                   <div className="font-black text-slate-900">
                     {vocabularyTiers.tier2Studied}/{vocabularyTiers.tier2Total}
                   </div>
@@ -264,11 +264,11 @@ export default function SkillPyramidHub({
               <span>Método Pirámide · 5 Habilidades Independientes</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black leading-tight">
-              Tu progreso por habilidad real (Input → Output)
+              Tu progreso por habilidad real (Comprensión → Expresión)
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
               Avanza cada habilidad a su ritmo real sin depender de etiquetas A1/A2/B1. Todo tu
-              vocabulario, audios Charon y SRS permanecen 100 % sincronizados.
+              vocabulario, audios de pronunciación y repaso inteligente permanecen 100 % sincronizados.
             </p>
           </div>
 
@@ -280,7 +280,7 @@ export default function SkillPyramidHub({
                 className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles size={15} aria-hidden="true" />
-                <span>Repasar {srsStats.dueNow} SRS hoy</span>
+                <span>Repasar {srsStats.dueNow} tarjetas hoy</span>
               </button>
             )}
             <button
@@ -442,17 +442,17 @@ export default function SkillPyramidHub({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900">
-                Puente Gramatical Inteligente (Según tu SRS)
+                Puente Gramatical Inteligente (Según tus fallos)
               </h3>
               <p className="text-xs text-slate-600">
                 {grammarBridge?.statusMessageEs ||
-                  'La gramática se desbloquea solo cuando tus propios errores SRS la piden.'}
+                  'La gramática se desbloquea solo cuando tus propios fallos de práctica la piden.'}
               </p>
             </div>
           </div>
           {Number(grammarBridge?.totalTrackedErrors || 0) > 0 && (
             <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 shrink-0">
-              {grammarBridge.totalTrackedErrors} fallos SRS
+              {grammarBridge.totalTrackedErrors} fallos detectados
             </span>
           )}
         </div>

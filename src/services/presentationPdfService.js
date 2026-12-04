@@ -3,7 +3,7 @@
 // Usa exclusivamente getBytes() autenticado; prohibidos enlaces públicos compartibles o CDNs externos.
 
 import localforage from 'localforage';
-import { ref, getBytes } from 'firebase/storage';
+import { ref, getBytes, getMetadata } from 'firebase/storage';
 import { auth, storage } from '../config/firebase.js';
 
 export const PDF_CACHE_STORE_NAME = 'dm_presentations_pdf_cache_v1';
@@ -124,6 +124,13 @@ function toArrayBuffer(uint8) {
   return uint8.buffer.slice(uint8.byteOffset, uint8.byteOffset + uint8.byteLength);
 }
 
+function extractVersionToken(meta) {
+  if (!meta || typeof meta !== 'object') return null;
+  const raw = meta.generation ?? meta.updated ?? '';
+  const trimmed = String(raw).trim();
+  return trimmed || null;
+}
+
 /**
  * Crea una instancia del servicio PDF (parametrizable para pruebas deterministas en Node).
  */
@@ -132,10 +139,71 @@ export function createPresentationPdfService({
   getAuthInstance = () => auth,
   refFn = ref,
   getBytesFn = getBytes,
+  getMetadataFn = getMetadata,
+  isOnlineFn = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false),
+  metadataTimeoutMs = 2500,
   getCacheStore = getDefaultPdfCacheStore,
   maxEntries = MAX_CACHED_PDFS,
   maxBytes = MAX_CACHE_BYTES,
 } = {}) {
+  const fetchRemoteVersionToken = async (fileRef, currentUser) => {
+    if (!fileRef || typeof getMetadataFn !== 'function') return null;
+    try {
+      if (typeof isOnlineFn === 'function' && !isOnlineFn()) {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+
+    const runWithTimeout = async () => {
+      let timer = null;
+      try {
+        const timeoutPromise = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('metadata-timeout')), metadataTimeoutMs);
+        });
+        return await Promise.race([getMetadataFn(fileRef), timeoutPromise]);
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    };
+
+    try {
+      const meta = await runWithTimeout();
+      return extractVersionToken(meta);
+    } catch (err) {
+      if (err?.code === 'storage/unauthorized' && typeof currentUser?.getIdToken === 'function') {
+        try {
+          await currentUser.getIdToken(true);
+          const retryMeta = await runWithTimeout();
+          return extractVersionToken(retryMeta);
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+  };
+
+  const downloadBytesWithRetry = async (fileRef, currentUser, signal) => {
+    try {
+      return await getBytesFn(fileRef);
+    } catch (err) {
+      if (err?.code === 'storage/unauthorized' && typeof currentUser?.getIdToken === 'function') {
+        try {
+          await currentUser.getIdToken(true);
+          if (signal?.aborted) {
+            throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
+          }
+          return await getBytesFn(fileRef);
+        } catch (retryErr) {
+          throw mapStoragePdfError(retryErr);
+        }
+      }
+      throw mapStoragePdfError(err);
+    }
+  };
+
   const pruneCache = async (store, protectedKey) => {
     try {
       const keys = await store.keys();
@@ -209,6 +277,8 @@ export function createPresentationPdfService({
 
     const cacheStore = getCacheStore();
     const cacheKey = buildPresentationCacheKey(resolvedUid, cleanPath);
+    const storageInstance = getStorageInstance();
+    const fileRef = storageInstance ? refFn(storageInstance, cleanPath) : null;
 
     if (!forceRefresh && cacheStore) {
       try {
@@ -216,6 +286,56 @@ export function createPresentationPdfService({
         if (cached && cached.uid === resolvedUid && cached.bytes) {
           const freshBytes = cloneToFreshUint8Array(cached.bytes);
           if (freshBytes.byteLength > 0) {
+            const remoteVersion = fileRef
+              ? await fetchRemoteVersionToken(fileRef, currentUser)
+              : null;
+
+            if (signal?.aborted) {
+              throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
+            }
+
+            const cachedVersion = cached.versionToken || cached.generation || cached.updated || null;
+            const hasNewRemoteVersion =
+              Boolean(remoteVersion) && remoteVersion !== cachedVersion;
+
+            if (hasNewRemoteVersion && fileRef) {
+              try {
+                const rawUpdated = await downloadBytesWithRetry(fileRef, currentUser, signal);
+                if (signal?.aborted) {
+                  throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
+                }
+                const updatedBytes = cloneToFreshUint8Array(rawUpdated);
+                if (updatedBytes.byteLength > 0) {
+                  const now = Date.now();
+                  try {
+                    const recordBuffer = toArrayBuffer(cloneToFreshUint8Array(updatedBytes));
+                    await cacheStore.setItem(cacheKey, {
+                      uid: resolvedUid,
+                      storagePath: cleanPath,
+                      bytes: recordBuffer,
+                      byteLength: recordBuffer.byteLength,
+                      versionToken: remoteVersion,
+                      cachedAt: now,
+                      lastAccessedAt: now,
+                    });
+                    await pruneCache(cacheStore, cacheKey);
+                  } catch {
+                    // Tolerar QuotaExceededError al actualizar copia local
+                  }
+                  return {
+                    data: updatedBytes,
+                    fromCache: false,
+                    autoUpdated: true,
+                    byteLength: updatedBytes.byteLength,
+                    cachedAt: now,
+                  };
+                }
+              } catch (updateErr) {
+                if (updateErr?.code === 'aborted') throw updateErr;
+                // Fallback silencioso a la copia local válida si la actualización falla por red
+              }
+            }
+
             const touched = {
               ...cached,
               lastAccessedAt: Date.now(),
@@ -224,12 +344,14 @@ export function createPresentationPdfService({
             return {
               data: freshBytes,
               fromCache: true,
+              autoUpdated: false,
               byteLength: freshBytes.byteLength,
               cachedAt: Number(cached.cachedAt || touched.lastAccessedAt),
             };
           }
         }
-      } catch {
+      } catch (cacheErr) {
+        if (cacheErr?.code === 'aborted') throw cacheErr;
         // Si falla lectura local, continuar con descarga autenticada
       }
     }
@@ -238,35 +360,20 @@ export function createPresentationPdfService({
       throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
     }
 
-    const storageInstance = getStorageInstance();
-    if (!storageInstance) {
+    if (!storageInstance || !fileRef) {
       throw createTypedPdfError(
         'network',
         'Servicio de almacenamiento no disponible en este momento.'
       );
     }
 
-    const downloadOnce = () => getBytesFn(refFn(storageInstance, cleanPath));
+    const rawDownloaded = await downloadBytesWithRetry(fileRef, currentUser, signal);
 
-    let rawDownloaded;
-    try {
-      rawDownloaded = await downloadOnce();
-    } catch (err) {
-      if (err?.code === 'storage/unauthorized' && typeof currentUser.getIdToken === 'function') {
-        try {
-          await currentUser.getIdToken(true);
-          if (signal?.aborted) {
-            throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
-          }
-          rawDownloaded = await downloadOnce();
-        } catch (retryErr) {
-          throw mapStoragePdfError(retryErr);
-        }
-      } else {
-        throw mapStoragePdfError(err);
-      }
+    if (signal?.aborted) {
+      throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
     }
 
+    const remoteVersion = await fetchRemoteVersionToken(fileRef, currentUser);
     if (signal?.aborted) {
       throw createTypedPdfError('aborted', 'Carga de presentación cancelada.');
     }
@@ -282,6 +389,7 @@ export function createPresentationPdfService({
           storagePath: cleanPath,
           bytes: recordBuffer,
           byteLength: recordBuffer.byteLength,
+          versionToken: remoteVersion,
           cachedAt: now,
           lastAccessedAt: now,
         });
@@ -294,6 +402,7 @@ export function createPresentationPdfService({
     return {
       data: callerBytes,
       fromCache: false,
+      autoUpdated: false,
       byteLength: callerBytes.byteLength,
       cachedAt: now,
     };

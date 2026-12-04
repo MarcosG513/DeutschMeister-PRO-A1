@@ -490,11 +490,11 @@ export default function MicroPodcastPlayer({
               <div className="flex items-center gap-2">
                 <Headphones size={20} className="text-violet-600 shrink-0" aria-hidden="true" />
                 <h2 className="text-lg sm:text-2xl font-black text-slate-900 truncate">
-                  Micro-Pódcasts Offline Karaoke
+                  Micro-Pódcasts Sin Internet Karaoke
                 </h2>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Episodios cortos A1–A2 con voz Charon, WSOLA limpio (0.75x / 0.85x / 1.0x), descarga offline y test auditivo.
+                Episodios cortos A1–A2 con voz clara, ritmo adaptable (0.75x / 0.85x / 1.0x), descarga para escuchar sin internet y test auditivo.
               </p>
             </div>
           </div>
@@ -577,8 +577,8 @@ export default function MicroPodcastPlayer({
                     onClick={() => handleDownloadOffline(ep)}
                     aria-label={
                       isCached
-                        ? `${ep.titleEs} guardado offline`
-                        : `Descargar ${ep.titleEs} para modo offline`
+                        ? `${ep.titleEs} guardado en tu teléfono`
+                        : `Descargar ${ep.titleEs} para escuchar sin internet`
                     }
                     className={`min-h-[44px] min-w-[44px] px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition border ${
                       isCached
@@ -596,7 +596,7 @@ export default function MicroPodcastPlayer({
                     ) : isCached ? (
                       <>
                         <CheckCircle2 size={16} aria-hidden="true" />
-                        <span className="hidden sm:inline">Offline</span>
+                        <span className="hidden sm:inline">Sin internet</span>
                       </>
                     ) : (
                       <>
@@ -666,12 +666,12 @@ export default function MicroPodcastPlayer({
               ) : isEpisodeOffline ? (
                 <>
                   <CheckCircle2 size={15} aria-hidden="true" />
-                  <span>Disponible Offline</span>
+                  <span>Disponible sin internet</span>
                 </>
               ) : (
                 <>
                   <CloudDownload size={15} aria-hidden="true" />
-                  <span>Descargar Pack Offline</span>
+                  <span>Descargar para usar sin internet</span>
                 </>
               )}
             </button>
@@ -716,7 +716,7 @@ export default function MicroPodcastPlayer({
               ) : (
                 <Play size={18} aria-hidden="true" />
               )}
-              <span>{isPlaying ? 'Pausar' : 'Reproducir Charon'}</span>
+              <span>{isPlaying ? 'Pausar' : 'Escuchar audio'}</span>
             </button>
 
             <button
@@ -730,8 +730,8 @@ export default function MicroPodcastPlayer({
           </div>
 
           {/* Selector estricto WSOLA 0.75x / 0.85x / 1.0x */}
-          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad de reproducción WSOLA">
-            <span className="text-[11px] font-bold text-slate-300 mr-1 hidden xs:inline">WSOLA:</span>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad de reproducción">
+            <span className="text-[11px] font-bold text-slate-300 mr-1 hidden xs:inline">Ritmo:</span>
             {SPEED_OPTIONS.map((spd) => {
               const active = Number(playbackSpeed) === spd;
               return (
@@ -853,7 +853,7 @@ export default function MicroPodcastPlayer({
                       Segmento {activeSegIndex + 1} de {(activeEpisode.segments || []).length}
                     </div>
                     <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
-                      Concéntrate únicamente en el audio Charon ({playbackSpeed === 1 ? '1.0x' : `${playbackSpeed}x`}).
+                      Concéntrate únicamente en el audio ({playbackSpeed === 1 ? '1.0x' : `${playbackSpeed}x`}).
                       Cuando termines de escuchar, comprueba tu comprensión en el Test.
                     </p>
                   </div>
@@ -978,7 +978,7 @@ export default function MicroPodcastPlayer({
             <div className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                 <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                  Vocabulario clave listo para tu mazo de repaso espaciado (SRS).
+                  Vocabulario clave listo para tu mazo de repaso inteligente.
                 </p>
                 <button
                   type="button"
@@ -992,12 +992,12 @@ export default function MicroPodcastPlayer({
                   {savedBundleMap[activeEpisode.id] ? (
                     <>
                       <CheckCircle2 size={15} aria-hidden="true" />
-                      <span>Todo guardado en SRS</span>
+                      <span>Todo en tu repaso</span>
                     </>
                   ) : (
                     <>
                       <BookmarkPlus size={15} aria-hidden="true" />
-                      <span>Guardar todo el glosario en SRS</span>
+                      <span>Guardar todo en mi repaso</span>
                     </>
                   )}
                 </button>
@@ -1053,12 +1053,12 @@ export default function MicroPodcastPlayer({
                           {isSaved ? (
                             <>
                               <CheckCircle2 size={15} aria-hidden="true" />
-                              <span>En SRS</span>
+                              <span>En mi repaso</span>
                             </>
                           ) : (
                             <>
                               <BookmarkPlus size={15} aria-hidden="true" />
-                              <span>Guardar en SRS</span>
+                              <span>Guardar para repasar</span>
                             </>
                           )}
                         </button>

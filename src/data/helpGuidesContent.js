@@ -27,9 +27,9 @@ export const HELP_TABS = Object.freeze([
   },
   {
     id: 'faq',
-    label: 'Preguntas Frecuentes',
-    shortLabel: 'FAQ',
-    description: 'Modo avión, caché LRU de PDFs, audio WSOLA e instalación PWA.',
+    label: 'Dudas Frecuentes',
+    shortLabel: 'Dudas',
+    description: 'Modo avión, presentaciones sin internet, velocidad natural e instalación.',
     iconName: 'help-circle',
   },
 ]);
@@ -39,7 +39,7 @@ export const HELP_ZONES = Object.freeze([
   { id: 'clases', label: 'Clases' },
   { id: 'practica_ia', label: 'Práctica IA' },
   { id: 'examenes', label: 'Exámenes' },
-  { id: 'offline', label: 'Offline' },
+  { id: 'offline', label: 'Sin internet' },
 ]);
 
 export const HELP_ACTION_IDS = Object.freeze({
@@ -68,7 +68,7 @@ export const HELP_ACTION_IDS = Object.freeze({
 export const START_GUIDE = Object.freeze({
   title: 'Tu hoja de ruta en DeutschMeister PRO A1–B1',
   subtitle:
-    'Todo el ecosistema está abierto sin candados: elige tu ruta principal, sigue una rutina diaria de 15–30 min y apóyate en el código visual de artículos.',
+    'Todo el contenido está abierto desde el primer día: elige tu método, sigue una rutina diaria de 15–30 min y apóyate en el código visual de colores.',
   paths: [
     {
       id: 'official_cefr',
@@ -85,11 +85,11 @@ export const START_GUIDE = Object.freeze({
     {
       id: 'pyramid',
       title: 'Pirámide de 5 Habilidades',
-      audience: 'Ideal si priorizas soltura real: transcripción, lectura serial, escucha, habla y misiones.',
+      audience: 'Ideal si priorizas soltura real: transcripción, lectura por episodios, escucha, habla y misiones.',
       highlights: [
         'Balance equilibrado en 5 niveles prácticos con validación real de cada reto.',
-        'Especialidades técnicas (Solar/Indoor, Automatización, Logística o Vida diaria).',
-        'Puente gramatical inteligente que te envía solo la clase necesaria según tus errores.',
+        'Especialidades técnicas (Solar/Interior, Automatización, Logística o Vida diaria).',
+        'Puente gramatical inteligente que te sugiere solo la clase necesaria según tus fallos.',
       ],
       actionId: HELP_ACTION_IDS.SWITCH_SKILL_PYRAMID,
       actionLabel: 'Cambiar a Pirámide 5 Habilidades',
@@ -103,8 +103,8 @@ export const START_GUIDE = Object.freeze({
     },
     {
       step: 2,
-      title: '2. Flashcards 3D y Repaso SRS',
-      detail: 'Escucha la voz HD Charon (0.75x / 0.85x / 1.0x), practica con el micrófono y despeja tus tarjetas vencidas en SRS.',
+      title: '2. Flashcards 3D y Repaso inteligente',
+      detail: 'Escucha la voz natural en alemán (0.75x / 0.85x / 1.0x), practica con el micrófono y despeja tus tarjetas pendientes de repaso.',
     },
     {
       step: 3,
@@ -114,7 +114,7 @@ export const START_GUIDE = Object.freeze({
     {
       step: 4,
       title: '4. Audio o Fahrmodus al volante',
-      detail: 'Aprovecha trayectos con Micro-Pódcasts o las 4 olas del Modo Conducción 100 % offline.',
+      detail: 'Aprovecha trayectos con Micro-Pódcasts o las 4 olas del Modo Conducción 100 % sin internet.',
     },
   ],
   colorLegend: [
@@ -155,10 +155,9 @@ export const PRESENTATIONS_GUIDE = Object.freeze({
   goetheCount: 4,
   slidesPerPresentation: 16,
   offlineLruLimit: 5,
-  offlineLruApproxMb: 110,
-  title: 'Tus 24 Presentaciones PDF Privadas (Zero-Trust)',
+  title: 'Tus 24 Presentaciones PDF Privadas',
   subtitle:
-    'Cada una de las 20 Clases Magistrales (Capítulos 1 al 20) y de los 4 Módulos Goethe incluye su propia presentación PDF de 16 láminas ilustradas dentro del visor interno seguro.',
+    'Cada una de las 20 Clases Magistrales (Capítulos 1 al 20) y de los 4 Módulos Goethe incluye su propia presentación PDF de 16 láminas ilustradas dentro del visor seguro.',
   badge: '24 PDFs Privados · Visor Interno Seguro',
   breakdown: [
     {
@@ -200,17 +199,17 @@ export const PRESENTATIONS_GUIDE = Object.freeze({
       step: 2,
       title: '2. Toca el botón «Presentación PDF»',
       detail:
-        'Se abrirán sus 16 láminas ilustradas en el visor seguro con swipe horizontal, zoom hasta 2.5x, botón «Actualizar PDF» y soporte nativo del botón Atrás.',
+        'Se abrirán sus 16 láminas ilustradas dentro de la app con deslizamiento horizontal, zoom hasta 2.5x, actualización automática cuando haya cambios y soporte nativo del botón Atrás.',
     },
     {
       step: 3,
       title: '3. Pasa de la teoría visual a la práctica interactiva',
       detail:
-        'Cierra el visor PDF y sigue al instante con las diapositivas interactivas, audios Charon y simuladores del mismo capítulo.',
+        'Cierra el visor PDF y sigue al instante con las diapositivas interactivas, audios de pronunciación y simuladores del mismo capítulo.',
     },
   ],
   offlineCacheNote:
-    'Privacidad y modo offline: los PDFs se descargan bajo demanda con token Zero-Trust y se guardan en una caché privada por usuario (LRU de los últimos 5 PDFs recientes, ~110 MB) dentro de IndexedDB. Al cerrar sesión, la caché se purga automáticamente.',
+    'Privacidad y modo sin conexión: las presentaciones se abren de forma privada con tu cuenta y se actualizan solas si hay una versión nueva. Los últimos 5 PDFs que abras quedan guardados en la memoria de tu teléfono para verlos sin internet. Al cerrar sesión, se borran automáticamente.',
   quickActions: [
     {
       label: 'Abrir Capítulo 1 (A1) + PDF',
@@ -234,7 +233,7 @@ export const TOOLS_ATLAS = Object.freeze([
     whenToUse:
       'Cuando necesites entender una regla gramatical desde cero antes de memorizar tarjetas o hacer ejercicios.',
     proTip:
-      'Pulsa «Presentación PDF» en la cabecera de la clase para ver el resumen visual completo con swipe y zoom 2.5x.',
+      'Pulsa «Presentación PDF» en la cabecera de la clase para ver el resumen visual completo deslizando láminas y ampliando hasta 2.5x.',
     keywords: ['plan de estudio', 'clases magistrales', 'pdf', 'capitulos', 'a1', 'a2', 'b1', 'teoria', 'gramatica', 'presentaciones'],
     actionId: HELP_ACTION_IDS.OPEN_STUDY_PLAN_CAP1,
     actionLabel: 'Abrir ahora',
@@ -242,15 +241,15 @@ export const TOOLS_ATLAS = Object.freeze([
   {
     id: 'flashcards',
     zone: 'clases',
-    title: 'Flashcards 3D + Micrófono + SRS',
-    badge: '22 Capítulos · Voz Charon',
+    title: 'Flashcards 3D + Micrófono + Repaso inteligente',
+    badge: '22 Capítulos · Voz en alemán',
     whatIs:
-      'Tarjetas interactivas por capítulo con género por color, pronunciación HD Charon (WSOLA 0.75x / 0.85x / 1.0x), evaluación por micrófono y repetición espaciada SRS.',
+      'Tarjetas interactivas por capítulo con género por color, voz natural en alemán (0.75x / 0.85x / 1.0x), evaluación por micrófono y repaso espaciado inteligente.',
     whenToUse:
       'Todos los días durante 10 minutos para fijar artículos, plurales, pronunciación y vocabulario técnico o cotidiano.',
     proTip:
-      'Usa 0.75x o 0.85x cuando una palabra compuesta sea larga y activa el filtro SRS cuando tengas tarjetas pendientes.',
-    keywords: ['flashcards', 'tarjetas', 'srs', 'microfono', 'pronunciacion', 'charon', 'wsola', 'der die das', 'vocabulario'],
+      'Usa 0.75x o 0.85x cuando una palabra compuesta sea larga y entra al repaso inteligente cuando tengas tarjetas pendientes.',
+    keywords: ['flashcards', 'tarjetas', 'repaso', 'microfono', 'pronunciacion', 'velocidad', 'der die das', 'vocabulario'],
     actionId: HELP_ACTION_IDS.OPEN_FLASHCARDS,
     actionLabel: 'Abrir ahora',
   },
@@ -290,13 +289,13 @@ export const TOOLS_ATLAS = Object.freeze([
     id: 'grammar_labs',
     zone: 'practica_ia',
     title: 'Laboratorios de Gramática (Verbos + Prep y Sintaxis)',
-    badge: 'Puente A2–B1 · SRS',
+    badge: 'Puente A2–B1 · Repaso',
     whatIs:
-      'Dos gimnasios intensivos conectados al SRS: rección de verbos con preposición (Akk/Dat y da-/wo-) y transformación sintáctica (ob, obwohl, deshalb y Passiv).',
+      'Dos gimnasios intensivos conectados al repaso inteligente: verbos con preposición fija (Akk/Dat y da-/wo-) y transformación de frases (ob, obwohl, deshalb y Passiv).',
     whenToUse:
       'Al preparar el salto A2 → B1/DTZ o cada vez que notes fallos repetidos con casos y orden verbal.',
     proTip:
-      'Los errores cometidos aquí alimentan el seguimiento SRS para que la app te recomiende exactamente lo que debes reforzar.',
+      'Los errores cometidos aquí se guardan en tu seguimiento de repaso para que la app te recomiende justo lo que debes reforzar.',
     keywords: ['verbos', 'preposicion', 'rektion', 'da-', 'wo-', 'sintaxis', 'nebensatze', 'passiv', 'obwohl', 'laboratorio'],
     actionId: HELP_ACTION_IDS.OPEN_VERB_PREP_LAB,
     actionLabel: 'Abrir ahora',
@@ -326,12 +325,12 @@ export const TOOLS_ATLAS = Object.freeze([
     title: 'Modo Conducción (Fahrmodus + Android Auto)',
     badge: '4 Olas · Manos Libres',
     whatIs:
-      'Entrenador auditivo de manos libres diseñado en 4 olas (escucha guiada, repetición activa, cola SRS al volante y compatibilidad Android Auto).',
+      'Entrenador auditivo de manos libres diseñado en 4 olas (escucha guiada, repetición activa, tarjetas de repaso al volante y compatibilidad Android Auto).',
     whenToUse:
       'Mientras conduces, caminas o haces tareas sin poder mirar la pantalla.',
     proTip:
-      'Descarga previamente tus audios en Perfil para que Fahrmodus funcione 100 % estable incluso sin cobertura en túneles o carreteras.',
-    keywords: ['fahrmodus', 'conduccion', 'coche', 'android auto', 'manos libres', 'audio', 'olas', 'srs'],
+      'Descarga previamente tus audios en Perfil para que Fahrmodus funcione al 100 % sin conexión en túneles o carreteras.',
+    keywords: ['fahrmodus', 'conduccion', 'coche', 'android auto', 'manos libres', 'audio', 'olas', 'repaso'],
     actionId: HELP_ACTION_IDS.OPEN_FAHRMODUS,
     actionLabel: 'Abrir ahora',
   },
@@ -343,7 +342,7 @@ export const TOOLS_ATLAS = Object.freeze([
     whatIs:
       'Preparación integral para las 4 destrezas oficiales (Hören, Lesen, Schreiben, Sprechen), cada una con su PDF privado de 16 láminas, más el simulador y corrector de correos.',
     whenToUse:
-      'Cuando quieras familiarizarte con el formato oficial de examen o evaluar tus redacciones formales/informales con rúbrica IA.',
+      'Cuando quieras familiarizarte con el formato oficial de examen o evaluar tus redacciones formales/informales con corrección instantánea.',
     proTip:
       'Combina Goethe Schreiben y su PDF guía con el Evaluador de Correos IA para pulir encabezados, conectores y cierre formal.',
     keywords: ['goethe', 'dtz', 'horen', 'lesen', 'schreiben', 'sprechen', 'correos', 'email', 'examen', '4 pdfs'],
@@ -355,15 +354,15 @@ export const TOOLS_ATLAS = Object.freeze([
   {
     id: 'offline_profile',
     zone: 'offline',
-    title: 'Perfil y Descarga 100 % Offline (Modo Avión)',
-    badge: 'IndexedDB · WSOLA',
+    title: 'Perfil y Descarga Sin Internet (Modo Avión)',
+    badge: 'Sin internet · Velocidad',
     whatIs:
-      'Panel de cuenta, estadísticas diarias, velocidad WSOLA guardada, diagnóstico inicial, gestor de descargas offline (audios, cuentos, imágenes) y panel Admin si eres administrador.',
+      'Panel de cuenta, estadísticas diarias, velocidad de voz guardada, diagnóstico inicial, gestor de descargas en la memoria de tu teléfono (audios, cuentos, imágenes) y panel Admin si eres administrador.',
     whenToUse:
-      'Antes de viajar o trabajar en zonas sin cobertura para pre-descargar recursos, o cuando quieras repetir tu diagnóstico de nivel.',
+      'Antes de viajar o trabajar en zonas sin cobertura para guardar tus recursos, o cuando quieras repetir tu diagnóstico de nivel.',
     proTip:
-      'Recuerda que los PDFs se guardan automáticamente al abrirlos hasta un máximo LRU de 5 archivos por usuario.',
-    keywords: ['perfil', 'offline', 'modo avion', 'descarga', 'indexeddb', 'racha', 'diagnostico', 'admin', 'velocidad'],
+      'Recuerda que los últimos 5 PDFs que abras quedan guardados automáticamente en tu teléfono para usarlos sin internet.',
+    keywords: ['perfil', 'sin internet', 'modo avion', 'descarga', 'memoria', 'racha', 'diagnostico', 'admin', 'velocidad'],
     actionId: HELP_ACTION_IDS.OPEN_PROFILE_OFFLINE,
     actionLabel: 'Abrir ahora',
   },
@@ -378,27 +377,27 @@ export const FAQ_ITEMS = Object.freeze([
   },
   {
     id: 'faq_offline_travel',
-    question: '¿Cómo preparo la app para usarla 100 % offline en modo avión?',
+    question: '¿Cómo preparo la app para usarla en el metro o en avión sin internet?',
     answer:
-      'Entra a Perfil y Modo Offline y ejecuta la descarga de audios Charon, cuentos e imágenes en IndexedDB. Además, abre antes los hasta 5 PDFs que quieras llevar contigo: el visor seguro los guarda en tu caché privada LRU por usuario.',
+      'Entra a Perfil y Modo sin conexión para descargar los audios de pronunciación, cuentos e imágenes en la memoria de tu teléfono. Además, abre antes los hasta 5 PDFs que quieras llevar contigo: quedarán guardados automáticamente para verlos sin cobertura.',
   },
   {
-    id: 'faq_refresh_pdf',
-    question: '¿Para qué sirve el botón «Actualizar PDF» dentro del visor seguro?',
+    id: 'faq_auto_update_pdf',
+    question: '¿Cómo se actualizan las presentaciones PDF y mi progreso?',
     answer:
-      'Si ya habías abierto una presentación y se ha publicado una versión actualizada, al pulsar «Actualizar PDF» dentro del visor se descarta esa copia local en IndexedDB y se descarga de nuevo la versión más reciente desde Firebase Storage privado.',
+      'No tienes que pulsar ningún botón para actualizar nada. Cuando abres una presentación con conexión a internet, la app comprueba automáticamente si existe una versión más nueva y la descarga al momento. Tu progreso de estudio también se sincroniza automáticamente con tu cuenta.',
   },
   {
-    id: 'faq_wsola_audio',
-    question: '¿Por qué el audio a 0.75x o 0.85x sigue sonando natural?',
+    id: 'faq_natural_speed',
+    question: '¿Por qué la voz a 0.75x o 0.85x sigue sonando natural?',
     answer:
-      'La app combina locuciones de alta fidelidad (voz Charon) con el motor DSP WSOLA en el navegador, que ralentiza la velocidad del habla preservando el tono y el timbre humano sin efecto robótico ni grave distorsionado.',
+      'La app combina audios de pronunciación en alemán con tecnología de velocidad natural que ralentiza el habla manteniendo un tono humano y claro, sin sonar robótica ni distorsionada.',
   },
   {
-    id: 'faq_install_pwa',
+    id: 'faq_install_app',
     question: '¿Cómo instalo DeutschMeister PRO como aplicación en iPhone o Android?',
     answer:
-      'En iPhone (Safari) abre Compartir y elige «Añadir a pantalla de inicio». En Android Chrome pulsa «Instalar App» en el menú lateral (Zona 5) o instala el APK oficial firmado si prefieres la versión Android con puente para Android Auto.',
+      'En iPhone (Safari) abre Compartir y elige «Añadir a pantalla de inicio». En Android Chrome pulsa «Instalar App» en el menú lateral (Zona 5) o instala el archivo APK oficial firmado si prefieres la versión Android con compatibilidad para Android Auto.',
   },
 ]);
 
@@ -414,7 +413,7 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     badge: 'Paso 1 de 3 · Tu Ruta',
     title: 'Elige tu camino sin candados',
     description:
-      'Alterna cuando quieras entre el Plan Oficial A1–B1 (gramática y examen Goethe/DTZ) y la Pirámide de 5 Habilidades (inmersión práctica y técnica).',
+      'Alterna cuando quieras entre el Plan Oficial A1–B1 (gramática y examen Goethe/DTZ) y la Pirámide de 5 Habilidades (práctica real y especialidad técnica).',
     bullets: [
       'Retoma exactamente donde lo dejaste desde «Continuar».',
       'Accede al Menú Lateral organizado en 5 zonas claras.',
@@ -428,8 +427,8 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     description:
       'Todas las Clases Magistrales (Capítulos 1 al 20) y las 4 Guías Goethe integran su presentación visual de 16 láminas dentro del visor seguro.',
     bullets: [
-      'Toca «Presentación PDF» en cualquier módulo para verla con swipe y zoom 2.5x.',
-      'Los últimos 5 PDFs abiertos quedan guardados offline por usuario (LRU).',
+      'Toca «Presentación PDF» en cualquier módulo para verla con deslizamiento táctil y zoom 2.5x.',
+      'Los últimos 5 PDFs que abras quedan guardados en tu teléfono para verlos sin internet.',
     ],
   },
   {
@@ -440,8 +439,8 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     description:
       'Siempre tienes un botón ? en la barra superior y dentro de las vistas principales para ir directo a la explicación y abrir cualquier herramienta en un toque.',
     bullets: [
-      'Incluye buscador de herramientas, filtros por zona y FAQ offline.',
-      'Puedes repetir este tour cuando quieras desde Preguntas Frecuentes.',
+      'Incluye buscador de herramientas, filtros por zona y sección de Dudas.',
+      'Puedes repetir este tour cuando quieras desde la pestaña Dudas.',
     ],
   },
 ]);

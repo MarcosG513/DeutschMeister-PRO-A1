@@ -246,7 +246,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
       if (res.success) {
         setLastMediaSync(res.lastSyncTime);
         await refreshOfflineStats();
-        const msg = `¡Sincronización Offline completada! Tienes ${res.visualsSynced || 0} medios visuales, ${res.audiosSynced || 0} audios Charon (incluyendo cuentos y lecturas) y ${res.storiesSynced || 0} cuentos por capítulo guardados en la memoria de tu teléfono para estudiar a 0 ms sin internet.`;
+        const msg = `¡Sincronización sin internet completada! Tienes ${res.visualsSynced || 0} medios visuales, ${res.audiosSynced || 0} audios de pronunciación (incluyendo cuentos y lecturas) y ${res.storiesSynced || 0} cuentos por capítulo guardados en la memoria de tu teléfono para estudiar al instante sin conexión.`;
         setSyncSuccessMessage(msg);
         window.dispatchEvent(new CustomEvent('mediaSyncCompleted', { 
           detail: { 
@@ -627,15 +627,15 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                 <ul className="space-y-2 font-medium text-sm text-slate-200">
                   <li className="flex items-center justify-center sm:justify-start gap-2">
                     <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                    <span>Acceso completo Zero-Trust sin candados ni monedas</span>
+                    <span>Acceso completo verificado sin candados ni monedas</span>
                   </li>
                   <li className="flex items-center justify-center sm:justify-start gap-2">
                     <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                    <span>Tutor IA Socrático, Roleplay y Puente SRS activo</span>
+                    <span>Tutor IA Socrático, Roleplay y Repaso inteligente activo</span>
                   </li>
                   <li className="flex items-center justify-center sm:justify-start gap-2">
                     <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                    <span>Voz HD Charon WSOLA (0.75x / 0.85x / 1.0x) y Offline</span>
+                    <span>Voz natural en alemán (0.75x / 0.85x / 1.0x) y Modo sin conexión</span>
                   </li>
                 </ul>
               </div>
@@ -889,8 +889,8 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
               <div className="space-y-2.5">
                 {[
-                  { item: skillProgress?.speaking, icon: Mic, bar: 'bg-emerald-500', desc: 'Micrófono, Roleplay y Driving' },
-                  { item: skillProgress?.listening, icon: Headphones, bar: 'bg-sky-500', desc: 'Audio Charon, Cuentos y Driving' },
+                  { item: skillProgress?.speaking, icon: Mic, bar: 'bg-emerald-500', desc: 'Micrófono, Roleplay y Conducción' },
+                  { item: skillProgress?.listening, icon: Headphones, bar: 'bg-sky-500', desc: 'Audios, Cuentos y Conducción' },
                   { item: skillProgress?.writing, icon: PenTool, bar: 'bg-indigo-500', desc: 'Tutor, Roleplay, Blurting y Quiz' },
                   { item: skillProgress?.reading, icon: BookOpen, bar: 'bg-amber-500', desc: 'Flashcards, Tablas y Leselabor' },
                 ].map(({ item, icon: SkillIcon, bar, desc }) => {
@@ -916,7 +916,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-slate-700 flex items-center gap-1.5">
                   <BookMarked size={15} className="text-indigo-600" />
-                  <span>Mazo SRS Conversacional:</span>
+                  <span>Repaso Inteligente Conversacional:</span>
                 </span>
                 <span className="text-slate-600 font-semibold">
                   {srsStats?.total || 0} tarjetas · <strong className="text-emerald-700">{srsStats?.dueNow || 0} por repasar</strong>
@@ -963,7 +963,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                       Velocidad de Pronunciación
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Ajusta la cadencia de la voz Charon en toda la app sin distorsión ni saltos metálicos.
+                      Ajusta la velocidad de la voz en alemán en toda la app sin distorsión ni saltos metálicos.
                     </p>
                   </div>
                 </div>
@@ -1028,7 +1028,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                       🔄 Actualizar Medios de la Nube
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Descarga y almacena en tu dispositivo todas las ilustraciones, videos, audios Charon (vocabulario, lecturas y cuentos) y cuentos IA por capítulo para estudiar a 0 ms sin internet.
+                      Descarga y guarda en tu teléfono todas las ilustraciones, videos, audios de pronunciación y cuentos IA por capítulo para estudiar al instante sin internet.
                     </p>
                   </div>
                 </div>
@@ -1067,7 +1067,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                 <div className="flex items-center gap-2 p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 text-xs">
                   <span className="text-base shrink-0">🎙️</span>
                   <div>
-                    <span className="font-bold text-slate-700 block">Audios Charon (Vocab. y Cuentos):</span>
+                    <span className="font-bold text-slate-700 block">Audios (Vocab. y Cuentos):</span>
                     <span className="text-slate-500 text-[11px] font-medium">
                       <strong className="text-emerald-600 font-bold">{offlineStats.audiosCached}</strong> en memoria
                     </span>
@@ -1092,7 +1092,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                       <Loader2 size={13} className="animate-spin" />
                       {mediaSyncProgress.phase === "fetching_catalog" && "Consultando catálogo en la nube..."}
                       {mediaSyncProgress.phase === "syncing_visuals" && `Guardando ilustraciones y videos (${mediaSyncProgress.visualsSynced || mediaSyncProgress.current} / ${mediaSyncProgress.totalVisuals || mediaSyncProgress.total})...`}
-                      {mediaSyncProgress.phase === "syncing_audios" && `Descargando audios Charon al teléfono (${mediaSyncProgress.audiosSynced || mediaSyncProgress.current} / ${mediaSyncProgress.totalAudios || mediaSyncProgress.total})...`}
+                      {mediaSyncProgress.phase === "syncing_audios" && `Descargando audios al teléfono (${mediaSyncProgress.audiosSynced || mediaSyncProgress.current} / ${mediaSyncProgress.totalAudios || mediaSyncProgress.total})...`}
                       {mediaSyncProgress.phase === "syncing_stories" && `Guardando cuentos por capítulo (${mediaSyncProgress.storiesSynced || mediaSyncProgress.current} / ${mediaSyncProgress.totalStories || mediaSyncProgress.total})...`}
                       {!["fetching_catalog", "syncing_visuals", "syncing_audios", "syncing_stories"].includes(mediaSyncProgress.phase) && `Sincronizando ${mediaSyncProgress.current} de ${mediaSyncProgress.total}...`}
                     </span>

@@ -388,7 +388,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                 Modo Frase &amp; Diálogo Guiado
               </h2>
               <p className="text-xs text-slate-600">
-                Domina el orden alemán (Satzklammer) y practica conversaciones por turnos con Charon + SRS.
+                Domina el orden alemán (Satzklammer) y practica conversaciones por turnos con voz y repaso inteligente.
               </p>
             </div>
           </div>
@@ -649,7 +649,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                 className="min-h-[44px] px-3.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer transition"
               >
                 <Volume2 size={16} aria-hidden="true" />
-                <span>Escuchar Charon</span>
+                <span>Escuchar pronunciación</span>
               </button>
             </div>
 
@@ -692,7 +692,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                     >
                       <BookmarkPlus size={15} aria-hidden="true" />
                       <span>
-                        {savedPhraseSrs[activeDrill.id] ? 'Guardada en SRS' : 'Guardar regla/frase en SRS'}
+                        {savedPhraseSrs[activeDrill.id] ? 'Guardada en tu repaso' : 'Guardar frase para repasar'}
                       </span>
                     </button>
                   </div>
@@ -751,7 +751,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                       onClick={() => handleDownloadDialogueOffline(dlg)}
                       aria-label={
                         isCached
-                          ? `${dlg.titleEs} guardado offline`
+                          ? `${dlg.titleEs} guardado en tu teléfono`
                           : `Descargar audios de ${dlg.titleEs}`
                       }
                       className={`min-h-[44px] min-w-[44px] px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 border cursor-pointer transition ${
@@ -812,12 +812,12 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                   ) : dialogueOfflineMap[activeDialogue.id] ? (
                     <>
                       <CheckCircle2 size={14} aria-hidden="true" />
-                      <span>Offline OK</span>
+                      <span>Guardado</span>
                     </>
                   ) : (
                     <>
                       <CloudDownload size={14} aria-hidden="true" />
-                      <span>Bajar Offline</span>
+                      <span>Guardar audio</span>
                     </>
                   )}
                 </button>
@@ -842,7 +842,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                   className="min-h-[44px] px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Volume2 size={15} aria-hidden="true" />
-                  <span>Escuchar Charon</span>
+                  <span>Escuchar pronunciación</span>
                 </button>
               </div>
               <p className="text-base sm:text-lg font-bold leading-relaxed">{activeTurn.promptDe}</p>
@@ -965,7 +965,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                         >
                           <BookmarkPlus size={15} aria-hidden="true" />
                           <span>
-                            {savedDialogueSrsMap[activeTurn.id] ? 'Guardado en SRS' : 'Guardar corrección en SRS'}
+                            {savedDialogueSrsMap[activeTurn.id] ? 'Guardado en tu repaso' : 'Guardar corrección para repasar'}
                           </span>
                         </button>
                       )}
@@ -1009,8 +1009,8 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                       <BookmarkPlus size={15} aria-hidden="true" />
                       <span>
                         {savedDialogueSrsMap[activeDialogue.id]
-                          ? 'Vocabulario guardado en SRS'
-                          : 'Guardar vocabulario clave en SRS'}
+                          ? 'Vocabulario guardado en tu repaso'
+                          : 'Guardar palabras clave para repasar'}
                       </span>
                     </button>
                   </div>

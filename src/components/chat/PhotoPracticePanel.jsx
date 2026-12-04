@@ -387,7 +387,7 @@ export default function PhotoPracticePanel() {
                   className="min-h-[36px] px-2.5 rounded-lg bg-white border border-emerald-200 text-emerald-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Volume2 size={13} aria-hidden="true" />
-                  <span>Oír Charon</span>
+                  <span>Oír audio</span>
                 </button>
               </div>
               <p className="text-sm font-bold text-slate-900">{analysis.correctedDescriptionDe}</p>
@@ -406,7 +406,7 @@ export default function PhotoPracticePanel() {
                     className="min-h-[36px] px-2.5 rounded-lg bg-white border border-sky-200 text-sky-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Volume2 size={13} aria-hidden="true" />
-                    <span>Oír Charon</span>
+                    <span>Oír audio</span>
                   </button>
                 </div>
                 <p className="text-sm font-semibold text-slate-900">{analysis.idealA1ExampleDe}</p>
@@ -453,12 +453,12 @@ export default function PhotoPracticePanel() {
                   {bundleSaved ? (
                     <>
                       <CheckCircle2 size={15} aria-hidden="true" />
-                      <span>Guardado en SRS</span>
+                      <span>Guardado para repasar</span>
                     </>
                   ) : (
                     <>
                       <BookmarkPlus size={15} aria-hidden="true" />
-                      <span>Guardar escena en mi mazo SRS</span>
+                      <span>Guardar escena para repasar</span>
                     </>
                   )}
                 </button>
@@ -504,7 +504,7 @@ export default function PhotoPracticePanel() {
                               : 'bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50'
                           }`}
                         >
-                          {saved ? 'En SRS' : '+ SRS'}
+                          {saved ? 'Guardado' : '+ Repasar'}
                         </button>
                       </div>
                     </div>

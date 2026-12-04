@@ -291,7 +291,7 @@ export default function SerializedBookReader({
       source: 'pyramid_lab',
       sourceRef: `book:${activeBook?.id || 'ep'}`,
     });
-    setSavedWordFeedback(`„${selectedTokenInfo.termDe}“ guardado en SRS.`);
+    setSavedWordFeedback(`„${selectedTokenInfo.termDe}“ guardado para repasar.`);
   };
 
   const handleCompleteCurrentEpisode = async () => {
@@ -338,7 +338,7 @@ export default function SerializedBookReader({
               Lectura E3–E5 · Libros Serializados en Alemán
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Lee series continuas por episodios guardadas en tu dispositivo. Toca cualquier palabra para enviarla al SRS.
+              Lee series continuas por episodios guardadas en tu dispositivo. Toca cualquier palabra para guardarla para repasar.
             </p>
           </div>
 
@@ -623,7 +623,7 @@ export default function SerializedBookReader({
             className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
           >
             <BookmarkPlus size={15} aria-hidden="true" />
-            <span>Guardar palabra en SRS</span>
+            <span>Guardar palabra para repasar</span>
           </button>
         </div>
       )}
@@ -632,7 +632,7 @@ export default function SerializedBookReader({
       {activeEpisode ? (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
           <p className="text-xs font-bold text-slate-500">
-            Toca cualquier palabra alemana para ver su traducción y enviarla a tu mazo SRS:
+            Toca cualquier palabra alemana para ver su traducción y guardarla para repasar:
           </p>
           <div className="space-y-4">
             {(activeEpisode.sentences || []).map((sent, sIdx) => (

@@ -305,7 +305,7 @@ const EmailSimulator = ({
       });
       if (card) savedCount += 1;
     }
-    setSrsSavedMsg(`${savedCount} correcciones guardadas en tu mazo SRS.`);
+    setSrsSavedMsg(`${savedCount} correcciones guardadas para repasar.`);
   };
 
   return (
@@ -491,7 +491,7 @@ const EmailSimulator = ({
                       ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
                       : 'bg-purple-600 hover:bg-purple-700 text-white'
                   }`}
-                  title={isPlayingModelAudio ? "Detener pronunciación" : "Escuchar Correo Modelo (Charon)"}
+                  title={isPlayingModelAudio ? "Detener pronunciación" : "Escuchar Correo Modelo en alemán"}
                 >
                   {isPlayingModelAudio ? (
                     <>
@@ -517,7 +517,7 @@ const EmailSimulator = ({
                 className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <BookmarkPlus size={15} aria-hidden="true" />
-                <span>Guardar errores de corrección en SRS ({extractedSrsCorrections.length})</span>
+                <span>Guardar errores de corrección para repasar ({extractedSrsCorrections.length})</span>
               </button>
               {srsSavedMsg && (
                 <span className="text-xs font-bold text-emerald-700" aria-live="polite">

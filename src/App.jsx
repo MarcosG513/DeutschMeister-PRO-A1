@@ -409,10 +409,10 @@ export default function App() {
       const spec = getTechnicalSpecialtyById(specialtyId);
       const label =
         tier === 1
-          ? 'Pirámide · Escalón 1 (1,000 PMI)'
+          ? 'Pirámide · Bloque 1 (Palabras esenciales)'
           : tier === 2
-            ? 'Pirámide · Escalón 2 (2,000 PMI)'
-            : `Pirámide · Escalón 3 (${spec.shortLabel})`;
+            ? 'Pirámide · Bloque 2 (Intermedio)'
+            : `Pirámide · Especialidad (${spec.shortLabel})`;
       if (isHomeOpen) returnToHomeRef.current = true;
       setActivePresentationId(null);
       setActiveStudyPlanId(null);
@@ -2607,7 +2607,7 @@ export default function App() {
                           className="w-full min-h-[44px] bg-yellow-600 text-slate-900 px-3 py-2 rounded-lg font-bold hover:bg-yellow-500 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
                         >
                           <Gamepad2 size={17} />
-                          <span>Quiz Dinámico / SRS</span>
+                          <span>Quiz Dinámico y Repaso</span>
                         </button>
                         <div className="pt-1">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
@@ -2771,7 +2771,7 @@ export default function App() {
                           className="w-full min-h-[44px] bg-blue-600 text-white px-3 py-2 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2 text-xs shadow-sm cursor-pointer"
                         >
                           <User size={16} />
-                          <span>Mi Perfil y Modo Offline</span>
+                          <span>Mi Perfil y Modo sin conexión</span>
                         </button>
                         {showWebInstallCard && (
                           <button

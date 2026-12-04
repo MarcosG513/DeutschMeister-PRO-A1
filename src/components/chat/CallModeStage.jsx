@@ -379,7 +379,7 @@ export default function CallModeStage({
             Cambiar escenario
           </button>
           <span className="text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            OLED Hands-Free · {platformMode === 'android_native' ? 'Android STT' : platformMode === 'ios_pwa_mediarecorder' ? 'iOS PWA Audio' : 'Web Speech'}
+            Llamada Manos Libres · {platformMode === 'android_native' ? 'Voz del dispositivo' : platformMode === 'ios_pwa_mediarecorder' ? 'Audio móvil' : 'Micrófono web'}
           </span>
         </div>
 
@@ -390,7 +390,7 @@ export default function CallModeStage({
           <h2 className="text-2xl sm:text-3xl font-black text-white">{scenario.title}</h2>
           <p className="text-xs sm:text-sm text-emerald-300 font-bold">{scenario.aiPersona || 'Interlocutor alemán A1–A2'}</p>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-            {scenario.desc} Voz Charon con WSOLA limpio, bloqueo half-duplex anti-eco e interrupción directa tocando el avatar.
+            {scenario.desc} Voz natural en alemán con bloqueo anti-eco e interrupción directa tocando el avatar.
           </p>
 
           {callPhase === 'offline' && (
@@ -415,7 +415,7 @@ export default function CallModeStage({
 
         <div className="space-y-4 bg-zinc-950 border border-zinc-800 rounded-2xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-zinc-400">Velocidad WSOLA Charon:</span>
+            <span className="text-xs font-bold text-zinc-400">Velocidad de voz:</span>
             <div className="flex items-center gap-1.5">
               {SPEED_OPTIONS.map((spd) => (
                 <button
@@ -521,7 +521,7 @@ export default function CallModeStage({
           onClick={handleAvatarTap}
           aria-label={
             callPhase === 'ai_speaking'
-              ? 'Interrumpir a Charon y hablar ahora'
+              ? 'Interrumpir al profesor y hablar ahora'
               : 'Enviar turno de voz ahora'
           }
           className="relative flex items-center justify-center w-40 h-40 rounded-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400"
@@ -544,8 +544,8 @@ export default function CallModeStage({
 
         <div className="text-center space-y-1">
           <div className="text-sm font-black uppercase tracking-wider text-emerald-300">
-            {callPhase === 'connecting' && 'Conectando con Charon...'}
-            {callPhase === 'ai_speaking' && 'Charon hablando · Toca el avatar para interrumpir'}
+            {callPhase === 'connecting' && 'Conectando llamada...'}
+            {callPhase === 'ai_speaking' && 'Profesor hablando · Toca el avatar para interrumpir'}
             {callPhase === 'listening' &&
               (isCapturing ? 'Tu turno · Habla en alemán' : 'Preparando micrófono...')}
             {callPhase === 'processing' && 'Analizando tu respuesta...'}
@@ -595,7 +595,7 @@ export default function CallModeStage({
       {/* Dock inferior de controles táctiles */}
       <div className="space-y-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad Charon">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad de voz">
             {SPEED_OPTIONS.map((spd) => (
               <button
                 key={spd}

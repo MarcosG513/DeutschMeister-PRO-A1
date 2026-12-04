@@ -177,12 +177,12 @@ const DynamicQuiz = ({
       const questionCount = isSurvivalMode ? 30 : Number(lengthOption);
       const dueCards = await getDueSrsQueue({ limit: questionCount });
       if (!dueCards || dueCards.length === 0) {
-        setError("Aún no tienes tarjetas vencidas en tu mazo SRS. Captura errores o palabras desde el Tutor IA o Simulador de Rol.");
+        setError("Aún no tienes tarjetas pendientes de repaso. Captura errores o palabras desde el Tutor IA o Simulador de Rol.");
         return;
       }
       const generatedSrs = generateSrsQuizQuestions(dueCards, allWords, questionCount);
       if (!generatedSrs || generatedSrs.length === 0) {
-        setError("No se pudieron construir preguntas desde tu cola SRS.");
+        setError("No se pudieron construir preguntas desde tu lista de repaso.");
         return;
       }
       setQuizQuestions(generatedSrs);
@@ -393,7 +393,7 @@ const DynamicQuiz = ({
                 Simulador de Evaluación A1
               </h2>
               <p className="text-slate-500 text-xs sm:text-sm">
-                Quizzes pedagógicos de alta precisión • Voz oficial Charon
+                Quizzes pedagógicos de alta precisión • Voz natural en alemán
               </p>
             </div>
           </div>
@@ -514,7 +514,7 @@ const DynamicQuiz = ({
                       {srsStats.dueNow} pendientes
                     </span>
                   </div>
-                  <span className="font-bold text-sm">Mazo SRS</span>
+                  <span className="font-bold text-sm">Repaso Inteligente</span>
                   <span className="text-[11px] text-slate-500 mt-0.5">Errores y repaso espaciado</span>
                 </button>
 
@@ -617,7 +617,7 @@ const DynamicQuiz = ({
             >
               <Zap size={20} className="text-yellow-300" />
               <span>
-                {scope === 'ai' ? 'Generar Examen con IA' : 'Comenzar Quiz Inmediato (0 ms)'}
+                {scope === 'ai' ? 'Generar Examen con IA' : 'Comenzar Quiz al instante'}
               </span>
               <ArrowRight size={20} />
             </button>
@@ -665,7 +665,7 @@ const DynamicQuiz = ({
                   {currentQuestion.type === 'cloze' && '📝 Oración en Contexto'}
                   {currentQuestion.type === 'bimodal_es_de' && '🔄 Producción (ES ➔ DE)'}
                   {currentQuestion.type === 'bimodal_de_es' && '🔄 Reconocimiento (DE ➔ ES)'}
-                  {currentQuestion.type === 'srs_error' && '🧠 Corrección Mazo SRS'}
+                  {currentQuestion.type === 'srs_error' && '🧠 Corrección de Repaso Inteligente'}
                   {currentQuestion.type === 'ai_prompt' && '🤖 Examinador IA Goethe'}
                 </span>
               </div>
@@ -704,7 +704,7 @@ const DynamicQuiz = ({
                       ? 'bg-blue-600 text-white animate-pulse shadow-blue-500/30' 
                       : 'bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 hover:border-blue-300'
                   }`}
-                  title="Escuchar pronunciación (Voz Charon)"
+                  title="Escuchar pronunciación en alemán"
                 >
                   <Volume2 size={20} />
                 </button>

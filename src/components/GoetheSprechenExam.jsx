@@ -280,7 +280,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
               {examTrack === 'A1' ? 'Goethe-Zertifikat A1: Sprechen (Simulador Oral)' : 'Puente A2 / DTZ: Interacción Oral y Planificación'}
             </h3>
             <p className="text-blue-200 text-xs">
-              Voz modelo Charon + Práctica de micrófono ({practicedUniqueCards}/{totalCardsCount} bloques practicados · {trackPrefix === 't' ? `${proportionalScore}/15 Pts est.` : 'A2/DTZ'})
+              Voz modelo en alemán + Práctica de micrófono ({practicedUniqueCards}/{totalCardsCount} bloques practicados · {trackPrefix === 't' ? `${proportionalScore}/15 Pts est.` : 'A2/DTZ'})
             </p>
           </div>
         </div>
@@ -551,7 +551,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
         {/* BARRA INFERIOR DE ACCIÓN */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
           <div className="text-xs font-bold text-slate-500">
-            Progreso oral: {practicedUniqueCards} / {totalCardsCount} bloques escuchados o hablados con voz Charon.
+            Progreso oral: {practicedUniqueCards} / {totalCardsCount} bloques escuchados o hablados en alemán.
           </div>
 
           <div className="flex items-center gap-2">

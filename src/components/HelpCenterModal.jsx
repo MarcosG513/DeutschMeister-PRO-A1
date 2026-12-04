@@ -385,7 +385,7 @@ export default function HelpCenterModal({
                 </div>
               </div>
 
-              {/* Nota LRU offline */}
+              {/* Nota modo sin conexión */}
               <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 flex items-start gap-2.5">
                 <ShieldCheck size={18} className="text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="text-xs text-emerald-950 leading-relaxed">
@@ -411,7 +411,7 @@ export default function HelpCenterModal({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     aria-label="Buscar herramienta en el Atlas"
-                    placeholder="Buscar (ej. PDF, Fahrmodus, verbos, Goethe, SRS)..."
+                    placeholder="Buscar (ej. PDF, Fahrmodus, verbos, Goethe, repaso)..."
                     className="w-full min-h-[44px] pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                   />
                   {searchQuery && (

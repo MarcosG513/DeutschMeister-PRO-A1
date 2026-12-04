@@ -227,7 +227,7 @@ const GoetheHorenExam = ({ onComplete }) => {
               {examTrack === 'A1' ? 'Goethe-Zertifikat A1: Hören (Simulacro Oficial)' : 'Puente A2 / DTZ: Hören con Distractores'}
             </h3>
             <p className="text-blue-200 text-xs">
-              Voz oficial Charon • Ponderación oficial: 15 Puntos
+              Voz natural en alemán • Ponderación oficial: 15 Puntos
             </p>
           </div>
         </div>

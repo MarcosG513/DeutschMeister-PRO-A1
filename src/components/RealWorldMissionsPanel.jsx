@@ -130,7 +130,7 @@ export default function RealWorldMissionsPanel({
             <span>Habla Escalón 4 · Cima de la Pirámide</span>
           </div>
           <h2 className="text-lg sm:text-xl font-black text-slate-900">
-            Misiones de Inmersión en la Vida Real (Offline en Alemania)
+            Misiones de Inmersión en la Vida Real (En Alemania)
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
             Ensaya antes con Llamada IA o Roleplay y marca tus logros reales fuera de pantalla. Especialidad activa:{' '}

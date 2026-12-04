@@ -99,28 +99,28 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     id: 'vocabulary',
     titleEs: '1. Vocabulario',
     layerGroup: 'input_base',
-    layerLabelEs: 'Base del Input',
-    subtitleEs: 'Palabras más importantes (PMI) y léxico técnico profesional',
+    layerLabelEs: 'Base de comprensión',
+    subtitleEs: 'Palabras esenciales de uso diario y vocabulario técnico profesional',
     maxLevel: 3,
     steps: [
       {
         level: 1,
-        titleEs: 'Primeras 1,000 PMI (Supervivencia + Redemittel)',
+        titleEs: 'Primeras 1,000 palabras esenciales (Supervivencia + Redemittel)',
         goalEs: 'Domina 400 tarjetas esenciales de uso diario.',
-        thresholdLabelEs: '400 tarjetas Tier 1',
+        thresholdLabelEs: '400 tarjetas esenciales',
         thresholdTarget: 400,
-        actionLabelEs: 'Practicar Tier 1 (1,000 PMI)',
+        actionLabelEs: 'Practicar Bloque 1 (Básico)',
         actionType: 'flashcards_tier',
         targetId: 'tier_1',
         preset: { tier: 1 },
       },
       {
         level: 2,
-        titleEs: 'Segundas 1,000 PMI (Expansión A2–B1)',
+        titleEs: 'Segundas 1,000 palabras clave (Expansión A2–B1)',
         goalEs: 'Alcanza 850 tarjetas estudiadas combinando contexto A2–B1.',
         thresholdLabelEs: '850 tarjetas estudiadas',
         thresholdTarget: 850,
-        actionLabelEs: 'Practicar Tier 2 (2,000 PMI)',
+        actionLabelEs: 'Practicar Bloque 2 (Intermedio)',
         actionType: 'flashcards_tier',
         targetId: 'tier_2',
         preset: { tier: 2 },
@@ -142,7 +142,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     id: 'reading',
     titleEs: '2. Lectura',
     layerGroup: 'input_core',
-    layerLabelEs: 'Input Comprensivo',
+    layerLabelEs: 'Comprensión lectora',
     subtitleEs: 'De frases cortas hasta novelas y manuales técnicos en alemán',
     maxLevel: 5,
     steps: [
@@ -207,7 +207,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     id: 'listening',
     titleEs: '3. Escucha',
     layerGroup: 'input_core',
-    layerLabelEs: 'Input Auditivo',
+    layerLabelEs: 'Comprensión auditiva',
     subtitleEs: 'Retirada progresiva de subtítulos hacia la escucha pura a 1.0x',
     maxLevel: 4,
     steps: [
@@ -261,7 +261,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     id: 'writing',
     titleEs: '4. Escritura',
     layerGroup: 'output_mid',
-    layerLabelEs: 'Output Escrito',
+    layerLabelEs: 'Expresión escrita',
     subtitleEs: 'De la transcripción motora a redacciones largas de 120–200+ palabras',
     maxLevel: 5,
     steps: [
@@ -327,7 +327,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     titleEs: '5. Habla',
     layerGroup: 'output_peak',
     layerLabelEs: 'Cima de la Pirámide',
-    subtitleEs: 'Articulación, ritmo Shadowing, diálogo real y misiones offline',
+    subtitleEs: 'Articulación, ritmo guiado, diálogo real y misiones en la vida diaria',
     maxLevel: 4,
     steps: [
       {
@@ -344,7 +344,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
       {
         level: 2,
         titleEs: 'Shadowing / Repetición en Eco',
-        goalEs: 'Completa 3 sesiones imitando prosodia y ritmo nativo Charon.',
+        goalEs: 'Completa 3 sesiones imitando entonación y ritmo natural en alemán.',
         thresholdLabelEs: '3 sesiones Shadowing',
         thresholdTarget: 3,
         actionLabelEs: 'Abrir Shadowing Trainer',
@@ -366,7 +366,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
       {
         level: 4,
         titleEs: 'Inmersión en la Vida Real (Misiones)',
-        goalEs: 'Completa 1 misión real offline en Alemania y evalúa tu soltura.',
+        goalEs: 'Completa 1 misión en la vida real y evalúa tu soltura.',
         thresholdLabelEs: '1 misión real completada',
         thresholdTarget: 1,
         actionLabelEs: 'Ver Misiones Reales',
@@ -446,7 +446,7 @@ export const PYRAMID_DIAGNOSTIC_STEPS = Object.freeze([
       {
         id: 'list_1',
         labelEs: 'Necesito subtítulos y velocidad lenta (0.75x)',
-        descriptionEs: 'Escalón 1: audio Charon + karaoke completo visible.',
+        descriptionEs: 'Escalón 1: voz natural en alemán + texto sincronizado visible.',
         recommendedLevel: 1,
       },
       {
@@ -516,7 +516,7 @@ export const PYRAMID_DIAGNOSTIC_STEPS = Object.freeze([
       {
         id: 'spk_2',
         labelEs: 'Leo bien pero necesito ritmo y entonación natural',
-        descriptionEs: 'Escalón 2: Shadowing en eco sobre voz nativa Charon.',
+        descriptionEs: 'Escalón 2: repetición en eco sobre voz natural en alemán.',
         recommendedLevel: 2,
       },
       {
@@ -661,7 +661,7 @@ export const classifyWordVocabularyTier = (word, chapterId, specialtyId = 'elekt
       tier: 1,
       isSpecialtyMatch: false,
       specialtyId: null,
-      badgeLabel: 'Escalón 1 · 1,000 PMI',
+      badgeLabel: 'Escalón 1 · Bloque 1',
     };
   }
 
@@ -669,7 +669,7 @@ export const classifyWordVocabularyTier = (word, chapterId, specialtyId = 'elekt
     tier: 2,
     isSpecialtyMatch: false,
     specialtyId: null,
-    badgeLabel: 'Escalón 2 · 2,000 PMI',
+    badgeLabel: 'Escalón 2 · Bloque 2',
   };
 };
 
@@ -948,7 +948,7 @@ const GRAMMAR_BRIDGE_RULES = Object.freeze({
     secondaryActionType: 'studyPlan',
     secondaryTargetId: 'sp_a2_1',
     actionLabelEs: 'Practicar Verbo + Preposición',
-    explanationEs: 'Tu SRS acumula fallos en preposiciones fijas (warten auf, denken an...). Practícalas en contexto.',
+    explanationEs: 'Tu repaso inteligente acumula fallos en preposiciones fijas (warten auf, denken an...). Practícalas en contexto.',
   },
   article: {
     category: 'article',
@@ -1015,7 +1015,7 @@ export const computeGrammarBridgeRecommendations = (srsErrorSummary = null) => {
     recommendations: recommendations.slice(0, 3),
     statusMessageEs:
       recommendations.length > 0
-        ? 'Tu SRS detectó patrones gramaticales para reforzar de forma puntual sin estudiar teoría innecesaria.'
-        : 'Sin puntos ciegos gramaticales activos en tu SRS. Mantén tu ritmo diario de Input y Output.',
+        ? 'Tu repaso inteligente detectó patrones gramaticales para reforzar de forma puntual sin estudiar teoría innecesaria.'
+        : 'Sin puntos ciegos gramaticales activos. Mantén tu ritmo diario de comprensión y expresión.',
   };
 };

@@ -31,7 +31,6 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
   const [zoom, setZoom] = useState(1.0);
   const [fromCache, setFromCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [forceRefreshNext, setForceRefreshNext] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
 
   const canvasRef = useRef(null);
@@ -95,12 +94,10 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
         const result = await fetchAuthenticatedPresentationPdf({
           storagePath,
           uid,
-          forceRefresh: forceRefreshNext,
           signal: abortController.signal,
         });
         if (cancelled) return;
 
-        setForceRefreshNext(false);
         setFromCache(Boolean(result.fromCache));
 
         const loadingTask = pdfjsLib.getDocument({
@@ -121,7 +118,6 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
         setStatus('ready');
       } catch (err) {
         if (cancelled || err?.code === 'aborted') return;
-        setForceRefreshNext(false);
         setErrorInfo({
           code: err?.code || 'network',
           message: err?.message || 'No se pudo cargar la presentación.',
@@ -137,7 +133,7 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
       abortController.abort();
       destroyExistingDoc();
     };
-  }, [storagePath, uid, reloadNonce, forceRefreshNext]);
+  }, [storagePath, uid, reloadNonce]);
 
   // Renderizar página actual con soporte HiDPI
   useEffect(() => {
@@ -232,11 +228,6 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
     setZoom(1.0);
   }, []);
 
-  const handleForceRefresh = useCallback(() => {
-    setForceRefreshNext(true);
-    setReloadNonce((n) => n + 1);
-  }, []);
-
   const handleRetry = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -311,25 +302,13 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
                 <Lock size={10} /> Privado
               </span>
               {status === 'ready' && (
-                <span>· {fromCache ? 'En caché offline' : 'Descarga segura'}</span>
+                <span>· {fromCache ? 'Guardado en tu teléfono' : 'Cargado desde la nube'}</span>
               )}
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleForceRefresh}
-            disabled={status === 'loading'}
-            title="Actualizar PDF desde la nube"
-            aria-label="Actualizar PDF"
-            className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 flex items-center justify-center gap-1.5 text-xs font-semibold transition active:scale-95 cursor-pointer"
-          >
-            <RefreshCw size={16} className={status === 'loading' ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline">Actualizar PDF</span>
-          </button>
-
           <button
             type="button"
             onClick={onClose}
@@ -355,10 +334,10 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
                 <RefreshCw size={24} className="animate-spin" />
               </div>
               <p className="text-sm font-bold text-slate-200">
-                Descargando presentación segura...
+                Abriendo presentación...
               </p>
               <p className="text-xs text-slate-400 text-center max-w-xs">
-                Verificando credenciales Zero-Trust y preparando diapositivas en alta definición.
+                Verificando tu acceso y preparando las diapositivas en alta definición.
               </p>
             </div>
           </div>

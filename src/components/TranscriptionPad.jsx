@@ -197,7 +197,7 @@ export default function TranscriptionPad({
       sourceRef: `transcription:${currentItem.id}`,
     });
 
-    setSrsSavedMsg(`${saved + 1} elementos guardados en tu mazo SRS.`);
+    setSrsSavedMsg(`${saved + 1} elementos guardados para repasar.`);
   };
 
   const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
@@ -233,7 +233,7 @@ export default function TranscriptionPad({
               Escritura E1 · Taller de Transcripción ($0 Audio Cacheado)
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Fija ortografía alemana, diéresis (ä, ö, ü, ß) y mayúsculas con voces Charon ya descargadas.
+              Fija ortografía alemana, diéresis (ä, ö, ü, ß) y mayúsculas con audios ya guardados en tu dispositivo.
             </p>
           </div>
 
@@ -272,7 +272,7 @@ export default function TranscriptionPad({
           <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 bg-amber-400/15 border border-amber-300/30 px-2.5 py-1 rounded-full">
             {currentItem.sourceLabel}
           </span>
-          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad WSOLA">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad de voz">
             {SPEED_OPTIONS.map((spd) => {
               const active = Number(playbackSpeed) === spd;
               return (
@@ -306,7 +306,7 @@ export default function TranscriptionPad({
         ) : (
           <div className="bg-white/5 rounded-xl p-3.5 border border-white/10 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs sm:text-sm text-slate-300">
-              Escucha el dictado Charon sin mirar el texto y escríbelo abajo (puedes revelar si dudas).
+              Escucha el dictado sin mirar el texto y escríbelo abajo (puedes revelar si dudas).
             </p>
             <button
               type="button"
@@ -325,7 +325,7 @@ export default function TranscriptionPad({
             className="min-h-[44px] px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer"
           >
             {isPlayingAudio ? <Pause size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            <span>{isPlayingAudio ? 'Detener audio' : 'Escuchar frase (Charon)'}</span>
+            <span>{isPlayingAudio ? 'Detener audio' : 'Escuchar frase en alemán'}</span>
           </button>
 
           <button
@@ -350,7 +350,7 @@ export default function TranscriptionPad({
             {
               id: 'notebook',
               mobileLabel: 'Libreta Física',
-              desktopLabel: 'Libreta Física (Offline)',
+              desktopLabel: 'Libreta Física (Sin conexión)',
               icon: NotebookPen,
             },
             {
@@ -482,7 +482,7 @@ export default function TranscriptionPad({
                   className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <BookmarkPlus size={16} aria-hidden="true" />
-                  <span>Enviar {evaluationResult.srsCandidates.length} fallos al SRS</span>
+                  <span>Enviar {evaluationResult.srsCandidates.length} fallos a repaso</span>
                 </button>
               )}
             </div>

@@ -111,7 +111,7 @@ export default function ConversationThread({
                               ? activeAudioClass
                               : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-100'
                           }`}
-                          title={playingMsgIndex === i ? 'Detener audio' : 'Escuchar en alemán (Charon)'}
+                          title={playingMsgIndex === i ? 'Detener audio' : 'Escuchar en alemán'}
                           aria-label="Escuchar audio en alemán"
                         >
                           {playingMsgIndex === i ? <Square fill="currentColor" size={16} /> : <Volume2 size={16} />}

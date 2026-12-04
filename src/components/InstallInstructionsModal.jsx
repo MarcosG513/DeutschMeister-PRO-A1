@@ -107,7 +107,7 @@ export default function InstallInstructionsModal({ isOpen, onClose }) {
                 📲 Instalar DeutschMeister
               </h2>
               <p className="text-xs text-slate-400">
-                Acceso directo, pantalla completa y audio offline
+                Acceso directo, pantalla completa y audio sin internet
               </p>
             </div>
           </div>

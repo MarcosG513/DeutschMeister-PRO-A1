@@ -260,7 +260,7 @@ export default function ShadowingTrainer({
             </button>
           ) : (
             <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
-              Modo Eco Integrado · Audio Charon $0
+              Modo Eco Integrado · Audio natural en alemán
             </span>
           )}
 
@@ -294,7 +294,7 @@ export default function ShadowingTrainer({
             {
               id: 'shadowing',
               mobileLabel: '2. Shadowing Eco',
-              desktopLabel: '2. Shadowing en Eco (Charon)',
+              desktopLabel: '2. Repetición en Eco',
             },
           ].map((tab) => {
             const selected = activeTab === tab.id;
@@ -354,7 +354,7 @@ export default function ShadowingTrainer({
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad WSOLA">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Velocidad de voz">
             {SPEED_OPTIONS.map((spd) => (
               <button
                 key={spd}

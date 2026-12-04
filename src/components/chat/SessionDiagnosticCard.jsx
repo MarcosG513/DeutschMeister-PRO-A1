@@ -186,7 +186,7 @@ export default function SessionDiagnosticCard({
               <div className="space-y-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <AlertCircle size={14} className="text-rose-500" />
-                  <span>Puntos a reforzar en tu mazo SRS ({errors.length})</span>
+                  <span>Puntos a reforzar para repasar ({errors.length})</span>
                 </h4>
                 {errors.length === 0 ? (
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
@@ -326,12 +326,12 @@ export default function SessionDiagnosticCard({
                 ) : savedResult ? (
                   <>
                     <CheckCircle2 size={17} />
-                    <span>✓ Guardado en tu mazo SRS ({savedResult.savedCount} tarjetas)</span>
+                    <span>✓ Guardado para repasar ({savedResult.savedCount} tarjetas)</span>
                   </>
                 ) : (
                   <>
                     <BookMarked size={17} />
-                    <span>Guardar {totalSelected} elementos en mi mazo SRS</span>
+                    <span>Guardar {totalSelected} elementos para repasar</span>
                   </>
                 )}
               </button>

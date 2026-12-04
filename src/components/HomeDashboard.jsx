@@ -210,7 +210,7 @@ function HomeDashboard({
         categoryLabel: 'Tabla Maestra y Flashcards',
         emoji: chap.emoji || '📘',
         title: chap.title,
-        subtitle: `${chap.words?.length || 0} términos listos para practicar con voz HD Charon`,
+        subtitle: `${chap.words?.length || 0} términos listos para practicar con voz natural en alemán`,
         ctaLabel: 'Retomar capítulo',
         onLaunch: () => onOpenChapter?.(chap.id, 'flashcards'),
       };
@@ -242,15 +242,15 @@ function HomeDashboard({
     if (lastActivity.type === 'special') {
       const specialMeta = {
         driving: { label: 'Modo Conducción', emoji: '🚗', title: 'Fahrmodus Manos Libres', sub: 'Retoma tus clases guiadas en audio' },
-        roleplay: { label: 'Simulador de Rol IA', emoji: '🎭', title: 'Conversación con Misiones A1–B1', sub: 'Practica situaciones reales y laborales con diagnóstico SRS' },
-        call: { label: 'Modo Llamada Hands-Free', emoji: '📞', title: 'Llamada OLED con Charon', sub: 'Habla por voz con WSOLA y evaluación SRS al colgar' },
-        photo: { label: 'Modo Foto Multimodal', emoji: '📸', title: 'Describe Escenas Reales', sub: 'Analiza fotos con Gemini Vision y capta vocabulario SRS' },
-        phrase: { label: 'Modo Frase y Diálogo', emoji: '💬', title: 'Frases Satzklammer & Turnos', sub: 'Construye oraciones y dialoga paso a paso con Charon' },
-        podcast: { label: 'Micro-Pódcasts Offline', emoji: '🎙️', title: 'Pódcasts Karaoke Charon', sub: 'Episodios A1–B1 offline a 0.75x / 0.85x / 1.0x' },
-        reading: { label: 'Leselabor PRO', emoji: '📖', title: 'Comprensión Lectora Graduada', sub: 'Lectura interactiva A1–B1 con karaoke Charon' },
-        quiz: { label: 'Quiz Dinámico', emoji: '🎮', title: 'Evaluación Rápida A1–B1 / SRS', sub: 'Pon a prueba vocabulario y errores' },
-        verb_prep_lab: { label: 'Laboratorio Gramatical', emoji: '🔗', title: 'Verbos + Preposición & da-/wo-', sub: 'Rección A2–B1 conectada al repaso SRS' },
-        syntax_lab: { label: 'Laboratorio Gramatical', emoji: '🔀', title: 'Transformación Sintáctica A2–B1', sub: 'Subordinadas, modales y Passiv al SRS' },
+        roleplay: { label: 'Simulador de Rol IA', emoji: '🎭', title: 'Conversación con Misiones A1–B1', sub: 'Practica situaciones reales y laborales con repaso inteligente' },
+        call: { label: 'Modo Llamada Hands-Free', emoji: '📞', title: 'Llamada de práctica en alemán', sub: 'Habla por voz con velocidad natural y evaluación al colgar' },
+        photo: { label: 'Modo Foto Multimodal', emoji: '📸', title: 'Describe Escenas Reales', sub: 'Analiza fotos y guarda vocabulario para repasar' },
+        phrase: { label: 'Modo Frase y Diálogo', emoji: '💬', title: 'Frases Satzklammer & Turnos', sub: 'Construye oraciones y dialoga paso a paso en alemán' },
+        podcast: { label: 'Micro-Pódcasts sin internet', emoji: '🎙️', title: 'Pódcasts con texto sincronizado', sub: 'Episodios A1–B1 sin conexión a 0.75x / 0.85x / 1.0x' },
+        reading: { label: 'Leselabor PRO', emoji: '📖', title: 'Comprensión Lectora Graduada', sub: 'Lectura interactiva A1–B1 con audio en alemán' },
+        quiz: { label: 'Quiz Dinámico', emoji: '🎮', title: 'Evaluación Rápida A1–B1 y Repaso', sub: 'Pon a prueba vocabulario y errores' },
+        verb_prep_lab: { label: 'Laboratorio Gramatical', emoji: '🔗', title: 'Verbos + Preposición & da-/wo-', sub: 'Práctica A2–B1 conectada al repaso inteligente' },
+        syntax_lab: { label: 'Laboratorio Gramatical', emoji: '🔀', title: 'Transformación de Frases A2–B1', sub: 'Subordinadas, modales y Passiv para repasar' },
       }[lastActivity.id];
       if (!specialMeta) return null;
       return {
@@ -369,7 +369,7 @@ function HomeDashboard({
                     className="min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-indigo-500 hover:bg-indigo-400 text-white border border-indigo-300/40 transition cursor-pointer whitespace-nowrap"
                   >
                     <BookMarked size={13} aria-hidden="true" />
-                    <span>Repasar {srsStats.dueNow} en SRS</span>
+                    <span>Repasar {srsStats.dueNow} pendientes</span>
                   </button>
                 )}
                 {accessRole === 'admin' && (
@@ -399,7 +399,7 @@ function HomeDashboard({
                 ¡Hallo, <span className="text-amber-400">{firstName}</span>! Tu alemán A1–B1 sin bloqueos
               </h2>
               <p className="text-slate-300 text-xs sm:text-sm leading-relaxed [text-wrap:pretty]">
-                {chapters.length} capítulos ({totalTermsCount.toLocaleString('es-ES')} términos) · {totalPrivatePdfsCount} presentaciones PDF privadas · voz HD Charon WSOLA.
+                {chapters.length} capítulos ({totalTermsCount.toLocaleString('es-ES')} términos) · {totalPrivatePdfsCount} presentaciones PDF privadas · voz natural en alemán.
               </p>
             </div>
           </div>
@@ -805,7 +805,7 @@ function HomeDashboard({
                   onClick={() => onOpenSpecialView?.('quiz')}
                   className="min-h-[44px] w-full bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer"
                 >
-                  Quiz Rápido A1–B1 / SRS
+                  Quiz Rápido A1–B1 y Repaso
                 </button>
               </article>
 
@@ -816,7 +816,7 @@ function HomeDashboard({
                     <span>Fahrmodus Manos Libres</span>
                   </h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    {DRIVING_ACADEMY_CLASS_COUNT} clases audio-coach en 4 olas + cola de repaso SRS vencido al volante, 100% offline.
+                    {DRIVING_ACADEMY_CLASS_COUNT} clases guiadas en 4 olas + repaso inteligente al volante, 100 % sin internet.
                   </p>
                 </div>
                 <button
@@ -849,12 +849,12 @@ function HomeDashboard({
               <span>Practicar: IA, Audio y Laboratorios</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              4 habilidades, 2 laboratorios gramaticales, suite conversacional IA y descarga offline.
+              4 habilidades, 2 laboratorios gramaticales, práctica conversacional IA y descarga sin internet.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="hidden sm:inline-flex text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-              Conectado a SRS
+              Conectado al repaso inteligente
             </span>
             <ChevronDown
               size={20}
@@ -966,13 +966,13 @@ function HomeDashboard({
                   <div className="flex items-center justify-between gap-1 w-full">
                     <Link2 size={18} className="text-indigo-700 shrink-0" aria-hidden="true" />
                     <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-600 text-white truncate">
-                      A2–B1 · SRS
+                      A2–B1 · Repaso
                     </span>
                   </div>
                   <div>
                     <div className="text-xs sm:text-sm font-black text-slate-900 leading-tight">Verbos + Preposición</div>
                     <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
-                      Rektion, Akk/Dat y da-/wo- (18 ejercicios)
+                      Práctica Akk/Dat y da-/wo- (18 ejercicios)
                     </div>
                   </div>
                 </button>
@@ -985,7 +985,7 @@ function HomeDashboard({
                   <div className="flex items-center justify-between gap-1 w-full">
                     <GitBranch size={18} className="text-fuchsia-700 shrink-0" aria-hidden="true" />
                     <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-fuchsia-600 text-white truncate">
-                      A2–B1 · SRS
+                      A2–B1 · Repaso
                     </span>
                   </div>
                   <div>
@@ -1010,7 +1010,7 @@ function HomeDashboard({
                   <div>
                     <div className="text-xs sm:text-sm font-black text-slate-900 leading-tight">Modo Frase</div>
                     <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
-                      Orden Satzklammer, turnos y Mic + SRS
+                      Orden de frase, turnos con micrófono y repaso
                     </div>
                   </div>
                 </button>
@@ -1029,7 +1029,7 @@ function HomeDashboard({
                   <div>
                     <div className="text-xs sm:text-sm font-black text-slate-900 leading-tight">Micro-Pódcasts</div>
                     <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
-                      Episodios offline + Karaoke + Test
+                      Episodios sin internet + Karaoke + Test
                     </div>
                   </div>
                 </button>
@@ -1048,7 +1048,7 @@ function HomeDashboard({
                   <div>
                     <div className="text-xs sm:text-sm font-black text-white leading-tight">Modo Llamada</div>
                     <div className="text-[11px] text-slate-300 leading-snug mt-0.5">
-                      Llamada manos libres Charon WSOLA
+                      Llamada manos libres con velocidad natural
                     </div>
                   </div>
                 </button>
@@ -1067,7 +1067,7 @@ function HomeDashboard({
                   <div>
                     <div className="text-xs sm:text-sm font-black text-slate-900 leading-tight">Modo Foto</div>
                     <div className="text-[11px] text-slate-600 leading-snug mt-0.5">
-                      Describe tu entorno y capta SRS
+                      Describe tu entorno y guarda vocabulario
                     </div>
                   </div>
                 </button>
@@ -1120,7 +1120,7 @@ function HomeDashboard({
                 <div className="flex items-start gap-2.5 text-xs text-slate-300">
                   <WifiOff size={17} className="text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>
-                    Descarga audios Charon, cuentos e imágenes a IndexedDB y ajusta tu velocidad WSOLA (0.75x / 0.85x / 1.0x).
+                    Descarga audios de pronunciación, cuentos e imágenes en la memoria de tu teléfono y ajusta tu velocidad de voz (0.75x / 0.85x / 1.0x).
                   </span>
                 </div>
                 <button
@@ -1129,7 +1129,7 @@ function HomeDashboard({
                   className="min-h-[44px] shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <User size={14} aria-hidden="true" />
-                  <span>Mi Perfil Offline</span>
+                  <span>Mi Perfil sin internet</span>
                 </button>
               </div>
             </div>
