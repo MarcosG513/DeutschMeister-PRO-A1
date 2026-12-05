@@ -493,16 +493,16 @@ const PresentationViewer = ({
       </main>
 
       {/* 3. FOOTER (INFERIOR DE NAVEGACIÓN ANCLADO) */}
-      <footer className="flex-shrink-0 w-full z-20 bg-white/95 backdrop-blur border-t border-slate-200 py-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+      <footer className="flex-shrink-0 w-full z-20 bg-white/95 backdrop-blur border-t border-slate-200 py-2.5 sm:py-3 px-2.5 sm:px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-1.5 sm:gap-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
         <button 
           onClick={prevSlide} 
           disabled={currentSlide === 0} 
-          className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition disabled:opacity-30 active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300 shadow-xs' : isMedical ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200' : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-200'}`}
+          className={`flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition disabled:opacity-30 active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300 shadow-xs' : isMedical ? 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200' : 'bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-200'}`}
         >
           <ChevronLeft size={18} /> Anterior
         </button>
         
-        <div className="flex gap-0.5 sm:gap-1 items-center justify-center overflow-x-auto max-w-[44%] sm:max-w-none px-1">
+        <div className="flex flex-1 min-w-0 gap-0 sm:gap-1 items-center justify-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-0.5">
           {presentation.slides.map((_, idx) => (
             <button
               key={idx}
@@ -510,12 +510,12 @@ const PresentationViewer = ({
               onClick={() => setCurrentSlide(idx)}
               aria-label={`Ir a diapositiva ${idx + 1} de ${presentation.slides.length}`}
               aria-current={idx === currentSlide ? 'step' : undefined}
-              className="min-w-[24px] min-h-[24px] flex items-center justify-center shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-indigo-600"
+              className="min-w-[20px] sm:min-w-[24px] min-h-[36px] sm:min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-indigo-600"
             >
               <span
                 className={`h-2 rounded-full transition-all duration-300 ${
                   idx === currentSlide 
-                    ? isBlueprint ? 'bg-blue-600 w-5 sm:w-6' : isMedical ? 'bg-emerald-500 w-5 sm:w-6' : 'bg-amber-600 w-5 sm:w-6' 
+                    ? isBlueprint ? 'bg-blue-600 w-4 sm:w-6' : isMedical ? 'bg-emerald-500 w-4 sm:w-6' : 'bg-amber-600 w-4 sm:w-6' 
                     : isBlueprint ? 'bg-slate-300 w-2' : isMedical ? 'bg-emerald-200 w-2' : 'bg-amber-200 w-2'
                 }`}
               />
@@ -529,12 +529,12 @@ const PresentationViewer = ({
               if (presentation?.id) recordModuleCompleted(presentation.id);
               onNextModule(nextModule.id);
             }} 
-            className="flex flex-col items-center justify-center px-3 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-500/20 animate-pulse animate-duration-1000 text-center active:scale-95 cursor-pointer shrink-0"
+            className="flex flex-col items-center justify-center min-h-[44px] px-2.5 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-500/20 animate-pulse animate-duration-1000 text-center active:scale-95 cursor-pointer shrink-0"
           >
-            <div className="flex items-center gap-1 text-xs sm:text-sm font-bold">
-              Siguiente Módulo <ChevronRight size={16} />
+            <div className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-sm font-bold whitespace-nowrap">
+              Siguiente Módulo <ChevronRight size={15} />
             </div>
-            <span className="block text-[9px] sm:text-[10px] font-normal text-emerald-100 truncate max-w-[100px] sm:max-w-[140px]">
+            <span className="block text-[9px] sm:text-[10px] font-normal text-emerald-100 truncate max-w-[96px] sm:max-w-[140px]">
               {nextModule?.title}
             </span>
           </button>
@@ -548,7 +548,7 @@ const PresentationViewer = ({
                 nextSlide();
               }
             }} 
-            className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-blue-600 text-white hover:bg-blue-700' : isMedical ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-600 text-white hover:bg-amber-700'}`}
+            className={`flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-blue-600 text-white hover:bg-blue-700' : isMedical ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-600 text-white hover:bg-amber-700'}`}
           >
             {isLastSlide ? 'Finalizar' : 'Siguiente'} <ChevronRight size={18} />
           </button>
