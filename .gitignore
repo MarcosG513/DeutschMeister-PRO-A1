@@ -52,3 +52,6 @@ android/app/google-services.json
 
 # Local presentation PDFs (uploaded privately via Admin SDK)
 presentations_source/
+
+# Gemini Batch API temporary files
+scripts/.tmp_batch_*
