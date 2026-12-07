@@ -22,6 +22,7 @@ import {
 import {
   recordDailyStudyActivity,
   recordSkillActivity,
+  recordSpeakingSeconds,
 } from '../../utils/helpers';
 
 const SPEED_OPTIONS = [0.75, 0.85, 1];
@@ -52,6 +53,12 @@ export default function CallModeStage({
   const turnAbortRef = useRef(null);
   const echoGuardTimerRef = useRef(null);
   const activeCallRef = useRef(false);
+  const unflushedSpeakingSecRef = useRef(0);
+  const scenarioIdRef = useRef(scenario?.id || null);
+
+  useEffect(() => {
+    scenarioIdRef.current = scenario?.id || null;
+  }, [scenario]);
 
   const speedRef = useRef(playbackSpeed);
   const callPhaseRef = useRef(callPhase);
@@ -84,13 +91,28 @@ export default function CallModeStage({
     return () => window.removeEventListener('dm-speed-changed', syncSpeed);
   }, []);
 
+  const flushSpeakingSeconds = useCallback((countSession = false) => {
+    const delta = unflushedSpeakingSecRef.current;
+    unflushedSpeakingSecRef.current = 0;
+    if (delta > 0 || countSession) {
+      recordSpeakingSeconds(delta, {
+        scenarioId: scenarioIdRef.current,
+        countSession,
+      }).catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     if (callPhase === 'precall' || callPhase === 'offline') return undefined;
     const id = setInterval(() => {
       setCallSeconds((s) => s + 1);
+      unflushedSpeakingSecRef.current += 1;
+      if (unflushedSpeakingSecRef.current >= 15) {
+        flushSpeakingSeconds(false);
+      }
     }, 1000);
     return () => clearInterval(id);
-  }, [callPhase]);
+  }, [callPhase, flushSpeakingSeconds]);
 
   const startCaptureRef = useRef(null);
 
@@ -238,6 +260,7 @@ export default function CallModeStage({
 
   const releaseAllCallHardware = useCallback(async () => {
     activeCallRef.current = false;
+    flushSpeakingSeconds(false);
     if (echoGuardTimerRef.current) {
       clearTimeout(echoGuardTimerRef.current);
       echoGuardTimerRef.current = null;
@@ -247,7 +270,7 @@ export default function CallModeStage({
     stopPrewarmedCallAudio(callAudioRef.current);
     stopCurrentAudio();
     await abortCapture();
-  }, [abortCapture]);
+  }, [abortCapture, flushSpeakingSeconds]);
 
   useEffect(() => {
     return () => {
@@ -335,6 +358,7 @@ export default function CallModeStage({
   };
 
   const handleHangupAndEvaluateClick = async () => {
+    flushSpeakingSeconds(true);
     await releaseAllCallHardware();
     onHangupAndEvaluate?.();
   };

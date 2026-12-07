@@ -11,6 +11,7 @@ import {
   MISSION_CATEGORIES,
   REAL_WORLD_MISSIONS,
 } from '../data/pyramidMissionsCatalog';
+import { resolveCallScenarioIdForRealMission } from '../data/callImmersionMissions';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { recordDailyStudyActivity } from '../utils/helpers';
 import { getTechnicalSpecialtyById } from '../utils/skillPyramidEngine';
@@ -296,7 +297,10 @@ export default function RealWorldMissionsPanel({
                   onClick={() => {
                     audioAbortRef.current?.abort();
                     stopCurrentAudio();
-                    onLaunchRoleplayCall?.(mission);
+                    onLaunchRoleplayCall?.({
+                      ...mission,
+                      linkedScenarioId: resolveCallScenarioIdForRealMission(mission.id),
+                    });
                   }}
                   className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 >
@@ -307,8 +311,8 @@ export default function RealWorldMissionsPanel({
                   )}
                   <span>
                     {mission.suggestedRoleplayMode === 'call'
-                      ? 'Ensayar en Llamada IA'
-                      : 'Ensayar en Roleplay IA'}
+                      ? 'Ensayar en llamada'
+                      : 'Ensayar conversación'}
                   </span>
                 </button>
               </div>

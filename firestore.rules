@@ -75,6 +75,7 @@ rules_version = '2';
 //   - learningProfile: map | null (optional, 7 keys: startingLevel, goal, onboardingCompleted, skipped, diagnosticScore, recommendedLevel, updatedAt)
 //   - learningMethod: string (optional, enum: 'official_cefr' | 'skill_pyramid')
 //   - skillPyramidState: map (optional, max 12 keys: levels, technicalSpecialty, diagnosticCompleted, diagnosticSkipped, manualValidations, completedMissions, transcriptionMinutes, shadowingSessions, serializedEpisodesRead, longEssaysCompleted, readAloudSessions, updatedAt)
+//   - oralImmersionState: map (optional, max 7 keys: dailyGoalSeconds, todayDate, todaySeconds, dailyHistory, sessionsCompleted, lastScenarioId, updatedAt)
 //   - updatedAt: timestamp (optional)
 //
 // Subcollection: artifacts/{appId}/users/{userId}/srsCards/{cardId}
@@ -409,6 +410,36 @@ service cloud.firestore {
             || (sp.updatedAt is number && sp.updatedAt >= 0));
     }
 
+    function isValidOralImmersionStateMap(oi) {
+      return oi is map
+        && oi.keys().hasOnly([
+          'dailyGoalSeconds', 'todayDate', 'todaySeconds',
+          'dailyHistory', 'sessionsCompleted', 'lastScenarioId', 'updatedAt'
+        ])
+        && (!('dailyGoalSeconds' in oi)
+            || (oi.dailyGoalSeconds is number
+                && oi.dailyGoalSeconds >= 60
+                && oi.dailyGoalSeconds <= 7200))
+        && (!('todayDate' in oi)
+            || oi.todayDate == null
+            || (oi.todayDate is string && oi.todayDate.size() <= 32))
+        && (!('todaySeconds' in oi)
+            || (oi.todaySeconds is number
+                && oi.todaySeconds >= 0
+                && oi.todaySeconds <= 86400))
+        && (!('dailyHistory' in oi)
+            || (oi.dailyHistory is map && oi.dailyHistory.keys().size() <= 40))
+        && (!('sessionsCompleted' in oi)
+            || (oi.sessionsCompleted is number
+                && oi.sessionsCompleted >= 0
+                && oi.sessionsCompleted <= 100000))
+        && (!('lastScenarioId' in oi)
+            || oi.lastScenarioId == null
+            || (oi.lastScenarioId is string && oi.lastScenarioId.size() <= 100))
+        && (!('updatedAt' in oi)
+            || (oi.updatedAt is number && oi.updatedAt >= 0));
+    }
+
     function isValidPedagogyDoc() {
       let data = request.resource.data;
       return isValidPayloadSize()
@@ -418,7 +449,8 @@ service cloud.firestore {
           'completedModules', 'goetheScores',
           'favoriteStories', 'learnedStories', 'savedStoryWords',
           'studyDates', 'todayActionsDate', 'todayActionsCount', 'skillPoints',
-          'learningProfile', 'learningMethod', 'skillPyramidState', 'updatedAt'
+          'learningProfile', 'learningMethod', 'skillPyramidState',
+          'oralImmersionState', 'updatedAt'
         ])
         && (!('studyStreak' in data)
             || (data.studyStreak is number
@@ -457,6 +489,9 @@ service cloud.firestore {
             || isValidLearningMethod(data.learningMethod))
         && (!('skillPyramidState' in data)
             || isValidSkillPyramidStateMap(data.skillPyramidState))
+        && (!('oralImmersionState' in data)
+            || data.oralImmersionState == null
+            || isValidOralImmersionStateMap(data.oralImmersionState))
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 

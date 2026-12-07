@@ -1,0 +1,217 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  DAILY_SPEAKING_GOAL_MINUTES,
+  DAILY_SPEAKING_GOAL_SECONDS,
+  DEFAULT_ORAL_IMMERSION_STATE,
+  MAX_DAILY_HISTORY_DAYS,
+  addDailySpeakingSeconds,
+  computeDailySpeakingProgress,
+  computeGermanThinkingIndex,
+  computeLocalFluencyMetrics,
+  mergeOralImmersionStates,
+  normalizeOralImmersionState,
+  parseOralImmersionState,
+  serializeOralImmersionState,
+} from '../src/utils/oralImmersionEngine.js';
+import {
+  CALL_IMMERSION_RELOCATION_SCENARIOS,
+  REAL_TO_CALL_SCENARIO_MAP,
+  RELOCATION_AXIS_META,
+  resolveCallScenarioIdForRealMission,
+} from '../src/data/callImmersionMissions.js';
+import { REAL_WORLD_MISSIONS } from '../src/data/pyramidMissionsCatalog.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+test('oralImmersionEngine accumulates daily speaking seconds and computes 10-min daily goal & streak', () => {
+  assert.equal(DAILY_SPEAKING_GOAL_MINUTES, 10);
+  assert.equal(DAILY_SPEAKING_GOAL_SECONDS, 600);
+  assert.ok(MAX_DAILY_HISTORY_DAYS <= 40);
+
+  let state = addDailySpeakingSeconds(DEFAULT_ORAL_IMMERSION_STATE, 45, {
+    dateStr: '2026-12-06',
+    scenarioId: 'reloc_buergeramt_anmeldung',
+    nowMs: 1000,
+  });
+  state = addDailySpeakingSeconds(state, 180, {
+    dateStr: '2026-12-07',
+    scenarioId: 'reloc_erster_arbeitstag_indoor',
+    countSession: true,
+    nowMs: 2000,
+  });
+  state = addDailySpeakingSeconds(state, 420, {
+    dateStr: '2026-12-07',
+    scenarioId: 'reloc_erster_arbeitstag_indoor',
+    countSession: true,
+    nowMs: 3000,
+  });
+
+  const progress = computeDailySpeakingProgress(state, '2026-12-07');
+  assert.equal(progress.todaySeconds, 600);
+  assert.equal(progress.displayMinutes, 10);
+  assert.equal(progress.percent, 100);
+  assert.equal(progress.goalReached, true);
+  assert.equal(progress.remainingSeconds, 0);
+  assert.equal(progress.sessionsCompleted, 2);
+  assert.equal(progress.oralStreakDays, 1);
+
+  // Sumar 15s más al día anterior en tests para validar racha de 2 días cuando >=60s
+  const withQualifiedPrevDay = addDailySpeakingSeconds(state, 30, {
+    dateStr: '2026-12-06',
+    nowMs: 4000,
+  });
+  const streakProg = computeDailySpeakingProgress(withQualifiedPrevDay, '2026-12-07');
+  assert.equal(streakProg.oralStreakDays, 2);
+
+  // Sub-minuto (< 60s) muestra formato mm:ss claro
+  const subMinState = addDailySpeakingSeconds(DEFAULT_ORAL_IMMERSION_STATE, 35, {
+    dateStr: '2026-12-07',
+    nowMs: 5000,
+  });
+  const subMinProg = computeDailySpeakingProgress(subMinState, '2026-12-07');
+  assert.equal(subMinProg.displayMinutes, 0);
+  assert.equal(subMinProg.displayMinutesLabel, '0:35 min');
+});
+
+test('oralImmersionEngine bounds dailyHistory to MAX_DAILY_HISTORY_DAYS and merges cloud/local cleanly', () => {
+  const history = {};
+  for (let i = 1; i <= 50; i++) {
+    const day = String(i).padStart(2, '0');
+    const month = i <= 30 ? '11' : '12';
+    const d = i <= 30 ? day : String(i - 30).padStart(2, '0');
+    history[`2026-${month}-${d}`] = 120;
+  }
+  const normalized = normalizeOralImmersionState({
+    dailyHistory: history,
+    todayDate: '2026-12-20',
+    todaySeconds: 120,
+    updatedAt: 100,
+  });
+  assert.equal(Object.keys(normalized.dailyHistory).length, MAX_DAILY_HISTORY_DAYS);
+  assert.ok(Object.keys(normalized.dailyHistory).length <= 40);
+
+  const serialized = serializeOralImmersionState(normalized);
+  const parsed = parseOralImmersionState(serialized);
+  assert.deepEqual(parsed.dailyHistory, normalized.dailyHistory);
+
+  const cloud = normalizeOralImmersionState({
+    todayDate: '2026-12-07',
+    todaySeconds: 300,
+    dailyHistory: { '2026-12-06': 200, '2026-12-07': 300 },
+    sessionsCompleted: 3,
+    lastScenarioId: 'reloc_bank_behoerden',
+    updatedAt: 9000,
+  });
+  const local = normalizeOralImmersionState({
+    todayDate: '2026-12-07',
+    todaySeconds: 180,
+    dailyHistory: { '2026-12-05': 90, '2026-12-07': 180 },
+    sessionsCompleted: 1,
+    lastScenarioId: 'reloc_wohnungssuche_call',
+    updatedAt: 5000,
+  });
+  const merged = mergeOralImmersionStates(local, cloud);
+  assert.equal(merged.dailyHistory['2026-12-05'], 90);
+  assert.equal(merged.dailyHistory['2026-12-06'], 200);
+  assert.equal(merged.dailyHistory['2026-12-07'], 300);
+  assert.equal(merged.todaySeconds, 300);
+  assert.equal(merged.sessionsCompleted, 3);
+  assert.equal(merged.lastScenarioId, 'reloc_bank_behoerden');
+});
+
+test('oralImmersionEngine computes German Thinking Index and zero-cost local fluency metrics', () => {
+  assert.equal(computeGermanThinkingIndex({ userTurns: 4, spanishHintsUsed: 0 }), 100);
+  const oneHint = computeGermanThinkingIndex({ userTurns: 4, spanishHintsUsed: 1 });
+  const twoHints = computeGermanThinkingIndex({ userTurns: 4, spanishHintsUsed: 2 });
+  assert.ok(oneHint < 100 && oneHint >= 50);
+  assert.ok(twoHints < oneHint && twoHints >= 15);
+
+  const idleFluency = computeLocalFluencyMetrics({ userTurns: 0, totalUserWords: 0, speakingSeconds: 0 });
+  assert.equal(idleFluency.fluencyScore, 0);
+
+  const activeFluency = computeLocalFluencyMetrics({
+    userTurns: 4,
+    totalUserWords: 28,
+    speakingSeconds: 120,
+    responseLatenciesMs: [1800, 2100, 1900, 2200],
+  });
+  assert.ok(activeFluency.fluencyScore >= 85 && activeFluency.fluencyScore <= 100);
+  assert.equal(activeFluency.wordsPerMinute, 14);
+  assert.equal(activeFluency.avgLatencyMs, 2000);
+  assert.equal(activeFluency.completedTurns, 4);
+});
+
+test('callImmersionMissions defines 6 relocation scenarios with 3 objectives each, 0 outdoor Enpal terms, and maps all real-world missions', () => {
+  assert.equal(RELOCATION_AXIS_META.id, 'relocation');
+  assert.equal(CALL_IMMERSION_RELOCATION_SCENARIOS.length, 6);
+
+  const expectedIds = [
+    'reloc_buergeramt_anmeldung',
+    'reloc_wohnungssuche_call',
+    'reloc_erster_arbeitstag_indoor',
+    'reloc_arzttermin_krankenkasse',
+    'reloc_bank_behoerden',
+    'reloc_schule_kita_nachbarschaft',
+  ];
+  assert.deepEqual(
+    CALL_IMMERSION_RELOCATION_SCENARIOS.map((s) => s.id),
+    expectedIds
+  );
+
+  for (const scen of CALL_IMMERSION_RELOCATION_SCENARIOS) {
+    assert.equal(scen.axis, 'relocation');
+    assert.ok(scen.title && scen.desc && scen.openingLine && scen.prompt);
+    assert.equal(scen.missions.length, 3, `${scen.id} must define exactly 3 missions`);
+    assert.ok(Array.isArray(scen.starterSuggestions) && scen.starterSuggestions.length >= 3);
+    assert.ok(Array.isArray(scen.targetVocabulary) && scen.targetVocabulary.length >= 3);
+  }
+
+  // Salvaguarda Enpal indoor estricto (0 términos de tejado / exterior)
+  const enpalReloc = CALL_IMMERSION_RELOCATION_SCENARIOS.find(
+    (s) => s.id === 'reloc_erster_arbeitstag_indoor'
+  );
+  const enpalBlob = JSON.stringify(enpalReloc);
+  assert.doesNotMatch(
+    enpalBlob,
+    /\b(dachmontage|dachziegel|dachfenster|satteldach|flachdach|gerüst|tejado|azotea|outdoor)\b|montaje en alturas/i
+  );
+  assert.match(enpalBlob, /Zählerschrank|Wechselrichter|Batteriespeicher|cuadro eléctrico|inversor|batería/i);
+
+  // Cobertura completa del puente RealWorldMissionsPanel -> escenario específico
+  for (const realMission of REAL_WORLD_MISSIONS) {
+    const mapped = resolveCallScenarioIdForRealMission(realMission.id);
+    assert.ok(mapped, `REAL_TO_CALL_SCENARIO_MAP must map ${realMission.id}`);
+    assert.equal(REAL_TO_CALL_SCENARIO_MAP[realMission.id], mapped);
+  }
+});
+
+test('Phase 1 UI copy respects 100% plain human Spanish (zero technical jargon) across new/updated modules', () => {
+  const forbiddenVisibleJargon =
+    /\b(SRS|WSOLA|DSP|Charon|IndexedDB|localforage|LRU|Firebase|Zero-Trust|PWA|Input|Output|JSON|SSE|API|STT|TTS|Barge-in|Hands-Free)\b/i;
+
+  const visibleMissionCopy = JSON.stringify(
+    CALL_IMMERSION_RELOCATION_SCENARIOS.map(({ title, desc, aiPersona, missions, targetVocabulary }) => ({
+      title,
+      desc,
+      aiPersona,
+      missions,
+      targetVocabulary,
+    }))
+  );
+  assert.doesNotMatch(visibleMissionCopy, forbiddenVisibleJargon);
+
+  const homeText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  assert.match(homeText, /Hablar hoy:/);
+  assert.match(homeText, /Llamada en vivo \(10 min\)/);
+  assert.doesNotMatch(homeText, /Hands-Free|Barge-in/i);
+
+  const roleplayText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/RoleplaySimulator.jsx'), 'utf8');
+  assert.match(roleplayText, /RELOCATION_AXIS_META/);
+  assert.doesNotMatch(roleplayText, /Hands-Free/i);
+});

@@ -108,8 +108,8 @@ export const START_GUIDE = Object.freeze({
     },
     {
       step: 3,
-      title: '3. Práctica activa (IA, Labs o Leselabor)',
-      detail: 'Consolida estructuras con Verbos + Preposición, Sintaxis A2–B1, Leselabor o una misión en Roleplay / Tutor IA.',
+      title: '3. Meta oral de 10 min/día y práctica activa',
+      detail: 'Dedica 10 minutos al día en «Hablar hoy» con llamadas reales de relocalización en Alemania (pensando en alemán), o entrena con Leselabor y laboratorios de gramática.',
     },
     {
       step: 4,
@@ -308,11 +308,11 @@ export const TOOLS_ATLAS = Object.freeze([
     title: 'Suite Conversacional IA (Tutor, Rol, Llamada, Foto, Pódcasts)',
     badge: '5 Modos IA + Audio',
     whatIs:
-      'Ecosistema de práctica activa con Tutor Socrático 24/7, Roleplay con misiones, Modo Llamada manos libres, Modo Foto multimodal, Frase/Diálogo y Micro-Pódcasts.',
+      'Ecosistema de práctica activa con Tutor Socrático 24/7, meta diaria «Hablar hoy» de 10 min con 6 situaciones de relocalización en Alemania, Roleplay, Modo Foto, Frase/Diálogo y Micro-Pódcasts.',
     whenToUse:
-      'Para perder el miedo a hablar, describir objetos de tu trabajo real o practicar diálogos cotidianos y laborales.',
+      'Para completar tus 10 minutos diarios de conversación real pensando en alemán, perder el miedo a hablar o describir objetos de tu trabajo.',
     proTip:
-      'Usa Modo Foto para fotografiar herramientas o carteles en alemán y convertirlos al instante en tarjetas de estudio.',
+      'Empieza una llamada en vivo con 3 objetivos claros e intenta resolver cada turno en alemán antes de pedir una pista en español.',
     keywords: ['tutor ia', 'roleplay', 'rol', 'llamada', 'foto', 'podcasts', 'frase', 'dialogo', 'conversacion', 'hablar'],
     actionId: HELP_ACTION_IDS.OPEN_TUTOR_AI,
     actionLabel: 'Abrir ahora',

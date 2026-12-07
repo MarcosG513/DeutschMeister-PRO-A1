@@ -8,6 +8,10 @@ import CallModeStage from './chat/CallModeStage';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { API_ENDPOINTS } from '../config/apiEndpoints';
 import { ROLEPLAY_AXES, roleplayScenariosCatalog } from '../data/roleplayScenarios';
+import {
+  CALL_IMMERSION_RELOCATION_SCENARIOS,
+  RELOCATION_AXIS_META,
+} from '../data/callImmersionMissions';
 import { recordDailyStudyActivity, recordSkillActivity, scrollInputIntoView } from '../utils/helpers';
 import { captureConversationBundle } from '../services/srsBridgeService';
 import { readSseJsonStream } from '../utils/sseStreamReader';
@@ -24,27 +28,61 @@ const DEFAULT_SUGGESTIONS = [
   { de: 'Vielen Dank und auf Wiedersehen!', es: '¡Muchas gracias y hasta la vista!', grammarTag: 'Cierre' },
 ];
 
+const ALL_ROLEPLAY_SCENARIOS = [
+  ...CALL_IMMERSION_RELOCATION_SCENARIOS,
+  ...roleplayScenariosCatalog,
+];
+
 const RoleplaySimulator = ({
   onExit,
   initialMode = 'roleplay',
+  initialScenarioId = null,
 }) => {
-  const [selectedAxis, setSelectedAxis] = useState('all');
-  const [scenario, setScenario] = useState(null);
+  const initialMatchedScenario = useMemo(
+    () =>
+      initialScenarioId
+        ? ALL_ROLEPLAY_SCENARIOS.find((s) => s.id === initialScenarioId) || null
+        : null,
+    [initialScenarioId]
+  );
+
+  const [selectedAxis, setSelectedAxis] = useState(() =>
+    initialMode === 'call' && !initialMatchedScenario ? 'relocation' : 'all'
+  );
+  const [scenario, setScenario] = useState(() => initialMatchedScenario);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isBlurting, setIsBlurting] = useState(false);
+  const [isBlurting, setIsBlurting] = useState(
+    () => Boolean(initialMatchedScenario && initialMode !== 'call' && initialMode !== 'phrase')
+  );
   const [blurtInput, setBlurtInput] = useState('');
   const [playingMsgIndex, setPlayingMsgIndex] = useState(null);
   const [playingSuggestionText, setPlayingSuggestionText] = useState(null);
   const [showSuggestions, setShowSuggestions] = useState(true);
-  const [suggestions, setSuggestions] = useState([]);
-  const [missionsStatus, setMissionsStatus] = useState([]);
+  const [suggestions, setSuggestions] = useState(
+    () => initialMatchedScenario?.starterSuggestions || []
+  );
+  const [missionsStatus, setMissionsStatus] = useState(() =>
+    initialMatchedScenario
+      ? (initialMatchedScenario.missions || DEFAULT_MISSIONS).map((m) => ({
+          id: m.id,
+          titleEs: m.titleEs,
+          completed: false,
+          evidenceDe: '',
+        }))
+      : []
+  );
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [isAnalyzingDiagnostic, setIsAnalyzingDiagnostic] = useState(false);
   const [diagnosticData, setDiagnosticData] = useState(null);
   const chatEndRef = useRef(null);
   const streamAbortRef = useRef(null);
+
+  const combinedAxes = useMemo(
+    () => [ROLEPLAY_AXES[0], RELOCATION_AXIS_META, ...ROLEPLAY_AXES.slice(1)],
+    []
+  );
 
   useEffect(() => {
     return () => {
@@ -92,49 +130,13 @@ const RoleplaySimulator = ({
   };
 
   const filteredScenarios = useMemo(() => {
-    if (selectedAxis === 'all') return roleplayScenariosCatalog;
-    return roleplayScenariosCatalog.filter((s) => s.axis === selectedAxis);
+    if (selectedAxis === 'all') return ALL_ROLEPLAY_SCENARIOS;
+    return ALL_ROLEPLAY_SCENARIOS.filter((s) => s.axis === selectedAxis);
   }, [selectedAxis]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
-
-  const handleSelectScenario = (scen) => {
-    stopCurrentAudio();
-    setPlayingMsgIndex(null);
-    setPlayingSuggestionText(null);
-    setScenario(scen);
-    setMissionsStatus(
-      (scen.missions || DEFAULT_MISSIONS).map((m) => ({
-        id: m.id,
-        titleEs: m.titleEs,
-        completed: false,
-        evidenceDe: '',
-      }))
-    );
-    setSuggestions(scen.starterSuggestions || DEFAULT_SUGGESTIONS);
-    setShowSuggestions(true);
-    setIsDiagnosticOpen(false);
-    setDiagnosticData(null);
-
-    if (initialMode === 'call' || initialMode === 'phrase') {
-      setIsBlurting(false);
-      if (initialMode === 'phrase') {
-        startScenario(scen);
-      }
-    } else {
-      setIsBlurting(true);
-      setBlurtInput('');
-    }
-  };
-
-  const submitBlurting = () => {
-    if (blurtInput.trim().split(/[\s,;]+/).filter((w) => w.length >= 2).length < 2) return;
-    setIsBlurting(false);
-    recordSkillActivity('writing', 3).catch(() => {});
-    startScenario(scenario);
-  };
 
   const streamRoleplayTurn = async (conversationHistory, scen, prevMissions, turnOptions = {}) => {
     const {
@@ -305,6 +307,42 @@ const RoleplaySimulator = ({
     }
   };
 
+  const handleSelectScenario = (scen) => {
+    stopCurrentAudio();
+    setPlayingMsgIndex(null);
+    setPlayingSuggestionText(null);
+    setScenario(scen);
+    setMissionsStatus(
+      (scen.missions || DEFAULT_MISSIONS).map((m) => ({
+        id: m.id,
+        titleEs: m.titleEs,
+        completed: false,
+        evidenceDe: '',
+      }))
+    );
+    setSuggestions(scen.starterSuggestions || DEFAULT_SUGGESTIONS);
+    setShowSuggestions(true);
+    setIsDiagnosticOpen(false);
+    setDiagnosticData(null);
+
+    if (initialMode === 'call' || initialMode === 'phrase') {
+      setIsBlurting(false);
+      if (initialMode === 'phrase') {
+        startScenario(scen);
+      }
+    } else {
+      setIsBlurting(true);
+      setBlurtInput('');
+    }
+  };
+
+  const submitBlurting = () => {
+    if (blurtInput.trim().split(/[\s,;]+/).filter((w) => w.length >= 2).length < 2) return;
+    setIsBlurting(false);
+    recordSkillActivity('writing', 3).catch(() => {});
+    startScenario(scenario);
+  };
+
   const sendMessage = async () => {
     if (!input.trim() || !scenario || loading) return;
     stopCurrentAudio();
@@ -445,12 +483,12 @@ const RoleplaySimulator = ({
             <Sparkles size={32} aria-hidden="true" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-800">
-            {initialMode === 'call' ? 'Modo Llamada Hands-Free A1–A2' : 'Simulador de Rol A1–A2'}
+            {initialMode === 'call' ? 'Llamada en alemán (manos libres) A1–B1' : 'Simulador de Rol A1–B1'}
           </h2>
           <p className="text-slate-500 text-sm sm:text-base mt-2">
             {initialMode === 'call'
-              ? 'Elige una situación para hablar por voz en pantalla oscura con tu profesor y evaluación al colgar.'
-              : 'Practica situaciones reales de trámites en Alemania y trabajo técnico con 3 misiones y diagnóstico.'}
+              ? 'Elige una situación real para hablar 10 minutos al día con 3 objetivos claros y evaluación al colgar.'
+              : 'Practica situaciones reales de relocalización en Alemania y trabajo técnico con 3 objetivos y diagnóstico.'}
           </p>
         </div>
 
@@ -460,7 +498,7 @@ const RoleplaySimulator = ({
           aria-label="Filtrar escenarios de roleplay por eje"
           className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar border-b border-slate-200 mb-5"
         >
-          {ROLEPLAY_AXES.map((ax) => {
+          {combinedAxes.map((ax) => {
             const active = selectedAxis === ax.id;
             return (
               <button
@@ -507,6 +545,12 @@ const RoleplaySimulator = ({
               </div>
               <h3 className="font-bold text-slate-800 text-base sm:text-lg">{scen.title}</h3>
               <p className="text-xs sm:text-sm text-slate-500 mt-1.5">{scen.desc}</p>
+              {Array.isArray(scen.missions) && scen.missions.length > 0 && (
+                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                  <CheckCircle2 size={12} aria-hidden="true" />
+                  <span>{scen.missions.length} objetivos verificables</span>
+                </span>
+              )}
             </button>
           ))}
         </div>

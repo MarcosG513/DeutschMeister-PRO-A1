@@ -18,6 +18,14 @@ import {
   parseSkillPyramidState,
   serializeSkillPyramidState,
 } from './skillPyramidEngine';
+import {
+  DEFAULT_ORAL_IMMERSION_STATE,
+  addDailySpeakingSeconds,
+  mergeOralImmersionStates,
+  normalizeOralImmersionState,
+  parseOralImmersionState,
+  serializeOralImmersionState,
+} from './oralImmersionEngine';
 
 export const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
   for (let i = 0; i < retries; i++) {
@@ -287,6 +295,7 @@ const metricsCache = {
   learningProfile: null,
   learningMethod: DEFAULT_LEARNING_METHOD,
   skillPyramidState: null,
+  oralImmersionState: null,
 };
 
 let hydrationPromise = null;
@@ -396,6 +405,14 @@ const flushLocalPersist = () => {
           )
         );
       }
+      if (keysToFlush.includes('dm_oral_immersion_v1') && metricsCache.oralImmersionState) {
+        writes.push(
+          localforage.setItem(
+            'dm_oral_immersion_v1',
+            normalizeOralImmersionState(metricsCache.oralImmersionState)
+          )
+        );
+      }
       await Promise.all(writes);
     })
     .catch((err) => {
@@ -444,22 +461,39 @@ const pushPedagogyProgressToCloud = async (uid) => {
     if (metricsCache.skillPyramidState) {
       payload.skillPyramidState = normalizeSkillPyramidState(metricsCache.skillPyramidState);
     }
+    if (metricsCache.oralImmersionState) {
+      payload.oralImmersionState = normalizeOralImmersionState(metricsCache.oralImmersionState);
+    }
     try {
       await setDoc(progressRef, payload, { merge: true });
     } catch (writeErr) {
       const codeStr = String(writeErr?.code || '').toLowerCase();
       const msgStr = String(writeErr?.message || '').toLowerCase();
-      if (
-        (codeStr.includes('permission-denied') || msgStr.includes('permission')) &&
-        ('learningMethod' in payload || 'skillPyramidState' in payload)
-      ) {
-        const legacyPayload = { ...payload };
-        delete legacyPayload.learningMethod;
-        delete legacyPayload.skillPyramidState;
-        await setDoc(progressRef, legacyPayload, { merge: true });
-      } else {
-        throw writeErr;
+      if (codeStr.includes('permission-denied') || msgStr.includes('permission')) {
+        if ('oralImmersionState' in payload) {
+          const withoutOralPayload = { ...payload };
+          delete withoutOralPayload.oralImmersionState;
+          try {
+            await setDoc(progressRef, withoutOralPayload, { merge: true });
+            return;
+          } catch (secondErr) {
+            const code2 = String(secondErr?.code || '').toLowerCase();
+            const msg2 = String(secondErr?.message || '').toLowerCase();
+            if (!(code2.includes('permission-denied') || msg2.includes('permission'))) {
+              throw secondErr;
+            }
+          }
+        }
+        if ('learningMethod' in payload || 'skillPyramidState' in payload) {
+          const legacyPayload = { ...payload };
+          delete legacyPayload.oralImmersionState;
+          delete legacyPayload.learningMethod;
+          delete legacyPayload.skillPyramidState;
+          await setDoc(progressRef, legacyPayload, { merge: true });
+          return;
+        }
       }
+      throw writeErr;
     }
   } catch (err) {
     console.warn('[Metrics Sync] Cloud write deferred/skipped:', err?.message || err);
@@ -496,6 +530,7 @@ const ensureMetricsHydrated = async () => {
         savedLearningProfile,
         savedLearningMethod,
         savedSkillPyramidState,
+        savedOralImmersionState,
       ] = await Promise.all([
         localforage.getItem('dm_cards_studied'),
         localforage.getItem('dm_completed_modules'),
@@ -508,6 +543,7 @@ const ensureMetricsHydrated = async () => {
         localforage.getItem('dm_user_learning_profile'),
         localforage.getItem('dm_learning_method'),
         localforage.getItem('dm_skill_pyramid_state'),
+        localforage.getItem('dm_oral_immersion_v1'),
       ]);
 
       const initialCards = Array.isArray(savedCards) ? savedCards.filter(Boolean) : [];
@@ -688,6 +724,22 @@ const ensureMetricsHydrated = async () => {
       if (resolvedPyramid) {
         safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(resolvedPyramid));
       }
+
+      const lsOral = parseOralImmersionState(safeGetLocalStorage('dm_oral_immersion_v1'));
+      const lfOral =
+        savedOralImmersionState && typeof savedOralImmersionState === 'object'
+          ? normalizeOralImmersionState(savedOralImmersionState)
+          : null;
+      let resolvedOral = null;
+      if (lsOral && lfOral) {
+        resolvedOral = mergeOralImmersionStates(lsOral, lfOral);
+      } else {
+        resolvedOral = lsOral || lfOral || null;
+      }
+      metricsCache.oralImmersionState = resolvedOral;
+      if (resolvedOral) {
+        safeSetLocalStorage('dm_oral_immersion_v1', serializeOralImmersionState(resolvedOral));
+      }
       safeSetLocalStorage('dm_study_dates', JSON.stringify(Array.from(metricsCache.studyDates)));
       safeSetLocalStorage('dm_today_actions', JSON.stringify({ date: todayStr, count: mergedTodayCount }));
       safeSetLocalStorage('dm_skill_points', JSON.stringify(mergedSkills));
@@ -785,7 +837,8 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
         Object.values(metricsCache.skillPoints).some((v) => v > 0) ||
         Boolean(metricsCache.learningProfile) ||
         metricsCache.learningMethod !== DEFAULT_LEARNING_METHOD ||
-        Boolean(metricsCache.skillPyramidState);
+        Boolean(metricsCache.skillPyramidState) ||
+        Boolean(metricsCache.oralImmersionState);
       if (hasLocalData) {
         cloudSyncQueue = cloudSyncQueue.then(() => pushPedagogyProgressToCloud(uid));
       }
@@ -986,6 +1039,33 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
       dirtyLocalKeys.push('dm_learning_method');
       dispatchMetricEvent('learningMethodUpdated', { learningMethod: cloudMethodRaw });
     } else if (hasLocalMethod && cloudMethodRaw !== localMethod) {
+      cloudNeedsUpdate = true;
+    }
+
+    // 9. Merge oralImmersionState preservando máximo por fecha local
+    const cloudOralRaw =
+      cloud.oralImmersionState && typeof cloud.oralImmersionState === 'object'
+        ? normalizeOralImmersionState(cloud.oralImmersionState)
+        : null;
+    const localOral = metricsCache.oralImmersionState
+      ? normalizeOralImmersionState(metricsCache.oralImmersionState)
+      : null;
+
+    if (cloudOralRaw) {
+      const mergedOral = localOral ? mergeOralImmersionStates(localOral, cloudOralRaw) : cloudOralRaw;
+      const serializedMerged = serializeOralImmersionState(mergedOral);
+      const serializedLocal = localOral ? serializeOralImmersionState(localOral) : '';
+      const serializedCloud = serializeOralImmersionState(cloudOralRaw);
+      if (serializedMerged !== serializedLocal) {
+        metricsCache.oralImmersionState = mergedOral;
+        safeSetLocalStorage('dm_oral_immersion_v1', serializedMerged);
+        dirtyLocalKeys.push('dm_oral_immersion_v1');
+        dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: { ...mergedOral } });
+      }
+      if (serializedMerged !== serializedCloud) {
+        cloudNeedsUpdate = true;
+      }
+    } else if (localOral && localOral.updatedAt > 0) {
       cloudNeedsUpdate = true;
     }
 
@@ -1256,6 +1336,60 @@ export const saveSkillPyramidState = async (partialOrFull = {}) => {
       ...partialOrFull,
       updatedAt: Date.now(),
     });
+  }
+};
+
+export const getOralImmersionStateSync = () => {
+  if (metricsCache.oralImmersionState) {
+    return normalizeOralImmersionState(metricsCache.oralImmersionState);
+  }
+  const lsParsed = parseOralImmersionState(safeGetLocalStorage('dm_oral_immersion_v1'));
+  return lsParsed || normalizeOralImmersionState(DEFAULT_ORAL_IMMERSION_STATE);
+};
+
+export const getOralImmersionState = async () => {
+  try {
+    await ensureMetricsHydrated();
+    if (metricsCache.oralImmersionState) {
+      return normalizeOralImmersionState(metricsCache.oralImmersionState);
+    }
+    const lsParsed = parseOralImmersionState(safeGetLocalStorage('dm_oral_immersion_v1'));
+    return lsParsed || normalizeOralImmersionState(DEFAULT_ORAL_IMMERSION_STATE);
+  } catch {
+    return getOralImmersionStateSync();
+  }
+};
+
+export const recordSpeakingSeconds = async (deltaSeconds, options = {}) => {
+  const safeDelta = Math.max(0, Math.round(Number(deltaSeconds) || 0));
+  const countSession = Boolean(options?.countSession);
+  if (safeDelta <= 0 && !countSession) {
+    return getOralImmersionStateSync();
+  }
+  try {
+    await ensureMetricsHydrated();
+    const base =
+      metricsCache.oralImmersionState ||
+      parseOralImmersionState(safeGetLocalStorage('dm_oral_immersion_v1')) ||
+      DEFAULT_ORAL_IMMERSION_STATE;
+    const nextState = addDailySpeakingSeconds(base, safeDelta, {
+      ...options,
+      dateStr: options?.dateStr || getLocalDateString(),
+    });
+    metricsCache.oralImmersionState = nextState;
+    safeSetLocalStorage('dm_oral_immersion_v1', serializeOralImmersionState(nextState));
+    const dirtyKeys = ['dm_oral_immersion_v1'];
+    if (safeDelta >= 5) {
+      const streakRes = applyDailyStudyActivityMutation();
+      if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    }
+    scheduleLocalPersist(dirtyKeys);
+    scheduleCloudSync();
+    dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: { ...nextState } });
+    return nextState;
+  } catch (err) {
+    console.warn('Error registrando segundos de habla diaria:', err);
+    return getOralImmersionStateSync();
   }
 };
 
@@ -1538,6 +1672,7 @@ export const resetLocalUserCaches = async () => {
   metricsCache.learningProfile = null;
   metricsCache.learningMethod = DEFAULT_LEARNING_METHOD;
   metricsCache.skillPyramidState = null;
+  metricsCache.oralImmersionState = null;
 
   const lsKeys = [
     'dm_study_streak',
@@ -1554,6 +1689,7 @@ export const resetLocalUserCaches = async () => {
     'dm_user_learning_profile',
     'dm_learning_method',
     'dm_skill_pyramid_state',
+    'dm_oral_immersion_v1',
     'dm_quiz_streak',
     'dm_quiz_best_streak',
     'dm_driving_progress_v1',
@@ -1586,6 +1722,7 @@ export const resetLocalUserCaches = async () => {
     'dm_user_learning_profile',
     'dm_learning_method',
     'dm_skill_pyramid_state',
+    'dm_oral_immersion_v1',
     'dm_driving_progress_v1',
   ];
   try {
@@ -1604,6 +1741,7 @@ export const resetLocalUserCaches = async () => {
   dispatchMetricEvent('learningProfileUpdated', { learningProfile: null });
   dispatchMetricEvent('learningMethodUpdated', { learningMethod: DEFAULT_LEARNING_METHOD });
   dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: null });
+  dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: normalizeOralImmersionState(DEFAULT_ORAL_IMMERSION_STATE) });
 };
 
 

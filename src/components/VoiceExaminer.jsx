@@ -1,8 +1,9 @@
 // src/components/VoiceExaminer.jsx
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, CheckCircle2, AlertCircle, Bot, Sparkles, Hand, ArrowRight, Volume2 } from 'lucide-react';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
+import { recordSpeakingSeconds } from '../utils/helpers';
 
 const STOPWORDS = new Set(['ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen', 'und', 'ist', 'sind', 'bin', 'bitte']);
 
@@ -16,6 +17,7 @@ const VoiceExaminer = ({
 }) => {
   const [result, setResult] = useState(null);
   const [selectedOption, setSelectedOption] = useState('');
+  const listenStartRef = useRef(null);
 
   const {
     isListening,
@@ -51,7 +53,14 @@ const VoiceExaminer = ({
     stopCurrentAudio();
     setResult(null);
     setSelectedOption('');
+    listenStartRef.current = Date.now();
     startListening((speechResult) => {
+      const startedAt = listenStartRef.current;
+      listenStartRef.current = null;
+      if (startedAt && String(speechResult || '').trim().length > 0) {
+        const elapsedSec = Math.max(1, Math.min(60, Math.round((Date.now() - startedAt) / 1000)));
+        recordSpeakingSeconds(elapsedSec, { scenarioId: 'voice_examiner' }).catch(() => {});
+      }
       const normalizedWords = (speechResult || "")
         .toLowerCase()
         .replace(/[.,!?]/g, ' ')

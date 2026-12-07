@@ -38,6 +38,7 @@ import {
   computeStageProgress,
   getRecommendedNextStep,
 } from '../utils/learningPathEngine';
+import { computeDailySpeakingProgress } from '../utils/oralImmersionEngine';
 
 const SkillPyramidHub = lazy(() => import('./SkillPyramidHub'));
 
@@ -104,6 +105,7 @@ function HomeDashboard({
   streakSummary = null,
   skillProgress = null,
   srsStats = null,
+  oralImmersionState = null,
   learningProfile = null,
   completedModuleIds = [],
   studiedCardIds = [],
@@ -243,7 +245,7 @@ function HomeDashboard({
       const specialMeta = {
         driving: { label: 'Modo Conducción', emoji: '🚗', title: 'Fahrmodus Manos Libres', sub: 'Retoma tus clases guiadas en audio' },
         roleplay: { label: 'Simulador de Rol IA', emoji: '🎭', title: 'Conversación con Misiones A1–B1', sub: 'Practica situaciones reales y laborales con repaso inteligente' },
-        call: { label: 'Modo Llamada Hands-Free', emoji: '📞', title: 'Llamada de práctica en alemán', sub: 'Habla por voz con velocidad natural y evaluación al colgar' },
+        call: { label: 'Llamada en alemán', emoji: '📞', title: 'Llamada de práctica en alemán', sub: 'Habla por voz con velocidad natural y evaluación al colgar' },
         photo: { label: 'Modo Foto Multimodal', emoji: '📸', title: 'Describe Escenas Reales', sub: 'Analiza fotos y guarda vocabulario para repasar' },
         phrase: { label: 'Modo Frase y Diálogo', emoji: '💬', title: 'Frases Satzklammer & Turnos', sub: 'Construye oraciones y dialoga paso a paso en alemán' },
         podcast: { label: 'Micro-Pódcasts sin internet', emoji: '🎙️', title: 'Pódcasts con texto sincronizado', sub: 'Episodios A1–B1 sin conexión a 0.75x / 0.85x / 1.0x' },
@@ -273,6 +275,15 @@ function HomeDashboard({
     if (Number.isFinite(provided) && provided > 0) return provided;
     return countUniqueVocabularyCards(chapters);
   }, [totalUniqueCardsCount, chapters]);
+
+  const dailyOralProgress = useMemo(
+    () => computeDailySpeakingProgress(oralImmersionState),
+    [oralImmersionState]
+  );
+
+  const ringRadius = 18;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringStrokeOffset = ringCircumference * (1 - dailyOralProgress.percent / 100);
 
   const progressPercentage =
     resolvedTotalUniqueCardsCount > 0
@@ -585,6 +596,67 @@ function HomeDashboard({
             className="h-full bg-indigo-600 rounded-full transition-all duration-500"
             style={{ width: `${Math.max(4, activeRoutePercent)}%` }}
           />
+        </div>
+
+        {/* Meta diaria oral: 10 min/día de conversación real */}
+        <div className="pt-2.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative w-11 h-11 shrink-0 flex items-center justify-center" aria-hidden="true">
+              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 44 44">
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="#e2e8f0"
+                  strokeWidth="4"
+                />
+                <circle
+                  cx="22"
+                  cy="22"
+                  r={ringRadius}
+                  fill="none"
+                  stroke={dailyOralProgress.goalReached ? '#10b981' : '#0ea5e9'}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringStrokeOffset}
+                />
+              </svg>
+              <PhoneCall
+                size={15}
+                className={dailyOralProgress.goalReached ? 'text-emerald-600 absolute' : 'text-sky-600 absolute'}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs sm:text-sm font-black text-slate-900">
+                  Hablar hoy: {dailyOralProgress.displayMinutes} / {dailyOralProgress.goalMinutes} min
+                </span>
+                {dailyOralProgress.goalReached ? (
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Meta cumplida
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold text-slate-500">
+                    ({dailyOralProgress.displayMinutesLabel})
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-600 truncate">
+                Intercambio en casa · 6 situaciones reales en Alemania con 3 objetivos por llamada.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenSpecialView?.('call')}
+            className="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
+          >
+            <PhoneCall size={15} aria-hidden="true" />
+            <span>Llamada en vivo (10 min)</span>
+          </button>
         </div>
       </section>
 

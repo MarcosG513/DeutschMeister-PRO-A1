@@ -32,6 +32,8 @@ import {
   getSkillPyramidState,
   getSkillPyramidStateSync,
   saveSkillPyramidState,
+  getOralImmersionState,
+  getOralImmersionStateSync,
   getStreakSummary,
   getStreakSummarySync,
   getSkillProgressSummary,
@@ -56,6 +58,7 @@ import {
   classifyWordVocabularyTier,
   getTechnicalSpecialtyById,
 } from './utils/skillPyramidEngine';
+import { resolveCallScenarioIdForRealMission } from './data/callImmersionMissions';
 import { playGermanAudio, stopCurrentAudio } from './services/aiAudioService';
 import { readSseJsonStream } from './utils/sseStreamReader';
 import { API_ENDPOINTS } from './config/apiEndpoints';
@@ -305,6 +308,11 @@ export default function App() {
     setActivePresentationId(null);
     setActiveStudyPlanId(null);
     setQuizInitialScope(options.quizScope || 'chapter');
+    if (targetView === 'call' || targetView === 'roleplay') {
+      setRoleplayInitialScenarioId(options.scenarioId || null);
+    } else {
+      setRoleplayInitialScenarioId(null);
+    }
     setIsHomeOpen(false);
     setIsMenuOpen(false);
     setViewMode(targetView);
@@ -345,6 +353,8 @@ export default function App() {
   const [studiedCardIds, setStudiedCardIds] = useState(() => getStudiedCardIdsSync());
   const [completedModuleIds, setCompletedModuleIds] = useState(() => getCompletedModuleIdsSync());
   const [learningProfile, setLearningProfile] = useState(() => getLearningProfileSync());
+  const [oralImmersionState, setOralImmersionState] = useState(() => getOralImmersionStateSync());
+  const [roleplayInitialScenarioId, setRoleplayInitialScenarioId] = useState(null);
   const [streakSummary, setStreakSummary] = useState(() => getStreakSummarySync());
   const [skillProgress, setSkillProgress] = useState(() =>
     getSkillProgressSummarySync(0, totalUniqueCardsCount)
@@ -819,6 +829,7 @@ export default function App() {
         nextProfile,
         nextMethod,
         nextPyramid,
+        nextOralImmersion,
         nextGrammarSummary,
       ] = await Promise.all([
         getStreakSummary(),
@@ -829,6 +840,7 @@ export default function App() {
         getLearningProfile(),
         getLearningMethod(),
         getSkillPyramidState(),
+        getOralImmersionState(),
         getSrsGrammarErrorSummary(),
       ]);
       if (nextStreak) setStreakSummary(nextStreak);
@@ -839,6 +851,7 @@ export default function App() {
       if (nextProfile) setLearningProfile(nextProfile);
       if (nextMethod) setLearningMethod(nextMethod);
       if (nextPyramid) setSkillPyramidState(nextPyramid);
+      if (nextOralImmersion) setOralImmersionState(nextOralImmersion);
       if (nextGrammarSummary) setSrsGrammarErrorSummary(nextGrammarSummary);
     };
     const handleStudied = (e) => {
@@ -865,6 +878,13 @@ export default function App() {
         refreshTelemetry();
       }
     };
+    const handleOralImmersionUpdated = (e) => {
+      if (e?.detail?.oralImmersionState) {
+        setOralImmersionState(e.detail.oralImmersionState);
+      } else {
+        refreshTelemetry();
+      }
+    };
     const handleGeneralTelemetry = () => {
       refreshTelemetry();
     };
@@ -877,6 +897,7 @@ export default function App() {
     window.addEventListener('learningProfileUpdated', handleLearningProfileUpdated);
     window.addEventListener('learningMethodUpdated', handleLearningMethodUpdated);
     window.addEventListener('skillPyramidUpdated', handleSkillPyramidUpdated);
+    window.addEventListener('oralImmersionUpdated', handleOralImmersionUpdated);
     refreshTelemetry();
 
     return () => {
@@ -888,6 +909,7 @@ export default function App() {
       window.removeEventListener('learningProfileUpdated', handleLearningProfileUpdated);
       window.removeEventListener('learningMethodUpdated', handleLearningMethodUpdated);
       window.removeEventListener('skillPyramidUpdated', handleSkillPyramidUpdated);
+      window.removeEventListener('oralImmersionUpdated', handleOralImmersionUpdated);
     };
   }, [totalUniqueCardsCount]);
 
@@ -1014,6 +1036,8 @@ export default function App() {
       setLearningProfile(getLearningProfileSync());
       setLearningMethod(getLearningMethodSync());
       setSkillPyramidState(getSkillPyramidStateSync());
+      setOralImmersionState(getOralImmersionStateSync());
+      setRoleplayInitialScenarioId(null);
       setSrsGrammarErrorSummary(getSrsGrammarErrorSummarySync());
       setChatMessages([{
         role: "model",
@@ -1130,13 +1154,14 @@ export default function App() {
         syncSrsDeckFromCloud(user.uid),
       ]);
       if (cancelled) return;
-      const [profile, studiedIds, completedIds, syncedMethod, syncedPyramid, grammarSummary] =
+      const [profile, studiedIds, completedIds, syncedMethod, syncedPyramid, syncedOral, grammarSummary] =
         await Promise.all([
           getLearningProfile(),
           getStudiedCardIds(),
           getCompletedModuleIds(),
           getLearningMethod(),
           getSkillPyramidState(),
+          getOralImmersionState(),
           getSrsGrammarErrorSummary(),
         ]);
       if (cancelled) return;
@@ -1145,6 +1170,7 @@ export default function App() {
       setLearningProfile(profile || getLearningProfileSync());
       setLearningMethod(syncedMethod || getLearningMethodSync());
       setSkillPyramidState(syncedPyramid || getSkillPyramidStateSync());
+      setOralImmersionState(syncedOral || getOralImmersionStateSync());
       setSrsGrammarErrorSummary(grammarSummary || getSrsGrammarErrorSummarySync());
       if (!profile?.onboardingCompleted && !profile?.skipped && !onboardingDismissedThisSessionRef.current) {
         setIsOnboardingOpen(true);
@@ -2844,6 +2870,7 @@ export default function App() {
               streakSummary={streakSummary}
               skillProgress={skillProgress}
               srsStats={srsStats}
+              oralImmersionState={oralImmersionState}
               learningProfile={learningProfile}
               completedModuleIds={completedModuleIds}
               studiedCardIds={studiedCardIds}
@@ -2872,8 +2899,9 @@ export default function App() {
           {(viewMode === "roleplay" || viewMode === "call") && (
             <div className="pt-[max(0.75rem,env(safe-area-inset-top))]">
               <RoleplaySimulator
-                key={viewMode}
+                key={`${viewMode}_${roleplayInitialScenarioId || 'default'}`}
                 initialMode={viewMode === "call" ? "call" : "roleplay"}
+                initialScenarioId={roleplayInitialScenarioId}
                 onExit={handleExitToOrigin}
               />
             </div>
@@ -2951,8 +2979,11 @@ export default function App() {
               completedMissions={skillPyramidState?.completedMissions || []}
               onToggleMissionComplete={handleToggleRealMission}
               onLaunchRoleplayCall={(mission) => {
+                const targetScenarioId =
+                  mission?.linkedScenarioId || resolveCallScenarioIdForRealMission(mission?.id);
                 handleOpenSpecialView(
-                  mission?.suggestedRoleplayMode === 'call' ? 'call' : 'roleplay'
+                  mission?.suggestedRoleplayMode === 'call' ? 'call' : 'roleplay',
+                  { scenarioId: targetScenarioId }
                 );
               }}
               onExit={handleExitToOrigin}
