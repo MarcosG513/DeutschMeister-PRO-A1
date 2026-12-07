@@ -597,6 +597,15 @@ const ROLEPLAY_TURN_V2_SCHEMA = {
   required: ["replyDe", "translationEs", "suggestedReplies", "grammarCorrections", "missionsStatus", "allMissionsCompleted"]
 };
 
+const SIMPLIFY_GERMAN_SCHEMA = {
+  type: SchemaType.OBJECT,
+  properties: {
+    simplifiedDe: { type: SchemaType.STRING },
+    translationEs: { type: SchemaType.STRING }
+  },
+  required: ["simplifiedDe", "translationEs"]
+};
+
 const PHOTO_ANALYSIS_SCHEMA = {
   type: SchemaType.OBJECT,
   properties: {
@@ -970,9 +979,52 @@ export const runRoleplaySimulator = onRequest({
     action = "turn",
     missions = [],
     previousMissionsStatus = [],
+    lastAiReplyDe = "",
     audioBase64 = "",
     audioMimeType = ""
   } = data || {};
+
+  if (action === "simplify_german") {
+    const cleanReply = String(lastAiReplyDe || "")
+      .replace(/[*_#`~]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 500);
+    if (!cleanReply) {
+      res.status(400).json({ error: "Falta lastAiReplyDe para simplificar." });
+      return;
+    }
+    const cleanScene = String(escenario || "").trim().slice(0, 300);
+    const simplifySystem = `Eres un profesor de alemán experto en andamiaje comprensible (i+1) para hispanohablantes A1–B1.
+Tu tarea es reformular una frase alemana manteniendo el mismo sentido e intención, usando 1 o 2 frases muy cortas y simples (<= 8 palabras por frase, nivel A1 claro).
+REGLAS ESTRICTAS:
+1. "simplifiedDe" DEBE estar 100 % en alemán natural (prohibido incluir palabras en español, aclaraciones ni Markdown).
+2. "translationEs" debe ser la traducción fiel al español de "simplifiedDe".
+Responde ÚNICAMENTE con JSON válido.`;
+    const simplifyPrompt = `${cleanScene ? `Escenario: "${cleanScene}"\n` : ""}Frase original en alemán del interlocutor: "${cleanReply}"\nReescríbela en alemán más simple y corto (A1).`;
+
+    try {
+      const simplified = await invokeWithDeepSeekFallback(simplifySystem, simplifyPrompt, {
+        isJson: true,
+        responseSchema: SIMPLIFY_GERMAN_SCHEMA,
+        temperature: 0.2,
+        maxOutputTokens: 220,
+        model: "gemini-3.5-flash-lite"
+      });
+      res.status(200).json({
+        simplifiedDe: String(simplified?.simplifiedDe || cleanReply)
+          .replace(/\*\*/g, "")
+          .replace(/\*/g, "")
+          .trim(),
+        translationEs: String(simplified?.translationEs || "").trim()
+      });
+    } catch (simpErr) {
+      console.error("Roleplay simplify_german error:", simpErr);
+      res.status(500).json({ error: "No se pudo simplificar la frase en alemán." });
+    }
+    return;
+  }
+
   if (!historialConversacion || !escenario) {
     res.status(400).send("Faltan parámetros requeridos: historialConversacion o escenario");
     return;

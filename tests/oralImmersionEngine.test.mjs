@@ -215,3 +215,68 @@ test('Phase 1 UI copy respects 100% plain human Spanish (zero technical jargon) 
   assert.match(roleplayText, /RELOCATION_AXIS_META/);
   assert.doesNotMatch(roleplayText, /Hands-Free/i);
 });
+
+test('Phase 2 edge cases: German Thinking Index and local fluency metrics handle bounds cleanly', () => {
+  assert.equal(computeGermanThinkingIndex({ userTurns: 0, spanishHintsUsed: 0 }), 100);
+  assert.equal(computeGermanThinkingIndex({ userTurns: -2, spanishHintsUsed: -1 }), 100);
+  assert.equal(computeGermanThinkingIndex({ userTurns: 1, spanishHintsUsed: 99 }), 15);
+  assert.equal(computeGermanThinkingIndex({ userTurns: 5, spanishHintsUsed: 0 }), 100);
+
+  const highDensity = computeLocalFluencyMetrics({
+    userTurns: 10,
+    totalUserWords: 180,
+    speakingSeconds: 180,
+    responseLatenciesMs: [900, 1200, 999999, -50],
+  });
+  assert.equal(highDensity.fluencyScore, 100);
+  assert.equal(highDensity.avgLatencyMs, 1050);
+
+  const slowTurns = computeLocalFluencyMetrics({
+    userTurns: 2,
+    totalUserWords: 4,
+    speakingSeconds: 60,
+    responseLatenciesMs: [9500, 10500],
+  });
+  assert.ok(slowTurns.fluencyScore >= 10 && slowTurns.fluencyScore < 60);
+  assert.equal(slowTurns.avgLatencyMs, 10000);
+});
+
+test('Phase 2 contracts: RAM ephemeral audio cache, simplify_german backend, 3-level Think-in-German UI & zero visible jargon', () => {
+  const audioSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/services/aiAudioService.js'), 'utf8');
+  assert.match(audioSrc, /const MAX_EPHEMERAL_RAM_BLOBS = 6;/);
+  assert.match(audioSrc, /const ephemeralCallAudioRamCache = new Map\(\);/);
+  assert.match(audioSrc, /export function clearEphemeralCallAudioRamCache\(/);
+  assert.match(audioSrc, /export async function playEphemeralGermanAudio\(/);
+  assert.match(audioSrc, /ephemeral:\s*true/);
+
+  const fnSrc = fs.readFileSync(path.join(REPO_ROOT, 'functions/index.js'), 'utf8');
+  const rpStart = fnSrc.indexOf('export const runRoleplaySimulator = onRequest(');
+  const rpEnd = fnSrc.indexOf('export const evaluateEmail = onCall(', rpStart);
+  assert.ok(rpStart > -1 && rpEnd > rpStart);
+  const rpBody = fnSrc.slice(rpStart, rpEnd);
+  assert.match(rpBody, /await assertApprovedUser\(req\);/);
+  assert.match(rpBody, /if \(action === "simplify_german"\)/);
+  assert.match(rpBody, /model:\s*"gemini-3\.5-flash-lite"/);
+  assert.match(rpBody, /action === "evaluate_final"/);
+  assert.match(fnSrc, /const ALL_AI_SECRETS = \[geminiPaidKey, geminiPaidKey2, falKey\];/);
+
+  const callSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/chat/CallModeStage.jsx'), 'utf8');
+  assert.match(callSrc, /useState\(false\)/);
+  assert.match(callSrc, /showEsSubtitle, setShowEsSubtitle] = useState\(false\)/);
+  assert.match(callSrc, /Más lento \(0\.75x\)/);
+  assert.match(callSrc, /Más simple \(DE\)/);
+  assert.match(callSrc, /Pista en español/);
+  assert.match(callSrc, /clearEphemeralCallAudioRamCache\(\)/);
+  assert.match(callSrc, /computeGermanThinkingIndex/);
+  assert.match(callSrc, /computeLocalFluencyMetrics/);
+  assert.match(callSrc, /Interrumpir y hablar/);
+  assert.doesNotMatch(
+    callSrc,
+    /\b(Hands-Free|Barge-in|WSOLA|Charon|SSE|API|STT|TTS|JSON|SRS|IndexedDB|localforage|Firebase|Zero-Trust)\b/i
+  );
+
+  const roleplaySrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/RoleplaySimulator.jsx'), 'utf8');
+  assert.match(roleplaySrc, /action:\s*'simplify_german'/);
+  assert.match(roleplaySrc, /onSimplifyAiReply=\{handleSimplifyAiReply\}/);
+  assert.doesNotMatch(roleplaySrc, /\b(Hands-Free|Barge-in|WSOLA|SSE|STT|TTS)\b/i);
+});

@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Languages,
+  Loader2,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
   Radio,
+  RotateCcw,
+  Sparkles,
   Volume2,
   WifiOff,
 } from 'lucide-react';
 import { useCallSpeechCapture } from '../../hooks/useCallSpeechCapture';
 import {
+  clearEphemeralCallAudioRamCache,
   createPrewarmedCallAudioElement,
   getSavedPlaybackSpeed,
   playTextOnPrewarmedAudio,
@@ -24,6 +28,10 @@ import {
   recordSkillActivity,
   recordSpeakingSeconds,
 } from '../../utils/helpers';
+import {
+  computeGermanThinkingIndex,
+  computeLocalFluencyMetrics,
+} from '../../utils/oralImmersionEngine';
 
 const SPEED_OPTIONS = [0.75, 0.85, 1];
 const DEBOUNCE_OPTIONS = [
@@ -38,15 +46,22 @@ export default function CallModeStage({
   setMessages,
   missionsStatus = [],
   onRunTurn,
+  onSimplifyAiReply,
   onHangupAndEvaluate,
   onExitScenario,
 }) {
   const [callPhase, setCallPhase] = useState('precall'); // 'precall' | 'connecting' | 'ai_speaking' | 'listening' | 'processing' | 'offline'
   const [playbackSpeed, setPlaybackSpeed] = useState(() => getSavedPlaybackSpeed());
   const [silenceDebounceMs, setSilenceDebounceMs] = useState(1600);
-  const [showEsSubtitle, setShowEsSubtitle] = useState(true);
+  const [showEsSubtitle, setShowEsSubtitle] = useState(false);
   const [callSeconds, setCallSeconds] = useState(0);
   const [statusError, setStatusError] = useState(null);
+  const [isSimplifyingDe, setIsSimplifyingDe] = useState(false);
+  const [simplifiedTurn, setSimplifiedTurn] = useState(null);
+  const [userTurnsCount, setUserTurnsCount] = useState(0);
+  const [spanishHintsUsed, setSpanishHintsUsed] = useState(0);
+  const [slowReplaysUsed, setSlowReplaysUsed] = useState(0);
+  const [simpleGermanUsed, setSimpleGermanUsed] = useState(0);
 
   const callAudioRef = useRef(null);
   const ttsAbortRef = useRef(null);
@@ -54,6 +69,12 @@ export default function CallModeStage({
   const echoGuardTimerRef = useRef(null);
   const activeCallRef = useRef(false);
   const unflushedSpeakingSecRef = useRef(0);
+  const totalCallSecondsRef = useRef(0);
+  const aiTurnEndedAtRef = useRef(null);
+  const responseLatenciesRef = useRef([]);
+  const userTurnsCountRef = useRef(0);
+  const totalUserWordsRef = useRef(0);
+  const spanishHintTurnSetRef = useRef(new Set());
   const scenarioIdRef = useRef(scenario?.id || null);
 
   useEffect(() => {
@@ -106,6 +127,7 @@ export default function CallModeStage({
     if (callPhase === 'precall' || callPhase === 'offline') return undefined;
     const id = setInterval(() => {
       setCallSeconds((s) => s + 1);
+      totalCallSecondsRef.current += 1;
       unflushedSpeakingSecRef.current += 1;
       if (unflushedSpeakingSecRef.current >= 15) {
         flushSpeakingSeconds(false);
@@ -123,10 +145,11 @@ export default function CallModeStage({
     }
     if (!activeCallRef.current) return;
 
-    // Guardia anti-eco estricto de 300 ms tras finalizar reproducción Charon
+    // Guardia anti-eco estricto de 300 ms tras finalizar voz natural en alemán
     echoGuardTimerRef.current = setTimeout(() => {
       echoGuardTimerRef.current = null;
       if (!activeCallRef.current) return;
+      aiTurnEndedAtRef.current = Date.now();
       setCallPhase('listening');
       startCaptureRef.current?.();
     }, 300);
@@ -149,6 +172,21 @@ export default function CallModeStage({
 
       setCallPhase('processing');
       setStatusError(null);
+      setShowEsSubtitle(false);
+      setSimplifiedTurn(null);
+
+      if (aiTurnEndedAtRef.current) {
+        const latencyMs = Math.max(0, Date.now() - aiTurnEndedAtRef.current);
+        if (latencyMs <= 120000) {
+          responseLatenciesRef.current.push(latencyMs);
+        }
+        aiTurnEndedAtRef.current = null;
+      }
+
+      const countedWords = textTurn ? textTurn.split(/\s+/).filter(Boolean).length : 3;
+      userTurnsCountRef.current += 1;
+      totalUserWordsRef.current += countedWords;
+      setUserTurnsCount(userTurnsCountRef.current);
 
       const userDisplay = textTurn || '🎤 [Nota de voz en alemán]';
       const userMsgIndex = messagesRef.current.length;
@@ -173,6 +211,10 @@ export default function CallModeStage({
           signal: turnCtrl.signal,
           onTranscriptResolved: (transcriptDe) => {
             if (!transcriptDe) return;
+            const resolvedWords = transcriptDe.trim().split(/\s+/).filter(Boolean).length;
+            if (!textTurn && resolvedWords > 0) {
+              totalUserWordsRef.current = Math.max(0, totalUserWordsRef.current - 3 + resolvedWords);
+            }
             setMessages((prev) =>
               prev.map((m, idx) =>
                 idx === userMsgIndex && m.role === 'user'
@@ -197,6 +239,16 @@ export default function CallModeStage({
     [onRunTurn, scenario, setMessages]
   );
 
+  const handleSpeechDetected = useCallback(() => {
+    if (aiTurnEndedAtRef.current) {
+      const latencyMs = Math.max(0, Date.now() - aiTurnEndedAtRef.current);
+      if (latencyMs <= 120000) {
+        responseLatenciesRef.current.push(latencyMs);
+      }
+      aiTurnEndedAtRef.current = null;
+    }
+  }, []);
+
   const {
     platformMode,
     isCapturing,
@@ -210,6 +262,7 @@ export default function CallModeStage({
     language: 'de-DE',
     silenceDebounceMs,
     maxTurnMs: 15000,
+    onSpeechStart: handleSpeechDetected,
     onFinalTurn: handleTurnCommitted,
     onError: (errMsg) => {
       if (activeCallRef.current) {
@@ -223,14 +276,14 @@ export default function CallModeStage({
   }, [startCapture]);
 
   const speakAiReply = useCallback(
-    async (replyDe) => {
+    async (replyDe, speakOptions = {}) => {
       if (!activeCallRef.current || !replyDe) return;
       if (echoGuardTimerRef.current) {
         clearTimeout(echoGuardTimerRef.current);
         echoGuardTimerRef.current = null;
       }
 
-      // Half-duplex estricto: asegurar captura detenida antes de reproducir
+      // Semidúplex estricto: asegurar captura detenida antes de reproducir
       await abortCapture();
       if (!activeCallRef.current) return;
 
@@ -241,8 +294,13 @@ export default function CallModeStage({
       const ttsCtrl = new AbortController();
       ttsAbortRef.current = ttsCtrl;
 
+      const targetSpeed =
+        speakOptions?.overrideSpeed !== undefined
+          ? speakOptions.overrideSpeed
+          : speedRef.current;
+
       await playTextOnPrewarmedAudio(callAudioRef.current, replyDe, {
-        speed: speedRef.current,
+        speed: targetSpeed,
         lang: 'de',
         signal: ttsCtrl.signal,
       });
@@ -268,6 +326,7 @@ export default function CallModeStage({
     ttsAbortRef.current?.abort();
     turnAbortRef.current?.abort();
     stopPrewarmedCallAudio(callAudioRef.current);
+    clearEphemeralCallAudioRamCache();
     stopCurrentAudio();
     await abortCapture();
   }, [abortCapture, flushSpeakingSeconds]);
@@ -284,10 +343,25 @@ export default function CallModeStage({
       return;
     }
 
-    // Pre-calentado OBLIGATORIO del único HTMLAudioElement dentro del gesto del usuario
+    // Pre-calentado OBLIGATORIO del único elemento de audio dentro del gesto del usuario
     callAudioRef.current = createPrewarmedCallAudioElement();
     activeCallRef.current = true;
+    totalCallSecondsRef.current = 0;
+    unflushedSpeakingSecRef.current = 0;
+    aiTurnEndedAtRef.current = null;
+    responseLatenciesRef.current = [];
+    userTurnsCountRef.current = 0;
+    totalUserWordsRef.current = 0;
+    spanishHintTurnSetRef.current = new Set();
+
     setStatusError(null);
+    setShowEsSubtitle(false);
+    setSimplifiedTurn(null);
+    setIsSimplifyingDe(false);
+    setUserTurnsCount(0);
+    setSpanishHintsUsed(0);
+    setSlowReplaysUsed(0);
+    setSimpleGermanUsed(0);
     setCallSeconds(0);
     setCallPhase('connecting');
 
@@ -330,7 +404,7 @@ export default function CallModeStage({
     }
   };
 
-  // Barge-in al tocar avatar mientras la IA habla, o cierre manual de turno si está escuchando
+  // Interrupción directa al tocar avatar mientras el interlocutor habla, o cierre manual de turno si está escuchando
   const handleAvatarTap = async () => {
     if (callPhase === 'ai_speaking') {
       ttsAbortRef.current?.abort();
@@ -339,6 +413,7 @@ export default function CallModeStage({
         clearTimeout(echoGuardTimerRef.current);
         echoGuardTimerRef.current = null;
       }
+      aiTurnEndedAtRef.current = Date.now();
       setCallPhase('listening');
       setTimeout(() => {
         if (activeCallRef.current) {
@@ -357,10 +432,96 @@ export default function CallModeStage({
     }
   };
 
+  const latestModelIdx = messages.reduce((acc, m, idx) => (m.role === 'model' ? idx : acc), -1);
+  const latestModelMsg = latestModelIdx >= 0 ? messages[latestModelIdx] : null;
+  const latestAiText = latestModelMsg?.structuredMeta?.replyDe || latestModelMsg?.parts?.[0]?.text || '';
+  const latestAiEs = latestModelMsg?.structuredMeta?.translationEs || '';
+  const latestAiTurnKey = `${latestModelIdx}:${latestAiText}`;
+  const isUsingSimplified =
+    simplifiedTurn?.turnKey === latestAiTurnKey && Boolean(simplifiedTurn?.simplifiedDe);
+  const displayedAiText = isUsingSimplified ? simplifiedTurn.simplifiedDe : latestAiText;
+  const displayedAiEs = isUsingSimplified
+    ? simplifiedTurn.translationEs || latestAiEs
+    : latestAiEs;
+  const completedCount = missionsStatus.filter((m) => m.completed).length;
+
+  const germanThinkingIndex = computeGermanThinkingIndex({
+    userTurns: userTurnsCount,
+    spanishHintsUsed,
+  });
+
+  // Nivel 1: Más lento (0.75x) usando caché RAM efímero ($0 IA)
+  const handleSlowReplay = async () => {
+    if (!displayedAiText || !activeCallRef.current) return;
+    setSlowReplaysUsed((c) => c + 1);
+    await speakAiReply(displayedAiText, { overrideSpeed: 0.75 });
+  };
+
+  // Nivel 2: Reformulación en alemán simple (i+1) sin salir del alemán
+  const handleSimplifyGerman = async () => {
+    if (!latestAiText || !onSimplifyAiReply || isSimplifyingDe || isUsingSimplified) return;
+    setIsSimplifyingDe(true);
+    setStatusError(null);
+    try {
+      const res = await onSimplifyAiReply(latestAiText, scenario);
+      if (!activeCallRef.current) return;
+      const simpleDe = String(res?.simplifiedDe || '').trim();
+      if (simpleDe) {
+        setSimplifiedTurn({
+          turnKey: latestAiTurnKey,
+          simplifiedDe: simpleDe,
+          translationEs: String(res?.translationEs || latestAiEs || '').trim(),
+        });
+        setShowEsSubtitle(false);
+        setSimpleGermanUsed((c) => c + 1);
+        await speakAiReply(simpleDe);
+      }
+    } catch {
+      if (activeCallRef.current) {
+        setStatusError('No se pudo simplificar la frase ahora. Prueba repetirla más lento.');
+      }
+    } finally {
+      setIsSimplifyingDe(false);
+    }
+  };
+
+  // Nivel 3: Pista explícita en español (último recurso; ajusta el Índice de Pensamiento en Alemán)
+  const handleToggleSpanishHint = () => {
+    if (!displayedAiEs) return;
+    if (!showEsSubtitle) {
+      if (!spanishHintTurnSetRef.current.has(latestAiTurnKey)) {
+        spanishHintTurnSetRef.current.add(latestAiTurnKey);
+        setSpanishHintsUsed(spanishHintTurnSetRef.current.size);
+      }
+      setShowEsSubtitle(true);
+    } else {
+      setShowEsSubtitle(false);
+    }
+  };
+
   const handleHangupAndEvaluateClick = async () => {
+    const fluencyMetrics = computeLocalFluencyMetrics({
+      userTurns: userTurnsCountRef.current,
+      totalUserWords: totalUserWordsRef.current,
+      speakingSeconds: totalCallSecondsRef.current,
+      responseLatenciesMs: responseLatenciesRef.current,
+    });
+    const localSessionMetrics = {
+      ...fluencyMetrics,
+      germanThinkingIndex: computeGermanThinkingIndex({
+        userTurns: userTurnsCountRef.current,
+        spanishHintsUsed: spanishHintTurnSetRef.current.size,
+      }),
+      speakingSeconds: totalCallSecondsRef.current,
+      totalUserWords: totalUserWordsRef.current,
+      spanishHintsUsed: spanishHintTurnSetRef.current.size,
+      slowReplaysUsed,
+      simpleGermanUsed,
+    };
+
     flushSpeakingSeconds(true);
     await releaseAllCallHardware();
-    onHangupAndEvaluate?.();
+    onHangupAndEvaluate?.(localSessionMetrics);
   };
 
   const handleSelectSpeed = (spd) => {
@@ -368,11 +529,6 @@ export default function CallModeStage({
     speedRef.current = valid;
     setPlaybackSpeed(valid);
   };
-
-  const latestModelMsg = [...messages].reverse().find((m) => m.role === 'model');
-  const latestAiText = latestModelMsg?.structuredMeta?.replyDe || latestModelMsg?.parts?.[0]?.text || '';
-  const latestAiEs = latestModelMsg?.structuredMeta?.translationEs || '';
-  const completedCount = missionsStatus.filter((m) => m.completed).length;
 
   const formattedTimer = `${String(Math.floor(callSeconds / 60)).padStart(2, '0')}:${String(
     callSeconds % 60
@@ -492,11 +648,11 @@ export default function CallModeStage({
   }
 
   // =========================================================================
-  // VISTA ACTIVA DE LLAMADA OLED HANDS-FREE
+  // VISTA ACTIVA DE LLAMADA MANOS LIBRES
   // =========================================================================
   return (
     <div className="bg-black text-white min-h-[calc(100dvh-5rem)] rounded-3xl border border-zinc-800 max-w-2xl mx-auto p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-2xl pt-[max(1rem,env(safe-area-inset-top))] animate-in fade-in duration-200">
-      {/* Cabecera OLED: estado, timer, misiones */}
+      {/* Cabecera: estado, timer, índice Pensar en Alemán y misiones */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -513,9 +669,14 @@ export default function CallModeStage({
             />
             <span className="font-black text-sm sm:text-base truncate">{scenario.title}</span>
           </div>
-          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-emerald-300 shrink-0">
-            {formattedTimer}
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/40 text-indigo-200">
+              Pensar en alemán: {germanThinkingIndex}%
+            </span>
+            <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-emerald-300">
+              {formattedTimer}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -538,7 +699,7 @@ export default function CallModeStage({
         </div>
       </div>
 
-      {/* Centro: Avatar Reactivo OLED + Barge-in táctil */}
+      {/* Centro: Avatar Reactivo + Interrupción táctil */}
       <div className="flex flex-col items-center justify-center gap-4 py-2 my-auto">
         <button
           type="button"
@@ -581,31 +742,81 @@ export default function CallModeStage({
           )}
         </div>
 
-        {/* Subtítulo vivo de la IA */}
-        {latestAiText && (
-          <div className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-2 text-left">
+        {/* Subtítulo vivo de la IA + Escalera "Pensar en alemán" en 3 niveles */}
+        {displayedAiText && (
+          <div className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3 text-left">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase text-indigo-300 flex items-center gap-1.5">
-                <Volume2 size={14} aria-hidden="true" />
-                <span>{scenario.aiPersona || 'Interlocutor'}</span>
+              <span className="text-[11px] font-black uppercase text-indigo-300 flex items-center gap-1.5 min-w-0">
+                <Volume2 size={14} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{scenario.aiPersona || 'Interlocutor'}</span>
               </span>
-              {latestAiEs && (
+              {isUsingSimplified && (
+                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 shrink-0">
+                  Alemán simplificado
+                </span>
+              )}
+            </div>
+
+            <p className="text-sm sm:text-base font-bold text-white leading-relaxed" lang="de">
+              {displayedAiText}
+            </p>
+
+            {showEsSubtitle && displayedAiEs && (
+              <p className="text-xs text-amber-200/90 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2 italic">
+                Pista en español: {displayedAiEs}
+              </p>
+            )}
+
+            {/* Escalera progresiva: Nivel 1 (0.75x) -> Nivel 2 (Más simple en alemán) -> Nivel 3 (Pista ES) */}
+            <div
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-zinc-800/90"
+              role="group"
+              aria-label="Ayudas progresivas para pensar en alemán"
+            >
+              <button
+                type="button"
+                onClick={handleSlowReplay}
+                disabled={callPhase === 'connecting' || callPhase === 'processing'}
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-emerald-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition"
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Más lento (0.75x)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSimplifyGerman}
+                disabled={
+                  !onSimplifyAiReply ||
+                  isSimplifyingDe ||
+                  isUsingSimplified ||
+                  callPhase === 'connecting'
+                }
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-sky-500/40 text-sky-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 transition"
+              >
+                {isSimplifyingDe ? (
+                  <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles size={14} aria-hidden="true" />
+                )}
+                <span>{isSimplifyingDe ? 'Simplificando...' : 'Más simple (DE)'}</span>
+              </button>
+
+              {displayedAiEs && (
                 <button
                   type="button"
-                  onClick={() => setShowEsSubtitle((v) => !v)}
-                  className="min-h-[36px] px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  onClick={handleToggleSpanishHint}
+                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                    showEsSubtitle
+                      ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                      : 'bg-zinc-900/70 hover:bg-zinc-800 border-zinc-800 text-zinc-300'
+                  }`}
                 >
-                  <Languages size={13} aria-hidden="true" />
-                  <span>{showEsSubtitle ? 'Ocultar ES' : 'Ver ES'}</span>
+                  <Languages size={14} aria-hidden="true" />
+                  <span>{showEsSubtitle ? 'Ocultar español' : 'Pista en español'}</span>
                 </button>
               )}
             </div>
-            <p className="text-sm sm:text-base font-bold text-white leading-relaxed">
-              {latestAiText}
-            </p>
-            {showEsSubtitle && latestAiEs && (
-              <p className="text-xs text-zinc-400 italic">{latestAiEs}</p>
-            )}
           </div>
         )}
 
@@ -651,7 +862,7 @@ export default function CallModeStage({
             {callPhase === 'ai_speaking' ? (
               <>
                 <Mic size={15} aria-hidden="true" />
-                <span>Interrumpir (Barge-in)</span>
+                <span>Interrumpir y hablar</span>
               </>
             ) : isCapturing ? (
               <>

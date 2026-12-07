@@ -833,6 +833,75 @@ export async function playGermanAudio(text, options = {}) {
 const SILENT_WARMUP_WAV =
   "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
+const MAX_EPHEMERAL_RAM_BLOBS = 6;
+const ephemeralCallAudioRamCache = new Map();
+
+function getCachedEphemeralBlob(cacheKey) {
+  if (!cacheKey || !ephemeralCallAudioRamCache.has(cacheKey)) return null;
+  const cached = ephemeralCallAudioRamCache.get(cacheKey);
+  ephemeralCallAudioRamCache.delete(cacheKey);
+  ephemeralCallAudioRamCache.set(cacheKey, cached);
+  return cached instanceof Blob ? cached : null;
+}
+
+function putCachedEphemeralBlob(cacheKey, blob) {
+  if (!cacheKey || !(blob instanceof Blob)) return;
+  if (ephemeralCallAudioRamCache.has(cacheKey)) {
+    ephemeralCallAudioRamCache.delete(cacheKey);
+  }
+  ephemeralCallAudioRamCache.set(cacheKey, blob);
+  while (ephemeralCallAudioRamCache.size > MAX_EPHEMERAL_RAM_BLOBS) {
+    const oldestKey = ephemeralCallAudioRamCache.keys().next().value;
+    if (!oldestKey) break;
+    ephemeralCallAudioRamCache.delete(oldestKey);
+  }
+}
+
+export function clearEphemeralCallAudioRamCache() {
+  ephemeralCallAudioRamCache.clear();
+}
+
+async function resolveEphemeralAudioBlob(cleanText, { lang = "de", signal = null } = {}) {
+  const sha256Id = await computeSha256AudioId(cleanText, "Charon");
+  const cacheKey = sha256Id ? `ephem_${sha256Id}` : `ephem_${cleanText.toLowerCase()}`;
+  const cachedBlob = getCachedEphemeralBlob(cacheKey);
+  if (cachedBlob) {
+    return { blob: cachedBlob, cacheKey, fromRamCache: true };
+  }
+
+  const fns = appFunctions || getFunctions();
+  const synthesizeFn = httpsCallable(fns, "synthesizeGermanSpeech");
+  const response = await synthesizeFn({
+    text: cleanText,
+    voice: "Charon",
+    type: "call_ephemeral",
+    lang,
+    ephemeral: true
+  });
+  if (signal?.aborted) {
+    return null;
+  }
+
+  const data = response?.data || {};
+  let blob = null;
+  if (data.audioBase64) {
+    blob = base64ToBlob(data.audioBase64, data.mimeType || "audio/wav");
+  } else if (data.audioUrl) {
+    const resp = await fetch(data.audioUrl, signal ? { signal } : undefined);
+    if (signal?.aborted) {
+      return null;
+    }
+    if (resp.ok) {
+      blob = await resp.blob();
+    }
+  }
+
+  if (blob instanceof Blob) {
+    putCachedEphemeralBlob(cacheKey, blob);
+  }
+  return { blob, cacheKey, fromRamCache: false };
+}
+
 function base64ToBlob(b64Data, mimeType = "audio/wav") {
   const byteString = atob(b64Data);
   const len = byteString.length;
@@ -919,9 +988,6 @@ export async function playTextOnPrewarmedAudio(audioElement, text, options = {})
   stopCurrentAudio();
   stopPrewarmedCallAudio(audioElement);
 
-  const fns = appFunctions || getFunctions();
-  const synthesizeFn = httpsCallable(fns, "synthesizeGermanSpeech");
-
   return new Promise((resolve) => {
     let settled = false;
     const finish = (err = null) => {
@@ -945,36 +1011,13 @@ export async function playTextOnPrewarmedAudio(audioElement, text, options = {})
     (async () => {
       try {
         onStart?.();
-        const sha256Id = await computeSha256AudioId(cleanText, "Charon");
-        const cacheKey = sha256Id ? `ephem_${sha256Id}` : `ephem_${Date.now()}`;
-
-        const response = await synthesizeFn({
-          text: cleanText,
-          voice: "Charon",
-          type: "call_ephemeral",
-          lang,
-          ephemeral: true
-        });
-        if (signal?.aborted) {
+        const asset = await resolveEphemeralAudioBlob(cleanText, { lang, signal });
+        if (!asset || signal?.aborted) {
           finish();
           return;
         }
 
-        const data = response?.data || {};
-        let blob = null;
-        if (data.audioBase64) {
-          blob = base64ToBlob(data.audioBase64, data.mimeType || "audio/wav");
-        } else if (data.audioUrl) {
-          const resp = await fetch(data.audioUrl, signal ? { signal } : undefined);
-          if (signal?.aborted) {
-            finish();
-            return;
-          }
-          if (resp.ok) {
-            blob = await resp.blob();
-          }
-        }
-
+        const { blob, cacheKey } = asset;
         if (!(blob instanceof Blob) || !audioElement) {
           throw new Error("No se recibió audio efímero reproducibles.");
         }
@@ -1021,4 +1064,90 @@ export async function playTextOnPrewarmedAudio(audioElement, text, options = {})
       }
     })();
   });
+}
+
+/**
+ * Reproducción efímera estándar (sin audioElement pre-calentado) con caché RAM temporal
+ * y cero escrituras en Firestore, Cloud Storage o almacenamiento local.
+ */
+export async function playEphemeralGermanAudio(text, options = {}) {
+  const { onStart, onEnd, onError, lang = "de", signal = null } = options;
+  if (signal?.aborted) {
+    return;
+  }
+  if (!text || typeof text !== "string") {
+    onEnd?.();
+    return;
+  }
+
+  const cleanText = normalizeCleanText(text);
+  if (!cleanText) {
+    onEnd?.();
+    return;
+  }
+
+  const targetSpeed =
+    options.speed !== undefined ? normalizePlaybackSpeed(options.speed) : getSavedPlaybackSpeed();
+
+  unlockWebKitAudioContext();
+  stopCurrentAudio();
+  const requestId = latestPlaybackRequestId;
+
+  const handleAbort = () => {
+    if (requestId === latestPlaybackRequestId) {
+      stopCurrentAudio();
+    }
+  };
+  signal?.addEventListener("abort", handleAbort, { once: true });
+
+  const isStale = () => requestId !== latestPlaybackRequestId || Boolean(signal?.aborted);
+  const cleanupSignal = () => {
+    signal?.removeEventListener("abort", handleAbort);
+  };
+
+  try {
+    if (onStart && !isStale()) onStart();
+    const asset = await resolveEphemeralAudioBlob(cleanText, { lang, signal });
+    if (isStale()) {
+      cleanupSignal();
+      return;
+    }
+    if (!asset || !(asset.blob instanceof Blob)) {
+      throw new Error("No se pudo obtener audio efímero.");
+    }
+
+    const processed = await getCleanSpeedAudioResult(asset.blob, targetSpeed, asset.cacheKey);
+    if (isStale()) {
+      revokeTrackedObjectUrl(processed.url);
+      cleanupSignal();
+      return;
+    }
+
+    await playAudioSource(processed.url, {
+      rate: processed.playbackRate,
+      cleanText,
+      lang,
+      isObjectUrl: processed.url.startsWith("blob:"),
+      cacheKeyToEvict: null,
+      isStale,
+      cleanupSignal,
+      onEnd,
+      onError
+    });
+  } catch (error) {
+    cleanupSignal();
+    if (isStale()) return;
+    console.warn("[Ephemeral TTS Fallback]:", error?.message || error);
+    try {
+      if (lang !== "es") {
+        await nativeSpeak(cleanText, { lang, rate: targetSpeed });
+      }
+    } catch {
+      // Ignorar fallo de síntesis nativa
+    }
+    if (!isStale()) {
+      onError?.(error);
+      onEnd?.();
+    }
+  }
 }

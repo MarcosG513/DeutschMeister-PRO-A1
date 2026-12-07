@@ -375,7 +375,29 @@ const RoleplaySimulator = ({
     }
   };
 
-  const buildLocalRoleplayDiagnostic = () => {
+  const handleSimplifyAiReply = async (lastAiReplyDe, scen) => {
+    if (!lastAiReplyDe) return null;
+    const currentUser = getAuth().currentUser;
+    const idToken = currentUser ? await currentUser.getIdToken().catch(() => '') : '';
+    const response = await fetch(API_ENDPOINTS.ROLEPLAY, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+      },
+      body: JSON.stringify({
+        action: 'simplify_german',
+        lastAiReplyDe,
+        escenario: scen?.prompt || scenario?.prompt || '',
+      }),
+    });
+    if (!response.ok) {
+      throw new Error('No se pudo simplificar la frase en alemán.');
+    }
+    return response.json();
+  };
+
+  const buildLocalRoleplayDiagnostic = (localSessionMetrics = null) => {
     const collectedErrors = [];
     messages.forEach((m, idx) => {
       const corrs = m?.structuredMeta?.grammarCorrections || [];
@@ -390,11 +412,17 @@ const RoleplaySimulator = ({
       });
     });
     const completed = missionsStatus.filter((m) => m.completed).length;
+    const localFluency =
+      localSessionMetrics?.completedTurns > 0
+        ? localSessionMetrics.fluencyScore
+        : Math.round(55 + (completed / Math.max(1, missionsStatus.length)) * 40);
     return {
       sessionId: `rp_${scenario?.id || 'scen'}_${Date.now()}`,
       mode: initialMode === 'call' ? 'call' : initialMode === 'phrase' ? 'phrase' : 'roleplay',
       title: scenario?.title || 'Roleplay A1',
-      fluencyScore: Math.round(55 + (completed / Math.max(1, missionsStatus.length)) * 40),
+      fluencyScore: localFluency,
+      germanThinkingIndex: localSessionMetrics?.germanThinkingIndex ?? null,
+      localMetrics: localSessionMetrics || null,
       summaryEs: `Completaste ${completed} de ${missionsStatus.length} misiones en "${scenario?.title}".`,
       missions: missionsStatus,
       errors: collectedErrors,
@@ -406,7 +434,7 @@ const RoleplaySimulator = ({
     };
   };
 
-  const handleEvaluateAndFinish = async () => {
+  const handleEvaluateAndFinish = async (localSessionMetrics = null) => {
     if (!scenario) return;
     stopCurrentAudio();
     setPlayingMsgIndex(null);
@@ -437,7 +465,12 @@ const RoleplaySimulator = ({
         sessionId: `rp_${scenario.id}_${Date.now()}`,
         mode: initialMode === 'call' ? 'call' : initialMode === 'phrase' ? 'phrase' : 'roleplay',
         title: scenario.title,
-        fluencyScore: data.fluencyScore ?? 75,
+        fluencyScore:
+          localSessionMetrics?.completedTurns > 0
+            ? localSessionMetrics.fluencyScore
+            : data.fluencyScore ?? 75,
+        germanThinkingIndex: localSessionMetrics?.germanThinkingIndex ?? null,
+        localMetrics: localSessionMetrics || null,
         summaryEs: data.summaryEs,
         nextStepTipEs: data.nextStepTipEs,
         missions: data.missionsStatus || missionsStatus,
@@ -453,7 +486,7 @@ const RoleplaySimulator = ({
       });
       recordSkillActivity('speaking', 5).catch(() => {});
     } catch {
-      setDiagnosticData(buildLocalRoleplayDiagnostic());
+      setDiagnosticData(buildLocalRoleplayDiagnostic(localSessionMetrics));
     } finally {
       setIsAnalyzingDiagnostic(false);
     }
@@ -614,6 +647,7 @@ const RoleplaySimulator = ({
           setMessages={setMessages}
           missionsStatus={missionsStatus}
           onRunTurn={streamRoleplayTurn}
+          onSimplifyAiReply={handleSimplifyAiReply}
           onHangupAndEvaluate={handleEvaluateAndFinish}
           onExitScenario={() => {
             stopCurrentAudio();
@@ -669,7 +703,7 @@ const RoleplaySimulator = ({
               {userTurnsCount >= 1 && (
                 <button
                   type="button"
-                  onClick={handleEvaluateAndFinish}
+                  onClick={() => handleEvaluateAndFinish(null)}
                   className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3 py-1.5 rounded-lg transition text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <ClipboardCheck size={15} />
