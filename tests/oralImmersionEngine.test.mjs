@@ -280,3 +280,64 @@ test('Phase 2 contracts: RAM ephemeral audio cache, simplify_german backend, 3-l
   assert.match(roleplaySrc, /onSimplifyAiReply=\{handleSimplifyAiReply\}/);
   assert.doesNotMatch(roleplaySrc, /\b(Hands-Free|Barge-in|WSOLA|SSE|STT|TTS)\b/i);
 });
+
+test('Phase 3 Contract: evaluateCallSession enforces FinOps quota, schema & 0 storage writes', () => {
+  const fnSrc = fs.readFileSync(path.join(REPO_ROOT, 'functions/index.js'), 'utf8');
+  const evalStart = fnSrc.indexOf('export const evaluateCallSession = onCall(');
+  assert.notEqual(evalStart, -1, 'evaluateCallSession must be exported in functions/index.js');
+
+  const evalBody = fnSrc.slice(evalStart);
+  assert.match(evalBody, /const authUser = await assertApprovedUser\(request\);/);
+  assert.match(evalBody, /DAILY_CALL_EVAL_LIMIT = 25/);
+  assert.match(evalBody, /callEvalCount/);
+  assert.match(evalBody, /CALL_EVALUATION_V3_SCHEMA/);
+  assert.match(evalBody, /model:\s*"gemini-3\.5-flash-lite"/);
+  assert.match(evalBody, /maxOutputTokens:\s*1024/);
+  assert.ok(!evalBody.includes('bucket.file('), 'evaluateCallSession must never write to Cloud Storage');
+  assert.match(fnSrc, /action === "evaluate_final"/, 'Legacy roleplay evaluate_final must stay intact');
+});
+
+test('Phase 3 Contract: srsBridgeService maps Spanish error categories & lazy micro-drill modal has zero jargon', () => {
+  const srsSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/services/srsBridgeService.js'), 'utf8');
+  assert.match(srsSrc, /articulo/);
+  assert.match(srsSrc, /orden_verbal/);
+  assert.match(srsSrc, /rawCat === 'caso'/);
+
+  const drillSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/chat/PostCallMicroDrillModal.jsx'),
+    'utf8'
+  );
+  assert.match(drillSrc, /playEphemeralGermanAudio/);
+  assert.match(drillSrc, /useSpeechRecognition\('de-DE'\)/);
+  assert.match(drillSrc, /evaluateReadAloudAttempt/);
+  assert.match(drillSrc, /recordSpeakingSeconds/);
+  assert.match(drillSrc, /min-h-\[44px\]/);
+  assert.doesNotMatch(
+    drillSrc,
+    /\b(SRS|WSOLA|DSP|Charon|IndexedDB|localforage|LRU|Firebase|Zero-Trust|PWA|JSON|SSE|API|STT|TTS|Barge-in|Hands-Free)\b/i
+  );
+
+  const diagSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src/components/chat/SessionDiagnosticCard.jsx'),
+    'utf8'
+  );
+  assert.match(diagSrc, /Gramática/);
+  assert.match(diagSrc, /Fluidez/);
+  assert.match(diagSrc, /Claridad/);
+  assert.match(diagSrc, /Pensar en alemán/);
+  assert.match(diagSrc, /Entrenar mis/);
+  assert.doesNotMatch(
+    diagSrc,
+    /\b(SRS|WSOLA|DSP|Charon|IndexedDB|localforage|LRU|Firebase|Zero-Trust|PWA|JSON|SSE|API|STT|TTS|Barge-in|Hands-Free)\b/i
+  );
+
+  const rpSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/RoleplaySimulator.jsx'), 'utf8');
+  assert.match(rpSrc, /lazy\(\(\) => import\('\.\/chat\/PostCallMicroDrillModal'\)\)/);
+  assert.match(rpSrc, /httpsCallable\(functions,\s*'evaluateCallSession'\)/);
+
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
+  assert.match(appSrc, /activeSubmodalBackHandlerRef/);
+  assert.match(appSrc, /accusative_shield/);
+  assert.match(appSrc, /pincer_switch/);
+});
+

@@ -54,11 +54,22 @@ function computeGrammarErrorSummaryFromCards(cardsMap = {}) {
     totalErrors += occ;
     if (Object.prototype.hasOwnProperty.call(countsByCategory, rawCat)) {
       countsByCategory[rawCat] += occ;
-    } else if (rawCat === 'artikel' || rawCat === 'gender') {
+    } else if (rawCat === 'artikel' || rawCat === 'gender' || rawCat === 'articulo' || rawCat === 'artículo') {
       countsByCategory.article += occ;
-    } else if (rawCat === 'syntax' || rawCat === 'satzbau') {
+    } else if (
+      rawCat === 'syntax' ||
+      rawCat === 'satzbau' ||
+      rawCat === 'orden_verbal' ||
+      rawCat === 'orden'
+    ) {
       countsByCategory.word_order += occ;
-    } else if (rawCat === 'kasus' || rawCat === 'case' || rawCat === 'akkusativ' || rawCat === 'dativ') {
+    } else if (
+      rawCat === 'kasus' ||
+      rawCat === 'case' ||
+      rawCat === 'caso' ||
+      rawCat === 'akkusativ' ||
+      rawCat === 'dativ'
+    ) {
       countsByCategory.case_error += occ;
     } else if (rawCat === 'passiv' || rawCat === 'passive') {
       countsByCategory.passive_voice += occ;

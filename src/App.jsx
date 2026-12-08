@@ -349,6 +349,35 @@ export default function App() {
     handleOpenSpecialView('quiz', { quizScope: 'srs' });
   };
 
+  const activeSubmodalBackHandlerRef = useRef(null);
+  const registerSubmodalBackHandler = useCallback((fn) => {
+    activeSubmodalBackHandlerRef.current = typeof fn === 'function' ? fn : null;
+    return () => {
+      if (activeSubmodalBackHandlerRef.current === fn) {
+        activeSubmodalBackHandlerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleOpenRecommendedLab = (labId) => {
+    setRoleplayInitialScenarioId(null);
+    if (labId === 'accusative_shield') {
+      handleOpenStudyPlan('sp_3');
+      return;
+    }
+    if (labId === 'pincer_switch') {
+      handleOpenStudyPlan('sp_4');
+      return;
+    }
+    if (labId === 'verb_preposition') {
+      handleOpenSpecialView('verb_prep_lab');
+      return;
+    }
+    if (labId === 'syntax_transform') {
+      handleOpenSpecialView('syntax_lab');
+    }
+  };
+
   const [studiedCardsCount, setStudiedCardsCount] = useState(0);
   const [studiedCardIds, setStudiedCardIds] = useState(() => getStudiedCardIdsSync());
   const [completedModuleIds, setCompletedModuleIds] = useState(() => getCompletedModuleIdsSync());
@@ -1306,6 +1335,9 @@ export default function App() {
       }
       if (storyState?.isOpen) {
         closeStoryModal();
+        return;
+      }
+      if (activeSubmodalBackHandlerRef.current && activeSubmodalBackHandlerRef.current()) {
         return;
       }
       if (activePresentationId || activeStudyPlanId) {
@@ -2902,6 +2934,8 @@ export default function App() {
                 key={`${viewMode}_${roleplayInitialScenarioId || 'default'}`}
                 initialMode={viewMode === "call" ? "call" : "roleplay"}
                 initialScenarioId={roleplayInitialScenarioId}
+                onOpenRecommendedLab={handleOpenRecommendedLab}
+                onRegisterBackHandler={registerSubmodalBackHandler}
                 onExit={handleExitToOrigin}
               />
             </div>

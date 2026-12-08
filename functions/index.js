@@ -606,6 +606,86 @@ const SIMPLIFY_GERMAN_SCHEMA = {
   required: ["simplifiedDe", "translationEs"]
 };
 
+const CALL_EVALUATION_V3_SCHEMA = {
+  type: SchemaType.OBJECT,
+  properties: {
+    grammarScore: { type: SchemaType.NUMBER },
+    clarityScore: { type: SchemaType.NUMBER },
+    missionsCompleted: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.BOOLEAN }
+    },
+    summaryEs: { type: SchemaType.STRING },
+    strengthEs: { type: SchemaType.STRING },
+    topErrors: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          userSaidDe: { type: SchemaType.STRING },
+          naturalDe: { type: SchemaType.STRING },
+          ruleEs: { type: SchemaType.STRING },
+          category: { type: SchemaType.STRING }
+        },
+        required: ["userSaidDe", "naturalDe", "ruleEs", "category"]
+      }
+    },
+    microDrills: {
+      type: SchemaType.ARRAY,
+      items: {
+        type: SchemaType.OBJECT,
+        properties: {
+          promptEs: { type: SchemaType.STRING },
+          targetDe: { type: SchemaType.STRING },
+          focusHintEs: { type: SchemaType.STRING }
+        },
+        required: ["promptEs", "targetDe", "focusHintEs"]
+      }
+    },
+    recommendedLabId: { type: SchemaType.STRING }
+  },
+  required: [
+    "grammarScore",
+    "clarityScore",
+    "missionsCompleted",
+    "summaryEs",
+    "strengthEs",
+    "topErrors",
+    "microDrills",
+    "recommendedLabId"
+  ]
+};
+
+const normalizeCallErrorCategory = (rawCat = "") => {
+  const c = String(rawCat || "").toLowerCase().trim();
+  if (c === "articulo" || c === "artículo" || c === "article" || c === "artikel" || c === "gender") {
+    return "articulo";
+  }
+  if (c === "orden_verbal" || c === "orden" || c === "word_order" || c === "syntax" || c === "satzbau") {
+    return "orden_verbal";
+  }
+  if (c === "caso" || c === "case" || c === "case_error" || c === "kasus" || c === "akkusativ" || c === "dativ") {
+    return "caso";
+  }
+  if (c === "cortesia" || c === "cortesía" || c === "politeness" || c === "register") {
+    return "cortesia";
+  }
+  return "vocabulario";
+};
+
+const normalizeRecommendedLabId = (rawLab = "") => {
+  const lab = String(rawLab || "").trim();
+  if (
+    lab === "accusative_shield" ||
+    lab === "verb_preposition" ||
+    lab === "syntax_transform" ||
+    lab === "pincer_switch"
+  ) {
+    return lab;
+  }
+  return "none";
+};
+
 const PHOTO_ANALYSIS_SCHEMA = {
   type: SchemaType.OBJECT,
   properties: {
@@ -4474,6 +4554,197 @@ Analiza la fotografía adjunta junto con la descripción del estudiante y respon
       throw new HttpsError(
         "unavailable",
         "No se pudo analizar la foto en este momento. Reintenta en unos segundos."
+      );
+    }
+  }
+);
+
+/**
+ * Evaluación 3D unaria post-llamada (1 sola llamada JSON compacta).
+ * Evalúa Gramática, Claridad, cumplimiento de 3 micro-misiones, top 3 errores y 3 micro-drills.
+ * No recalcula fluidez ni índice de pensamiento en alemán (calculados en cliente a $0 IA).
+ */
+export const evaluateCallSession = onCall(
+  { secrets: ALL_AI_SECRETS, timeoutSeconds: 60, memory: "512MiB", cors: true },
+  async (request) => {
+    const authUser = await assertApprovedUser(request);
+    const uid = authUser.uid;
+    const data = request.data || {};
+
+    const scenarioTitle = String(data.scenarioTitle || "Conversación diaria en alemán")
+      .trim()
+      .slice(0, 140);
+    const scenarioLevel = String(data.scenarioLevel || "A1").trim().slice(0, 12);
+    const rawHistory = Array.isArray(data.history) ? data.history.slice(-16) : [];
+    const cleanHistory = rawHistory
+      .map((turn) => ({
+        role: turn?.role === "user" ? "user" : "model",
+        text: String(turn?.text || turn?.content || "").trim().slice(0, 420)
+      }))
+      .filter((turn) => turn.text.length > 0);
+
+    const missions = (Array.isArray(data.missions) ? data.missions : [])
+      .slice(0, 3)
+      .map((m) => String(m?.label || m?.title || m || "").trim().slice(0, 140))
+      .filter(Boolean);
+    const previousMissionsStatus = [0, 1, 2].map((idx) =>
+      Boolean(Array.isArray(data.previousMissionsStatus) ? data.previousMissionsStatus[idx] : false)
+    );
+
+    const userTurns = cleanHistory.filter((t) => t.role === "user");
+    if (userTurns.length === 0) {
+      return {
+        success: true,
+        grammarScore: 0,
+        clarityScore: 0,
+        missionsCompleted: previousMissionsStatus,
+        summaryEs:
+          "No detectamos turnos hablados del alumno en esta llamada. Intenta responder al menos una frase en alemán para recibir diagnóstico.",
+        strengthEs: "Buen primer paso abriendo el simulador de llamada.",
+        topErrors: [],
+        microDrills: [],
+        recommendedLabId: "none"
+      };
+    }
+
+    const rawLocal = data.localMetrics && typeof data.localMetrics === "object" ? data.localMetrics : {};
+    const safeLocalMetrics = {
+      totalUserWords: Math.max(0, Math.min(2000, Math.round(Number(rawLocal.totalUserWords) || 0))),
+      spanishHintsUsed: Math.max(0, Math.min(50, Math.round(Number(rawLocal.spanishHintsUsed) || 0))),
+      slowReplaysUsed: Math.max(0, Math.min(50, Math.round(Number(rawLocal.slowReplaysUsed) || 0))),
+      simplifyCount: Math.max(0, Math.min(50, Math.round(Number(rawLocal.simplifyCount) || 0)))
+    };
+
+    // Control de cuota FinOps en artifacts/deutschmeister-pro/users/{uid}/usage/today
+    const todayStr = new Date().toISOString().split("T")[0];
+    const DAILY_CALL_EVAL_LIMIT = 25;
+    const usageRef = db.doc(`artifacts/deutschmeister-pro/users/${uid}/usage/today`);
+    const callEvalQuotaAllowed = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(usageRef);
+      const cur = snap.exists ? snap.data() || {} : {};
+      const isSameDay = cur.date === todayStr;
+      const curCallEvalCount = isSameDay ? Number(cur.callEvalCount) || 0 : 0;
+      if (curCallEvalCount >= DAILY_CALL_EVAL_LIMIT) {
+        return false;
+      }
+      tx.set(
+        usageRef,
+        {
+          date: todayStr,
+          callEvalCount: curCallEvalCount + 1,
+          messageCount: isSameDay ? Number(cur.messageCount) || 0 : 0,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        },
+        { merge: true }
+      );
+      return true;
+    });
+
+    if (!callEvalQuotaAllowed) {
+      throw new HttpsError(
+        "resource-exhausted",
+        "Has alcanzado el límite diario de 25 evaluaciones de llamada. Tu progreso oral sigue guardado localmente."
+      );
+    }
+
+    const transcriptText = cleanHistory
+      .map((t) => `${t.role === "user" ? "ALUMNO" : "INTERLOCUTOR"}: ${t.text}`)
+      .join("\n");
+    const missionsText =
+      missions.length > 0
+        ? missions.map((m, i) => `${i + 1}. ${m} (ya cumplida=${previousMissionsStatus[i] ? "sí" : "no"})`).join("\n")
+        : "Sin micro-misiones específicas declaradas.";
+
+    const evalSystemPrompt = `Eres un examinador DaF práctico y alentador (Goethe A1–B1). Evalúas una llamada oral breve de inmersión en alemán.
+REGLAS ESTRICTAS:
+1. Devuelve EXCLUSIVAMENTE JSON válido con el esquema solicitado.
+2. Evalúa únicamente grammarScore (0..100) y clarityScore (0..100). NO calcules ni devuelvas fluidez ni índice de pensamiento en alemán (el cliente ya los mide).
+3. missionsCompleted: exactamente 3 booleanos indicando si el alumno cumplió cada micro-misión en alemán (si ya estaba cumplida, mantenla en true).
+4. summaryEs y strengthEs: en español claro, humano, sin tecnicismos. Destaca un logro concreto en strengthEs.
+5. topErrors: máximo 3 errores reales tomados de las frases del ALUMNO. category DEBE ser exactamente uno de: "articulo", "orden_verbal", "caso", "vocabulario", "cortesia".
+6. microDrills: máximo 3 ejercicios cortos para entrenar en voz alta en 2 minutos (promptEs en español, targetDe frase natural corta en alemán <= 12 palabras, focusHintEs truco claro en español).
+7. recommendedLabId: exactamente uno de: "none", "accusative_shield", "verb_preposition", "syntax_transform", "pincer_switch".`;
+
+    const evalUserPrompt = `Escenario (${scenarioLevel}): ${scenarioTitle}
+Micro-misiones:
+${missionsText}
+
+Contexto local (palabras alumno: ${safeLocalMetrics.totalUserWords}, pistas ES: ${safeLocalMetrics.spanishHintsUsed}):
+Transcripción compacta:
+${transcriptText}`;
+
+    try {
+      const parsed = await invokeWithDeepSeekFallback(evalSystemPrompt, evalUserPrompt, {
+        isJson: true,
+        responseSchema: CALL_EVALUATION_V3_SCHEMA,
+        temperature: 0.25,
+        maxOutputTokens: 1024,
+        model: "gemini-3.5-flash-lite"
+      });
+
+      const clampScore = (val, fallback) => {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return fallback;
+        return Math.max(0, Math.min(100, Math.round(num)));
+      };
+
+      const rawMissionsDone = Array.isArray(parsed?.missionsCompleted) ? parsed.missionsCompleted : [];
+      const missionsCompleted = [0, 1, 2].map(
+        (idx) => Boolean(previousMissionsStatus[idx]) || Boolean(rawMissionsDone[idx])
+      );
+
+      const topErrors = (Array.isArray(parsed?.topErrors) ? parsed.topErrors : [])
+        .slice(0, 3)
+        .map((err) => ({
+          userSaidDe: String(err?.userSaidDe || "").trim().slice(0, 220),
+          naturalDe: String(err?.naturalDe || "").trim().slice(0, 220),
+          ruleEs: String(err?.ruleEs || "").trim().slice(0, 260),
+          category: normalizeCallErrorCategory(err?.category)
+        }))
+        .filter((err) => err.naturalDe.length > 0 || err.userSaidDe.length > 0);
+
+      let microDrills = (Array.isArray(parsed?.microDrills) ? parsed.microDrills : [])
+        .slice(0, 3)
+        .map((drill) => ({
+          promptEs: String(drill?.promptEs || "").trim().slice(0, 220),
+          targetDe: String(drill?.targetDe || "").trim().slice(0, 220),
+          focusHintEs: String(drill?.focusHintEs || "").trim().slice(0, 240)
+        }))
+        .filter((drill) => drill.targetDe.length > 0);
+
+      if (microDrills.length === 0 && topErrors.length > 0) {
+        microDrills = topErrors.slice(0, 3).map((err) => ({
+          promptEs: err.ruleEs || "Repite esta forma natural en voz alta",
+          targetDe: err.naturalDe || err.userSaidDe,
+          focusHintEs: err.userSaidDe ? `En lugar de: "${err.userSaidDe}"` : "Pronuncia despacio y claro"
+        }));
+      }
+
+      return {
+        success: true,
+        grammarScore: clampScore(parsed?.grammarScore, 70),
+        clarityScore: clampScore(parsed?.clarityScore, 72),
+        missionsCompleted,
+        summaryEs: String(
+          parsed?.summaryEs ||
+            "Has mantenido la conversación en alemán. Repasa las frases clave abajo para ganar más seguridad."
+        )
+          .trim()
+          .slice(0, 420),
+        strengthEs: String(
+          parsed?.strengthEs || "Te animaste a responder en alemán sin traducir cada frase."
+        )
+          .trim()
+          .slice(0, 260),
+        topErrors,
+        microDrills,
+        recommendedLabId: normalizeRecommendedLabId(parsed?.recommendedLabId)
+      };
+    } catch (callEvalErr) {
+      console.error("[evaluateCallSession Error]:", callEvalErr);
+      throw new HttpsError(
+        "unavailable",
+        "No se pudo completar la evaluación de llamada en este momento. Se mostrará el resumen local."
       );
     }
   }

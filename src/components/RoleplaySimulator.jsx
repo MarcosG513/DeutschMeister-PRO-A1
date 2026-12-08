@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ClipboardCheck, Sparkles, X } from 'lucide-react';
 import { getAuth } from 'firebase/auth';
+import { httpsCallable } from 'firebase/functions';
 import ConversationThread from './chat/ConversationThread';
 import ComposerBar from './chat/ComposerBar';
 import SessionDiagnosticCard from './chat/SessionDiagnosticCard';
 import CallModeStage from './chat/CallModeStage';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { API_ENDPOINTS } from '../config/apiEndpoints';
+import { functions } from '../config/firebase';
 import { ROLEPLAY_AXES, roleplayScenariosCatalog } from '../data/roleplayScenarios';
 import {
   CALL_IMMERSION_RELOCATION_SCENARIOS,
@@ -15,6 +17,8 @@ import {
 import { recordDailyStudyActivity, recordSkillActivity, scrollInputIntoView } from '../utils/helpers';
 import { captureConversationBundle } from '../services/srsBridgeService';
 import { readSseJsonStream } from '../utils/sseStreamReader';
+
+const PostCallMicroDrillModal = lazy(() => import('./chat/PostCallMicroDrillModal'));
 
 const DEFAULT_MISSIONS = [
   { id: 'm1', titleEs: 'Saludar y abrir la conversación en alemán' },
@@ -37,6 +41,8 @@ const RoleplaySimulator = ({
   onExit,
   initialMode = 'roleplay',
   initialScenarioId = null,
+  onOpenRecommendedLab = null,
+  onRegisterBackHandler = null,
 }) => {
   const initialMatchedScenario = useMemo(
     () =>
@@ -76,6 +82,8 @@ const RoleplaySimulator = ({
   const [isDiagnosticOpen, setIsDiagnosticOpen] = useState(false);
   const [isAnalyzingDiagnostic, setIsAnalyzingDiagnostic] = useState(false);
   const [diagnosticData, setDiagnosticData] = useState(null);
+  const [isMicroDrillOpen, setIsMicroDrillOpen] = useState(false);
+  const [savedDiagnosticToSrs, setSavedDiagnosticToSrs] = useState(false);
   const chatEndRef = useRef(null);
   const streamAbortRef = useRef(null);
 
@@ -83,6 +91,23 @@ const RoleplaySimulator = ({
     () => [ROLEPLAY_AXES[0], RELOCATION_AXIS_META, ...ROLEPLAY_AXES.slice(1)],
     []
   );
+
+  const handleHardwareBack = useCallback(() => {
+    if (isMicroDrillOpen) {
+      setIsMicroDrillOpen(false);
+      return true;
+    }
+    if (isDiagnosticOpen) {
+      setIsDiagnosticOpen(false);
+      return true;
+    }
+    return false;
+  }, [isMicroDrillOpen, isDiagnosticOpen]);
+
+  useEffect(() => {
+    if (!onRegisterBackHandler) return undefined;
+    return onRegisterBackHandler(handleHardwareBack);
+  }, [onRegisterBackHandler, handleHardwareBack]);
 
   useEffect(() => {
     return () => {
@@ -407,41 +432,161 @@ const RoleplaySimulator = ({
           userAttempt: c.original || '',
           correctedDe: c.corrected || '',
           explanationEs: c.explanationEs || '',
-          category: c.category || 'vocab',
+          category: c.category || 'vocabulario',
+          userSaidDe: c.original || '',
+          naturalDe: c.corrected || '',
+          ruleEs: c.explanationEs || '',
         });
       });
     });
+    const limitedErrors = collectedErrors.slice(0, 3);
     const completed = missionsStatus.filter((m) => m.completed).length;
     const localFluency =
       localSessionMetrics?.completedTurns > 0
         ? localSessionMetrics.fluencyScore
         : Math.round(55 + (completed / Math.max(1, missionsStatus.length)) * 40);
+    const derivedMicroDrills =
+      limitedErrors.length > 0
+        ? limitedErrors.map((err) => ({
+            promptEs: err.explanationEs || 'Repite esta frase natural en alemán',
+            targetDe: err.correctedDe || err.userAttempt,
+            focusHintEs: err.userAttempt
+              ? `En lugar de: "${err.userAttempt}"`
+              : 'Pronuncia con ritmo constante',
+          }))
+        : (scenario?.starterSuggestions || []).slice(0, 3).map((s) => ({
+            promptEs: s.es || 'Practica esta expresión clave',
+            targetDe: s.de || '',
+            focusHintEs: 'Úsala de memoria en tu próxima llamada.',
+          }));
+
     return {
       sessionId: `rp_${scenario?.id || 'scen'}_${Date.now()}`,
+      isCallDiagnostic: initialMode === 'call',
       mode: initialMode === 'call' ? 'call' : initialMode === 'phrase' ? 'phrase' : 'roleplay',
       title: scenario?.title || 'Roleplay A1',
+      grammarScore: initialMode === 'call' ? Math.max(55, 82 - limitedErrors.length * 10) : undefined,
       fluencyScore: localFluency,
+      clarityScore:
+        initialMode === 'call'
+          ? Math.round(64 + (completed / Math.max(1, missionsStatus.length)) * 30)
+          : undefined,
       germanThinkingIndex: localSessionMetrics?.germanThinkingIndex ?? null,
       localMetrics: localSessionMetrics || null,
+      strengthEs:
+        initialMode === 'call'
+          ? 'Te mantuviste respondiendo en alemán con iniciativa durante la llamada.'
+          : undefined,
       summaryEs: `Completaste ${completed} de ${missionsStatus.length} misiones en "${scenario?.title}".`,
       missions: missionsStatus,
       errors: collectedErrors,
-      vocabulary: (scenario?.targetVocabulary || []).map((v) => ({
-        termDe: v.termDe,
-        translationEs: v.translationEs,
-        exampleDe: v.exampleDe,
-      })),
+      microDrills: derivedMicroDrills.filter((d) => d.targetDe),
+      recommendedLabId: 'none',
+      vocabulary:
+        initialMode === 'call'
+          ? []
+          : (scenario?.targetVocabulary || []).map((v) => ({
+              termDe: v.termDe,
+              translationEs: v.translationEs,
+              exampleDe: v.exampleDe,
+            })),
     };
+  };
+
+  const handleSaveDiagnosticBundle = async ({ errors = [], vocabulary = [] } = {}) => {
+    const res = await captureConversationBundle({
+      vocabItems: vocabulary,
+      grammarErrors: errors,
+      axis: scenario?.axis || 'general',
+      source: initialMode === 'call' ? 'voice_call' : initialMode === 'phrase' ? 'dialogue' : 'roleplay',
+      sourceRef: scenario?.id || (initialMode === 'call' ? 'call_mode' : 'roleplay'),
+    });
+    setSavedDiagnosticToSrs(true);
+    return res;
+  };
+
+  const handleSaveDrillErrors = async () => {
+    const errorsForSrs = (diagnosticData?.errors || []).slice(0, 3).map((e) => ({
+      userAttempt: e.userAttempt || e.userSaidDe || '',
+      correctedDe: e.correctedDe || e.naturalDe || '',
+      explanationEs: e.explanationEs || e.ruleEs || '',
+      category: e.category || 'vocabulario',
+    }));
+    if (errorsForSrs.length === 0) return { savedCount: 0 };
+    return handleSaveDiagnosticBundle({ errors: errorsForSrs, vocabulary: [] });
   };
 
   const handleEvaluateAndFinish = async (localSessionMetrics = null) => {
     if (!scenario) return;
     stopCurrentAudio();
     setPlayingMsgIndex(null);
+    setSavedDiagnosticToSrs(false);
+    setIsMicroDrillOpen(false);
     setIsDiagnosticOpen(true);
     setIsAnalyzingDiagnostic(true);
 
     try {
+      if (initialMode === 'call') {
+        const callEvalFn = httpsCallable(functions, 'evaluateCallSession');
+        const compactHistory = messages
+          .slice(-16)
+          .map((m) => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            text: String(m?.parts?.[0]?.text || '').trim(),
+          }))
+          .filter((t) => t.text && t.text !== 'Hola, inicia la simulación según las instrucciones.');
+
+        const missionDefs = (scenario.missions || DEFAULT_MISSIONS).slice(0, 3);
+        const callRes = await callEvalFn({
+          scenarioTitle: scenario.title,
+          scenarioLevel: scenario.level || 'A1',
+          history: compactHistory,
+          missions: missionDefs.map((m) => m.titleEs || m.label || ''),
+          previousMissionsStatus: [0, 1, 2].map((i) => Boolean(missionsStatus[i]?.completed)),
+          localMetrics: localSessionMetrics || {},
+        });
+
+        const data = callRes?.data || {};
+        const mergedMissions = missionDefs.map((m, idx) => ({
+          id: m.id || `m_${idx}`,
+          titleEs: m.titleEs || m.label || '',
+          completed: Boolean(missionsStatus[idx]?.completed) || Boolean(data.missionsCompleted?.[idx]),
+          evidenceDe: missionsStatus[idx]?.evidenceDe || '',
+        }));
+        const mappedErrors = (Array.isArray(data.topErrors) ? data.topErrors : []).slice(0, 3).map((err, i) => ({
+          id: `call_err_${i}`,
+          userAttempt: err.userSaidDe || '',
+          correctedDe: err.naturalDe || '',
+          explanationEs: err.ruleEs || '',
+          category: err.category || 'vocabulario',
+          userSaidDe: err.userSaidDe || '',
+          naturalDe: err.naturalDe || '',
+          ruleEs: err.ruleEs || '',
+        }));
+
+        setDiagnosticData({
+          sessionId: `call_${scenario.id}_${Date.now()}`,
+          isCallDiagnostic: true,
+          mode: 'call',
+          title: scenario.title,
+          grammarScore: data.grammarScore ?? 70,
+          fluencyScore:
+            localSessionMetrics?.completedTurns > 0 ? localSessionMetrics.fluencyScore : 72,
+          clarityScore: data.clarityScore ?? 72,
+          germanThinkingIndex: localSessionMetrics?.germanThinkingIndex ?? null,
+          localMetrics: localSessionMetrics || null,
+          summaryEs: data.summaryEs,
+          strengthEs: data.strengthEs,
+          missions: mergedMissions,
+          errors: mappedErrors,
+          microDrills: Array.isArray(data.microDrills) ? data.microDrills.slice(0, 3) : [],
+          recommendedLabId: data.recommendedLabId || 'none',
+          vocabulary: [],
+        });
+        recordSkillActivity('speaking', 5).catch(() => {});
+        return;
+      }
+
       const currentUser = getAuth().currentUser;
       const idToken = currentUser ? await currentUser.getIdToken().catch(() => '') : '';
       const response = await fetch(API_ENDPOINTS.ROLEPLAY, {
@@ -463,7 +608,7 @@ const RoleplaySimulator = ({
       const data = await response.json();
       setDiagnosticData({
         sessionId: `rp_${scenario.id}_${Date.now()}`,
-        mode: initialMode === 'call' ? 'call' : initialMode === 'phrase' ? 'phrase' : 'roleplay',
+        mode: initialMode === 'phrase' ? 'phrase' : 'roleplay',
         title: scenario.title,
         fluencyScore:
           localSessionMetrics?.completedTurns > 0
@@ -663,22 +808,51 @@ const RoleplaySimulator = ({
             isAnalyzing={isAnalyzingDiagnostic}
             diagnostic={diagnosticData}
             onPlayCorrectionAudio={(textDe) => playGermanAudio(textDe, { type: 'dialogue', voice: 'Charon' })}
-            onSaveToSrs={({ errors, vocabulary }) =>
-              captureConversationBundle({
-                vocabItems: vocabulary,
-                grammarErrors: errors,
-                axis: scenario?.axis || 'general',
-                source: 'voice_call',
-                sourceRef: scenario?.id || 'call_mode',
-              })
+            onSaveToSrs={handleSaveDiagnosticBundle}
+            onStartMicroDrill={() => setIsMicroDrillOpen(true)}
+            onOpenRecommendedLab={
+              onOpenRecommendedLab
+                ? (labId) => {
+                    setIsDiagnosticOpen(false);
+                    setIsMicroDrillOpen(false);
+                    setScenario(null);
+                    onOpenRecommendedLab(labId);
+                  }
+                : null
             }
             onContinue={() => setIsDiagnosticOpen(false)}
             onExit={() => {
               setIsDiagnosticOpen(false);
+              setIsMicroDrillOpen(false);
               setScenario(null);
               onExit?.();
             }}
           />
+        )}
+
+        {isMicroDrillOpen && (
+          <Suspense fallback={null}>
+            <PostCallMicroDrillModal
+              key={`${diagnosticData?.sessionId || 'call_drill'}_modal`}
+              isOpen={isMicroDrillOpen}
+              drills={diagnosticData?.microDrills || []}
+              topErrors={diagnosticData?.errors || []}
+              recommendedLabId={diagnosticData?.recommendedLabId || 'none'}
+              alreadySavedToSrs={savedDiagnosticToSrs}
+              onSaveErrorsToSrs={handleSaveDrillErrors}
+              onOpenRecommendedLab={
+                onOpenRecommendedLab
+                  ? (labId) => {
+                      setIsMicroDrillOpen(false);
+                      setIsDiagnosticOpen(false);
+                      setScenario(null);
+                      onOpenRecommendedLab(labId);
+                    }
+                  : null
+              }
+              onClose={() => setIsMicroDrillOpen(false)}
+            />
+          </Suspense>
         )}
       </>
     );
@@ -781,15 +955,7 @@ const RoleplaySimulator = ({
           isAnalyzing={isAnalyzingDiagnostic}
           diagnostic={diagnosticData}
           onPlayCorrectionAudio={(textDe) => playGermanAudio(textDe, { type: 'dialogue', voice: 'Charon' })}
-          onSaveToSrs={({ errors, vocabulary }) =>
-            captureConversationBundle({
-              vocabItems: vocabulary,
-              grammarErrors: errors,
-              axis: scenario?.axis || 'general',
-              source: initialMode === 'phrase' ? 'dialogue' : 'roleplay',
-              sourceRef: scenario?.id || 'roleplay',
-            })
-          }
+          onSaveToSrs={handleSaveDiagnosticBundle}
           onContinue={() => setIsDiagnosticOpen(false)}
           onExit={() => {
             setIsDiagnosticOpen(false);

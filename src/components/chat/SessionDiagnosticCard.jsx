@@ -2,7 +2,10 @@ import { useState } from 'react';
 import {
   AlertCircle,
   BookMarked,
+  BookOpen,
+  Brain,
   CheckCircle2,
+  Dumbbell,
   Loader2,
   Sparkles,
   Volume2,
@@ -12,14 +15,27 @@ import {
 
 const CATEGORY_BADGES = {
   article: { label: 'der / die / das', style: 'bg-blue-100 text-blue-800 border-blue-200' },
+  articulo: { label: 'Artículo', style: 'bg-blue-100 text-blue-800 border-blue-200' },
   case: { label: 'Acusativo / Dativo', style: 'bg-rose-100 text-rose-800 border-rose-200' },
+  caso: { label: 'Caso', style: 'bg-rose-100 text-rose-800 border-rose-200' },
   word_order: { label: 'Orden V2', style: 'bg-amber-100 text-amber-900 border-amber-200' },
+  orden_verbal: { label: 'Orden verbal', style: 'bg-amber-100 text-amber-900 border-amber-200' },
   conjugation: { label: 'Conjugación', style: 'bg-purple-100 text-purple-800 border-purple-200' },
+  cortesia: { label: 'Cortesía', style: 'bg-purple-100 text-purple-800 border-purple-200' },
   vocab: { label: 'Vocabulario', style: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  vocabulario: { label: 'Vocabulario', style: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+};
+
+const LAB_HUMAN_LABELS = {
+  accusative_shield: 'Escudo de Acusativo',
+  verb_preposition: 'Verbos con Preposición',
+  syntax_transform: 'Orden de la Frase',
+  pincer_switch: 'Pinza Verbal',
 };
 
 /**
- * Modal unificado de Diagnóstico Post-Sesión con resumen de fluidez, misiones y guardado directo al mazo SRS.
+ * Modal unificado de Diagnóstico Post-Sesión con resumen 3D (Gramática, Fluidez, Claridad),
+ * Índice de Pensamiento en Alemán, misiones y guardado al repaso inteligente.
  */
 export default function SessionDiagnosticCard({
   isOpen,
@@ -27,6 +43,8 @@ export default function SessionDiagnosticCard({
   diagnostic = null,
   onPlayCorrectionAudio,
   onSaveToSrs,
+  onStartMicroDrill = null,
+  onOpenRecommendedLab = null,
   onContinue,
   onExit,
 }) {
@@ -51,9 +69,27 @@ export default function SessionDiagnosticCard({
 
   if (!isOpen) return null;
 
-  const errors = diagnostic?.errors || [];
+  const rawErrors = diagnostic?.errors || diagnostic?.topErrors || [];
+  const errors = rawErrors.slice(0, 6).map((err, i) => ({
+    ...err,
+    id: err.id || `err_${i}`,
+    userAttempt: err.userAttempt || err.userSaidDe || err.original || '',
+    correctedDe: err.correctedDe || err.naturalDe || err.corrected || '',
+    explanationEs: err.explanationEs || err.ruleEs || '',
+    category: err.category || err.type || 'vocabulario',
+  }));
   const missions = diagnostic?.missions || [];
   const vocabulary = diagnostic?.vocabulary || [];
+  const microDrills = diagnostic?.microDrills || [];
+  const has3DMetrics =
+    Number.isFinite(Number(diagnostic?.grammarScore)) ||
+    Number.isFinite(Number(diagnostic?.clarityScore));
+  const hasThinkingIndex =
+    diagnostic?.germanThinkingIndex !== null &&
+    diagnostic?.germanThinkingIndex !== undefined &&
+    Number.isFinite(Number(diagnostic?.germanThinkingIndex));
+  const drillCount = Math.min(3, microDrills.length > 0 ? microDrills.length : errors.length);
+  const labLabel = LAB_HUMAN_LABELS[diagnostic?.recommendedLabId] || null;
 
   const toggleError = (id) => {
     if (savedResult) return;
@@ -97,7 +133,7 @@ export default function SessionDiagnosticCard({
             <Sparkles className="text-amber-400 shrink-0" size={20} aria-hidden="true" />
             <div className="min-w-0">
               <h3 id="session-diagnostic-title" className="font-black text-base sm:text-lg truncate">
-                Diagnóstico Pedagógico de Sesión
+                {has3DMetrics ? 'Diagnóstico de tu llamada' : 'Resumen de tu sesión'}
               </h3>
               {diagnostic?.title && (
                 <p className="text-xs text-slate-400 truncate">{diagnostic.title}</p>
@@ -126,26 +162,122 @@ export default function SessionDiagnosticCard({
           ) : (
             <>
               {/* Puntuación y resumen */}
-              <div className="bg-gradient-to-br from-indigo-50 to-slate-50 border border-indigo-200/80 rounded-2xl p-4 flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
-                  <span className="text-xl font-black leading-none">
-                    {diagnostic?.fluencyScore ?? 0}%
-                  </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-1">
-                    Fluidez
-                  </span>
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                    {diagnostic?.summaryEs || 'Buen trabajo completando tu práctica en alemán.'}
-                  </p>
-                  {diagnostic?.nextStepTipEs && (
-                    <p className="text-[11px] text-indigo-800 font-medium leading-snug">
-                      💡 {diagnostic.nextStepTipEs}
+              {has3DMetrics ? (
+                <div className="space-y-3">
+                  {/* 3 dimensiones claras: Gramática, Fluidez, Claridad */}
+                  <div className="bg-gradient-to-br from-indigo-50 to-slate-50 border border-indigo-200/80 rounded-2xl p-4 space-y-3">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      {[
+                        {
+                          label: 'Gramática',
+                          score: Math.max(0, Math.min(100, Math.round(Number(diagnostic?.grammarScore) || 0))),
+                          barColor: 'bg-emerald-500',
+                          textColor: 'text-emerald-700',
+                        },
+                        {
+                          label: 'Fluidez',
+                          score: Math.max(0, Math.min(100, Math.round(Number(diagnostic?.fluencyScore) || 0))),
+                          barColor: 'bg-indigo-600',
+                          textColor: 'text-indigo-700',
+                        },
+                        {
+                          label: 'Claridad',
+                          score: Math.max(0, Math.min(100, Math.round(Number(diagnostic?.clarityScore) || 0))),
+                          barColor: 'bg-sky-500',
+                          textColor: 'text-sky-700',
+                        },
+                      ].map((dim) => (
+                        <div
+                          key={dim.label}
+                          className="bg-white rounded-xl p-2.5 border border-slate-200/80 shadow-2xs space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-600 truncate">
+                              {dim.label}
+                            </span>
+                            <span className={`text-xs font-black ${dim.textColor}`}>
+                              {dim.score}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full ${dim.barColor} rounded-full transition-all duration-500`}
+                              style={{ width: `${dim.score}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                      {diagnostic?.summaryEs || 'Buen trabajo completando tu práctica en alemán.'}
                     </p>
-                  )}
+                  </div>
+
+                  {/* Índice de Pensamiento en Alemán + Logro */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {hasThinkingIndex && (
+                      <div className="bg-indigo-950 text-white rounded-2xl p-3.5 flex items-center gap-3 shadow-xs">
+                        <div className="w-12 h-12 rounded-xl bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center shrink-0">
+                          <Brain className="w-6 h-6 text-indigo-200" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-200 block">
+                            Pensar en alemán
+                          </span>
+                          <div className="text-lg font-black leading-tight">
+                            {Math.round(Number(diagnostic.germanThinkingIndex))} %
+                          </div>
+                          <span className="text-[11px] text-indigo-200/90 block leading-tight">
+                            {(diagnostic?.localMetrics?.spanishHintsUsed || 0) === 0
+                              ? 'Sin traducir al español'
+                              : `${diagnostic.localMetrics.spanishHintsUsed} pista(s) en español`}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {diagnostic?.strengthEs && (
+                      <div
+                        className={`bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-start gap-2.5 ${
+                          hasThinkingIndex ? '' : 'sm:col-span-2'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 block">
+                            Lo mejor de tu llamada
+                          </span>
+                          <p className="text-xs font-semibold text-emerald-950 leading-snug mt-0.5">
+                            {diagnostic.strengthEs}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="bg-gradient-to-br from-indigo-50 to-slate-50 border border-indigo-200/80 rounded-2xl p-4 flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex flex-col items-center justify-center shrink-0 shadow-sm">
+                    <span className="text-xl font-black leading-none">
+                      {diagnostic?.fluencyScore ?? 0}%
+                    </span>
+                    <span className="text-[9px] font-bold uppercase tracking-wider opacity-85 mt-1">
+                      Fluidez
+                    </span>
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
+                      {diagnostic?.summaryEs || 'Buen trabajo completando tu práctica en alemán.'}
+                    </p>
+                    {diagnostic?.nextStepTipEs && (
+                      <p className="text-[11px] text-indigo-800 font-medium leading-snug">
+                        💡 {diagnostic.nextStepTipEs}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Checklist de misiones si existen */}
               {missions.length > 0 && (
@@ -307,6 +439,30 @@ export default function SessionDiagnosticCard({
         {/* Footer de acciones */}
         {!isAnalyzing && (
           <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5 shrink-0">
+            {onStartMicroDrill && drillCount > 0 && (
+              <button
+                type="button"
+                onClick={onStartMicroDrill}
+                className="min-h-[44px] w-full font-black px-4 py-3 rounded-xl text-sm transition shadow-md bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Dumbbell size={17} aria-hidden="true" />
+                <span>
+                  Entrenar mis {drillCount} {drillCount === 1 ? 'error' : 'errores'} ahora (2 min)
+                </span>
+              </button>
+            )}
+
+            {labLabel && onOpenRecommendedLab && (
+              <button
+                type="button"
+                onClick={() => onOpenRecommendedLab(diagnostic.recommendedLabId)}
+                className="min-h-[44px] w-full font-bold px-4 py-2.5 rounded-xl text-xs sm:text-sm transition bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <BookOpen size={15} aria-hidden="true" />
+                <span>Practicar punto clave: {labLabel}</span>
+              </button>
+            )}
+
             {totalSelected > 0 && (
               <button
                 type="button"
@@ -315,13 +471,15 @@ export default function SessionDiagnosticCard({
                 className={`min-h-[44px] w-full font-black px-4 py-3 rounded-xl text-sm transition shadow flex items-center justify-center gap-2 cursor-pointer ${
                   savedResult
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    : onStartMicroDrill && drillCount > 0
+                      ? 'bg-white hover:bg-slate-100 text-indigo-700 border border-indigo-200'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
                 }`}
               >
                 {isSaving ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
-                    <span>Guardando en tu mazo...</span>
+                    <span>Guardando en tu repaso inteligente...</span>
                   </>
                 ) : savedResult ? (
                   <>
