@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import AdminAccessPanel from './AdminAccessPanel';
 import InstallInstructionsModal from './InstallInstructionsModal';
+import { APP_VERSION } from '../config/appVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
   getDailyStudyStreak,
@@ -426,7 +427,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
             Goethe A1–B1
           </span>
           <span className="hidden sm:inline-flex text-xs font-bold bg-slate-100 text-slate-700 px-3 py-1.5 rounded-full border border-slate-200">
-            Versión 3.1
+            Versión {APP_VERSION}
           </span>
         </div>
       </header>
@@ -1296,7 +1297,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               </a>
             </section>
             <div className="text-center pt-2 text-xs text-slate-400 font-medium">
-              DeutschMeister PRO A1–B1 • Versión 3.1
+              DeutschMeister PRO A1–B1 • Versión {APP_VERSION}
             </div>
           </div>
 

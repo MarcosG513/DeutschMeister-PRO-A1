@@ -23,6 +23,7 @@ import {
   WELCOME_TOUR_STEPS,
   filterToolsAtlas,
 } from '../data/helpGuidesContent';
+import { APP_VERSION } from '../config/appVersion';
 
 const TAB_ICON_MAP = {
   compass: Compass,
@@ -158,7 +159,7 @@ export default function HelpCenterModal({
             <div className="min-w-0">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-sky-300 mb-1">
                 <HelpCircle size={13} aria-hidden="true" />
-                <span>Centro de Ayuda y Guías · v3.4</span>
+                <span>Centro de Ayuda y Guías · v{APP_VERSION}</span>
               </div>
               <h2 id={titleId} className="text-lg sm:text-xl font-black leading-tight">
                 Domina todo el ecosistema DeutschMeister PRO

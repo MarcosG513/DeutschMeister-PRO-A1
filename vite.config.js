@@ -4,6 +4,10 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const pkg = JSON.parse(
+  fs.readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+)
+
 function emitPrecacheManifestPlugin() {
   return {
     name: 'dm-precache-manifest',
@@ -15,7 +19,7 @@ function emitPrecacheManifestPlugin() {
         .sort()
 
       const manifest = {
-        version: 'dm-pwa-v3.1',
+        version: `dm-pwa-v${pkg.version}`,
         generatedAt: new Date().toISOString(),
         urls: Array.from(
           new Set([
@@ -43,6 +47,9 @@ function emitPrecacheManifestPlugin() {
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [
     tailwindcss(),
     react(),
