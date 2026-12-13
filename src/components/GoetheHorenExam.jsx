@@ -4,7 +4,7 @@ import {
   RotateCcw, Award, ArrowRight
 } from 'lucide-react';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
-import { recordGoetheScore } from '../utils/helpers';
+import { recordGoetheScore, recordSkillEvidence } from '../utils/helpers';
 
 const HOREN_A1_TEILS = [
   {
@@ -205,10 +205,13 @@ const GoetheHorenExam = ({ onComplete }) => {
   };
 
   const handleFinishExam = () => {
+    if (answeredCount < totalQuestions) return;
     const finalScore = calculateOfficialScore();
+    const accuracyPct = Math.round((finalScore / 15) * 100);
     if (examTrack === 'A1') {
-      recordGoetheScore('g_horen', finalScore);
+      recordGoetheScore('g_horen', finalScore, { maxScore: 15, countDaily: false });
     }
+    recordSkillEvidence('listening', { accuracyPct, weight: 2, countDaily: true });
     setShowSummary(true);
     if (onComplete) onComplete(finalScore);
   };
@@ -427,11 +430,16 @@ const GoetheHorenExam = ({ onComplete }) => {
               ) : (
                 <button
                   type="button"
+                  disabled={answeredCount < totalQuestions}
                   onClick={handleFinishExam}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-6 py-2.5 rounded-xl transition text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-black px-6 py-2.5 rounded-xl transition text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
                 >
                   <Award size={18} />
-                  <span>Evaluar Módulo Hören (15 Pts)</span>
+                  <span>
+                    {answeredCount < totalQuestions
+                      ? `Responde todas (${answeredCount}/${totalQuestions})`
+                      : 'Evaluar Módulo Hören (15 Pts)'}
+                  </span>
                 </button>
               )}
             </div>

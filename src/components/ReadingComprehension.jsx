@@ -31,9 +31,7 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
-  setDoc,
-  serverTimestamp
+  getDocs
 } from 'firebase/firestore';
 import {
   audioStore,
@@ -60,11 +58,10 @@ import { parseTextToTokens, calculateWordTimings } from '../utils/textTokenizer'
 import {
   getSafeId,
   nativeSpeak,
-  recordCardStudied,
-  recordDailyStudyActivity,
   recordGoetheScore,
-  recordModuleCompleted,
-  scrollInputIntoView
+  recordSkillEvidence,
+  scrollInputIntoView,
+  syncReadleProgressPatch
 } from '../utils/helpers';
 
 const readleStorage = localforage.createInstance({
@@ -495,13 +492,8 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
   // Sincronización con Firestore /artifacts/{appId}/users/{uid}/pedagogy/progress
   const syncReadleStateToCloud = useCallback(async (patch) => {
     const uid = auth?.currentUser?.uid;
-    if (!uid || !db) return;
-    try {
-      const progRef = doc(db, 'artifacts', appId, 'users', uid, 'pedagogy', 'progress');
-      await setDoc(progRef, { ...patch, updatedAt: serverTimestamp() }, { merge: true });
-    } catch (err) {
-      console.warn('[Readle] Cloud sync deferred:', err?.message || err);
-    }
+    if (!uid) return;
+    await syncReadleProgressPatch(uid, patch);
   }, []);
 
   // Toggle Favorito
@@ -522,10 +514,6 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
       const next = isNowLearned ? [...prev, storyId] : prev.filter((id) => id !== storyId);
       readleStorage.setItem(STORAGE_KEYS.learned, next).catch(() => {});
       syncReadleStateToCloud({ learnedStories: next });
-      if (isNowLearned) {
-        recordModuleCompleted(`readle_${storyId}`);
-        recordDailyStudyActivity();
-      }
       return next;
     });
   }, [syncReadleStateToCloud]);
@@ -553,8 +541,6 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
       syncReadleStateToCloud({ savedStoryWords: next });
       return next;
     });
-
-    await recordCardStudied(safeKey);
   }, [activeStory, syncReadleStateToCloud]);
 
   // Auto-scroll suave a la oración activa en modo Karaoke
@@ -589,7 +575,6 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
     setConjugationModalVerb(null);
     setCurrentExamIdx(0);
     setShowFlashcardTrainer(false);
-    recordDailyStudyActivity();
   };
 
   // Cerrar vista de historia y regresar al catálogo
@@ -933,7 +918,6 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
     cleanupPlayback();
     const runId = playbackRunIdRef.current;
     setPlaybackMode(mode);
-    recordDailyStudyActivity();
     await playSentenceStep(startIdx, mode, runId);
   };
 
@@ -1010,7 +994,6 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
   const currentStoryAnswers = activeStory ? examAnswers[activeStory.id] || {} : {};
   const handleSelectExamOption = (qIdx, optIdx) => {
     if (!activeStory || currentStoryAnswers[qIdx] !== undefined) return;
-    recordDailyStudyActivity();
     const updatedStoryAnswers = { ...currentStoryAnswers, [qIdx]: optIdx };
     setExamAnswers((prev) => ({ ...prev, [activeStory.id]: updatedStoryAnswers }));
 
@@ -1021,7 +1004,8 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
         0
       );
       const pct = Math.round((correctCount / questions.length) * 100);
-      recordGoetheScore(`readle_${activeStory.id}`, pct);
+      recordSkillEvidence('reading', { accuracyPct: pct, weight: 2, countDaily: true });
+      recordGoetheScore(`readle_${activeStory.id}`, pct, { maxScore: 100, countDaily: false });
     }
   };
 

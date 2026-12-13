@@ -19,7 +19,7 @@ import {
 } from '../utils/pedagogicalToolEvaluators';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { captureVocabToSrs, captureGrammarErrorToSrs } from '../services/srsBridgeService';
-import { scrollInputIntoView, recordSkillActivity } from '../utils/helpers';
+import { scrollInputIntoView, recordSkillEvidence } from '../utils/helpers';
 
 const CATEGORY_FILTERS = [
   { id: 'all', label: 'Todas (12)' },
@@ -139,13 +139,13 @@ export default function SyntaxTransformLab({
     if (!currentItem) return;
     const res = evaluateSyntaxTransformAttempt(currentItem, attemptText);
     setEvalResult(res);
-    setStats((prev) => ({
-      correct: prev.correct + (res.isCorrect ? 1 : 0),
-      attempted: prev.attempted + 1,
-    }));
-    if (res.isCorrect && !trackedSkillRef.current && stats.attempted >= 2) {
+    const nextCorrect = stats.correct + (res.isCorrect ? 1 : 0);
+    const nextAttempted = stats.attempted + 1;
+    setStats({ correct: nextCorrect, attempted: nextAttempted });
+    if (res.isCorrect && !trackedSkillRef.current && nextAttempted >= 3) {
       trackedSkillRef.current = true;
-      recordSkillActivity('writing', 2);
+      const accuracyPct = Math.round((nextCorrect / nextAttempted) * 100);
+      recordSkillEvidence('writing', { accuracyPct, weight: 1, countDaily: true });
     }
   };
 
@@ -153,9 +153,10 @@ export default function SyntaxTransformLab({
     resetExerciseState();
     if (safeIdx + 1 >= filteredItems.length) {
       setCompletedSession(true);
-      if (!trackedSkillRef.current) {
+      if (!trackedSkillRef.current && stats.attempted >= 3) {
         trackedSkillRef.current = true;
-        recordSkillActivity('writing', 2);
+        const accuracyPct = Math.round((stats.correct / stats.attempted) * 100);
+        recordSkillEvidence('writing', { accuracyPct, weight: 1, countDaily: true });
       }
       onComplete?.();
     } else {

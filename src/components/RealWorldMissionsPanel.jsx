@@ -13,7 +13,6 @@ import {
 } from '../data/pyramidMissionsCatalog';
 import { resolveCallScenarioIdForRealMission } from '../data/callImmersionMissions';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
-import { recordDailyStudyActivity } from '../utils/helpers';
 import { getTechnicalSpecialtyById } from '../utils/skillPyramidEngine';
 
 const MISSION_NOTES_KEY = 'dm_mission_notes_v1';
@@ -212,7 +211,6 @@ export default function RealWorldMissionsPanel({
                 <button
                   type="button"
                   onClick={async () => {
-                    recordDailyStudyActivity().catch(() => {});
                     await onToggleMissionComplete?.(mission.id);
                   }}
                   className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${

@@ -14,7 +14,8 @@ import {
 import { playEphemeralGermanAudio, stopCurrentAudio } from '../../services/aiAudioService';
 import { evaluateReadAloudAttempt } from '../../utils/pyramidToolsEngine';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
-import { recordSpeakingSeconds } from '../../utils/helpers';
+import { recordSkillEvidence, recordSpeakingSeconds } from '../../utils/helpers';
+import { isValidGermanSpokenInput } from '../../utils/realTelemetryEngine';
 
 const LAB_HUMAN_LABELS = {
   accusative_shield: 'Escudo de Acusativo',
@@ -73,14 +74,19 @@ export default function PostCallMicroDrillModal({
   const audioAbortRef = useRef(null);
   const listenStartedAtRef = useRef(0);
   const wasListeningRef = useRef(false);
+  const transcriptRef = useRef('');
 
   const { isListening, transcript, error: micError, startListening, stopListening } = useSpeechRecognition('de-DE');
+
+  useEffect(() => {
+    transcriptRef.current = transcript || '';
+  }, [transcript]);
 
   const flushListeningSeconds = useCallback(() => {
     if (!listenStartedAtRef.current) return;
     const elapsedSec = Math.round((Date.now() - listenStartedAtRef.current) / 1000);
     listenStartedAtRef.current = 0;
-    if (elapsedSec > 0) {
+    if (elapsedSec > 0 && isValidGermanSpokenInput(transcriptRef.current, 2)) {
       recordSpeakingSeconds(Math.min(90, elapsedSec), {
         scenarioId: 'post_call_micro_drill',
         countSession: false
@@ -184,6 +190,21 @@ export default function PostCallMicroDrillModal({
     }
     stopCurrentAudio();
     setActiveAudioSpeed(null);
+    if (currentDrill && readAloudEval) {
+      if (transcript.trim().length > 0 && isValidGermanSpokenInput(transcript, 2)) {
+        recordSkillEvidence('speaking', {
+          accuracyPct: readAloudEval.coveragePct,
+          weight: 1,
+          countDaily: true
+        }).catch(() => {});
+      } else if (writtenText.trim().length > 0) {
+        recordSkillEvidence('writing', {
+          accuracyPct: readAloudEval.coveragePct,
+          weight: 1,
+          countDaily: true
+        }).catch(() => {});
+      }
+    }
     setCompletedIndices((prev) => ({ ...prev, [stepIndex]: true }));
 
     if (stepIndex + 1 < safeDrills.length) {

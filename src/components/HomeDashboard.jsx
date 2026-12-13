@@ -100,6 +100,7 @@ function HomeDashboard({
   studyPlanModules = [],
   goetheModules = [],
   studiedCardsCount = 0,
+  masteredCardsCount = 0,
   totalUniqueCardsCount,
   lastActivity = null,
   streakSummary = null,
@@ -287,7 +288,7 @@ function HomeDashboard({
 
   const progressPercentage =
     resolvedTotalUniqueCardsCount > 0
-      ? Math.min(100, Math.round((studiedCardsCount / resolvedTotalUniqueCardsCount) * 100))
+      ? Math.min(100, Math.round((masteredCardsCount / resolvedTotalUniqueCardsCount) * 100))
       : 0;
 
   const completedModulesSet = useMemo(
@@ -528,7 +529,8 @@ function HomeDashboard({
                 Tu ruta activa
               </div>
               <div className="text-xs sm:text-sm font-bold text-slate-800">
-                Vocabulario {studiedCardsCount}/{resolvedTotalUniqueCardsCount} ({progressPercentage}%)
+                Vocabulario dominado {masteredCardsCount}/{resolvedTotalUniqueCardsCount} ({progressPercentage}%)
+                {studiedCardsCount > 0 && ` · ${studiedCardsCount} vistas`}
                 {!isPyramidMethod && ` · Currículo ${stageProgress.totalCurriculumCompleted}/${stageProgress.totalCurriculumModules} (${stageProgress.curriculumPercent}%)`}
               </div>
             </div>
@@ -941,11 +943,16 @@ function HomeDashboard({
             <div className="bg-slate-50/70 rounded-2xl border border-slate-200 p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900">
-                    Tu equilibrio A1–B1 en 4 habilidades
-                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900">
+                      Tu equilibrio A1–B1 en 4 habilidades
+                    </h3>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
+                      Nivel {skillProgress?.activeLevel || 'A1'} · Media {skillProgress?.overallA1Percent || 0}%
+                    </span>
+                  </div>
                   <p className="text-[11px] sm:text-xs text-slate-500">
-                    Calculado en tiempo real según tu actividad; toca cualquier habilidad para entrenarla ahora.
+                    Basado en actividades evaluadas y precisión real; toca cualquier habilidad para practicar.
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0" aria-label="Actividad semanal Lunes a Domingo">
@@ -1002,13 +1009,16 @@ function HomeDashboard({
                   },
                 ].map(({ data, fallbackLabel, fallbackTarget, icon: IconComp, barClass, badgeClass }) => {
                   const pct = data?.percent ?? 0;
+                  const validEvents = data?.validEvents ?? 0;
+                  const targetVolume = data?.targetVolume ?? 50;
+                  const avgAccuracyPct = data?.avgAccuracyPct ?? 0;
                   const target = data?.quickTargetView || fallbackTarget;
                   return (
                     <button
                       key={fallbackLabel}
                       type="button"
                       onClick={() => onOpenSpecialView?.(target)}
-                      className="min-h-[64px] p-3 rounded-xl border border-slate-200 hover:border-indigo-300 bg-white transition text-left flex flex-col justify-between gap-2 cursor-pointer min-w-0"
+                      className="min-h-[72px] p-3 rounded-xl border border-slate-200 hover:border-indigo-300 bg-white transition text-left flex flex-col justify-between gap-1.5 cursor-pointer min-w-0"
                     >
                       <div className="flex items-center justify-between gap-1.5 w-full">
                         <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800 truncate">
@@ -1022,6 +1032,9 @@ function HomeDashboard({
                       <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
                         <div className={`h-full rounded-full transition-all duration-500 ${barClass}`} style={{ width: `${pct}%` }} />
                       </div>
+                      <span className="text-[10px] font-semibold text-slate-500 truncate w-full">
+                        {validEvents}/{targetVolume} válidas · Precisión {avgAccuracyPct}%
+                      </span>
                     </button>
                   );
                 })}

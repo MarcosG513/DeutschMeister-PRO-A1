@@ -5,7 +5,8 @@ import MarkdownMessage from './MarkdownMessage';
 import { functions } from '../config/firebase';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { captureGrammarErrorToSrs } from '../services/srsBridgeService';
-import { scrollInputIntoView } from '../utils/helpers';
+import { recordSkillEvidence, scrollInputIntoView } from '../utils/helpers';
+import { countValidGermanWords } from '../utils/realTelemetryEngine';
 import { getTechnicalSpecialtyById } from '../utils/skillPyramidEngine';
 import { extractEmailCorrectionsForSrs } from '../utils/pyramidToolsEngine';
 
@@ -211,6 +212,10 @@ const EmailSimulator = ({
 
   const evaluateEmail = async () => {
     if (!text.trim()) return;
+    if (countValidGermanWords(text) < 12) {
+      setEvaluation('⚠️ Escribe al menos **12 palabras válidas en alemán** para evaluar tu redacción.');
+      return;
+    }
     stopCurrentAudio();
     setIsPlayingModelAudio(false);
     setCurrentStep(0);
@@ -232,8 +237,24 @@ const EmailSimulator = ({
       const outputText = result.data?.output || result.data;
       if (outputText) {
         setEvaluation(outputText);
+        const pctMatch = String(outputText).match(/(\d{1,3})\s*%/);
+        const ptsMatch = String(outputText).match(/(\d{1,2})\s*\/\s*15/);
+        const rawScore = Number(result.data?.score);
+        const derivedAcc = Number.isFinite(rawScore) && rawScore > 0
+          ? (rawScore <= 15 ? Math.round((rawScore / 15) * 100) : Math.round(rawScore))
+          : ptsMatch
+            ? Math.round((Number(ptsMatch[1]) / 15) * 100)
+            : pctMatch
+              ? Number(pctMatch[1])
+              : 78;
+        const clampedAcc = Math.max(0, Math.min(100, derivedAcc));
+        recordSkillEvidence('writing', {
+          accuracyPct: clampedAcc,
+          weight: cefrLevel === 'B1' ? 2 : 1,
+          countDaily: true,
+        }).catch(() => {});
         if (cefrLevel === 'B1') {
-          onEssayEvaluated?.({ wordCount, level: 'B1' });
+          onEssayEvaluated?.({ wordCount, level: 'B1', accuracyPct: clampedAcc });
         }
       } else {
         throw new Error("No feedback received");

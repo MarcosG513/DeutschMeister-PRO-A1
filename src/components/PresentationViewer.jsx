@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef, Suspense } from 'react';
-import { Presentation, X, ChevronLeft, ChevronRight, FileText, HelpCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { Presentation, X, ChevronLeft, ChevronRight, FileText, HelpCircle, CheckCircle2, Award, XCircle } from 'lucide-react';
 import { goetheModules, studyPlanModules } from '../data/chapters';
-import { recordDailyStudyActivity, recordModuleCompleted, recordCardStudied, getSafeId } from '../utils/helpers';
+import { recordModuleCompleted, recordSkillEvidence } from '../utils/helpers';
+import { buildStudyPlanMicroQuiz, isStudyPlanModulePassing } from '../utils/realTelemetryEngine';
 import { stopCurrentAudio } from '../services/aiAudioService';
 import {
   protectGrammarHyphens,
@@ -26,11 +27,22 @@ const PresentationViewer = ({
 }) => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [prevPresId, setPrevPresId] = useState(presentation?.id);
+  const [visitedSlides, setVisitedSlides] = useState(() => new Set([0]));
+  const [showMicroQuiz, setShowMicroQuiz] = useState(false);
+  const [pendingExitAction, setPendingExitAction] = useState('close');
+  const [quizAnswers, setQuizAnswers] = useState({});
+  const [quizResult, setQuizResult] = useState(null);
+  const [slideCoverageWarning, setSlideCoverageWarning] = useState('');
   const mainRef = useRef(null);
 
   if (presentation?.id !== prevPresId) {
     setPrevPresId(presentation?.id);
     setCurrentSlide(0);
+    setVisitedSlides(new Set([0]));
+    setShowMicroQuiz(false);
+    setQuizAnswers({});
+    setQuizResult(null);
+    setSlideCoverageWarning('');
   }
 
   useEffect(() => {
@@ -40,40 +52,38 @@ const PresentationViewer = ({
   }, [currentSlide, presentation?.id]);
 
   useEffect(() => {
-    if (presentation) {
-      recordDailyStudyActivity();
-    }
-  }, [presentation]);
-
-  useEffect(() => {
     if (mainRef.current) {
       mainRef.current.scrollTop = 0;
     }
   }, [currentSlide, presentation?.id]);
 
-  useEffect(() => {
-    const curSlide = presentation?.slides?.[currentSlide];
-    if (curSlide) {
-      if (curSlide.word && curSlide.word.de) {
-        recordCardStudied(getSafeId(curSlide.word.de).substring(0, 150));
-      } else if (Array.isArray(curSlide.words)) {
-        curSlide.words.forEach(w => {
-          if (w?.de) recordCardStudied(getSafeId(w.de).substring(0, 150));
-        });
-      } else if (curSlide.de) {
-        recordCardStudied(getSafeId(curSlide.de).substring(0, 150));
-      }
-    }
-  }, [currentSlide, presentation]);
+  const goToSlide = (idx) => {
+    setCurrentSlide(idx);
+    setSlideCoverageWarning('');
+    setVisitedSlides((prev) => {
+      if (prev.has(idx)) return prev;
+      const next = new Set(prev);
+      next.add(idx);
+      return next;
+    });
+  };
 
   const nextSlide = () => {
-    recordDailyStudyActivity();
-    if (presentation && currentSlide < presentation.slides.length - 1) setCurrentSlide(prev => prev + 1);
+    if (presentation && currentSlide < presentation.slides.length - 1) {
+      goToSlide(currentSlide + 1);
+    }
   };
 
   const prevSlide = () => {
-    if (currentSlide > 0) setCurrentSlide(prev => prev - 1);
+    if (currentSlide > 0) {
+      goToSlide(currentSlide - 1);
+    }
   };
+
+  const microQuizQuestions = useMemo(
+    () => buildStudyPlanMicroQuiz(presentation),
+    [presentation]
+  );
 
   if (!presentation) return null;
 
@@ -94,6 +104,58 @@ const PresentationViewer = ({
   
   const slide = presentation?.slides?.[currentSlide] || presentation?.slides?.[0] || { title: '', subtitle: '', content: null };
   const isLastSlide = currentSlide === (presentation?.slides?.length || 0) - 1;
+  const isGoetheModule = goetheModules.some((g) => g.id === presentation?.id);
+  const totalSlidesCount = presentation?.slides?.length || 0;
+  const visitedRatioOk = totalSlidesCount > 0 && visitedSlides.size / totalSlidesCount >= 0.7;
+
+  const executeCompletionAction = (action) => {
+    if (action === 'next' && nextModule?.id) {
+      onNextModule?.(nextModule.id);
+    } else {
+      onClose?.();
+    }
+  };
+
+  const handleRequestFinish = (action) => {
+    if (isGoetheModule) {
+      executeCompletionAction(action);
+      return;
+    }
+    if (quizResult?.passed || microQuizQuestions.length === 0) {
+      executeCompletionAction(action);
+      return;
+    }
+    if (!visitedRatioOk) {
+      setPendingExitAction(action);
+      setSlideCoverageWarning(
+        `Recorre al menos el 70 % de las diapositivas (${visitedSlides.size} de ${totalSlidesCount}) antes de validar esta clase.`
+      );
+      return;
+    }
+    setPendingExitAction(action);
+    setShowMicroQuiz(true);
+  };
+
+  const handleEvaluateMicroQuiz = () => {
+    const totalQ = microQuizQuestions.length;
+    if (totalQ === 0) return;
+    const correctCount = microQuizQuestions.reduce(
+      (acc, q, idx) => acc + (quizAnswers[idx] === q.correctIndex ? 1 : 0),
+      0
+    );
+    const accuracyPct = Math.round((correctCount / totalQ) * 100);
+    const passed = isStudyPlanModulePassing({
+      visitedSlidesCount: visitedSlides.size,
+      totalSlides: totalSlidesCount,
+      correctCount,
+      totalQuestions: totalQ,
+    });
+    if (passed && presentation?.id) {
+      recordModuleCompleted(presentation.id);
+      recordSkillEvidence('reading', { accuracyPct, countDaily: false });
+    }
+    setQuizResult({ passed, correctCount, total: totalQ, accuracyPct });
+  };
 
   const isBlueprint = presentation.theme === 'blueprint';
   const isMedical = presentation.theme === 'medical';
@@ -489,8 +551,171 @@ const PresentationViewer = ({
               {renderSlideContent(slide, slideProps)}
             </Suspense>
           </div>
+          {slideCoverageWarning && (
+            <div className="mt-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2.5">
+              <span className="font-semibold">{slideCoverageWarning}</span>
+              <button
+                type="button"
+                onClick={() => executeCompletionAction(pendingExitAction)}
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 font-bold text-amber-950 cursor-pointer shrink-0"
+              >
+                Continuar sin registrar clase
+              </button>
+            </div>
+          )}
         </div>
       </main>
+
+      {showMicroQuiz && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="study-micro-eval-title"
+        >
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 block">
+                  Comprobación de la clase ({visitedSlides.size}/{totalSlidesCount} diapositivas vistas)
+                </span>
+                <h3 id="study-micro-eval-title" className="text-lg font-extrabold text-slate-900">
+                  Evaluación rápida para completar
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMicroQuiz(false)}
+                aria-label="Cerrar comprobación"
+                className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {microQuizQuestions.map((q, qIdx) => {
+                const picked = quizAnswers[qIdx];
+                return (
+                  <div key={q.id || qIdx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900">
+                      {qIdx + 1}. {q.prompt}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {q.options.map((opt, optIdx) => {
+                        const selected = picked === optIdx;
+                        const showFeedback = Boolean(quizResult);
+                        const isRightOpt = showFeedback && optIdx === q.correctIndex;
+                        const isWrongSelected = showFeedback && selected && optIdx !== q.correctIndex;
+                        return (
+                          <button
+                            key={optIdx}
+                            type="button"
+                            disabled={Boolean(quizResult)}
+                            onClick={() =>
+                              setQuizAnswers((prev) => ({ ...prev, [qIdx]: optIdx }))
+                            }
+                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold text-left transition cursor-pointer ${
+                              isRightOpt
+                                ? 'bg-emerald-600 text-white border-emerald-700'
+                                : isWrongSelected
+                                  ? 'bg-rose-100 text-rose-900 border-rose-300'
+                                  : selected
+                                    ? 'bg-indigo-600 text-white border-indigo-700'
+                                    : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {quizResult && (
+              <div
+                className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
+                  quizResult.passed
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    : 'bg-rose-50 border-rose-200 text-rose-950'
+                }`}
+              >
+                {quizResult.passed ? (
+                  <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+                ) : (
+                  <XCircle size={18} className="text-rose-600 shrink-0 mt-0.5" />
+                )}
+                <div>
+                  <p className="font-extrabold">
+                    {quizResult.passed
+                      ? `¡Clase aprobada con ${quizResult.correctCount} de ${quizResult.total} (${quizResult.accuracyPct}%)!`
+                      : `Obtuviste ${quizResult.correctCount} de ${quizResult.total} (${quizResult.accuracyPct}%).`}
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    {quizResult.passed
+                      ? 'Esta clase ya cuenta en tu progreso real de preparación.'
+                      : `Necesitas al menos ${quizResult.total >= 4 ? '3 de 4 (75%)' : '2 de 3'} aciertos para aprobarla.`}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              {!quizResult ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => executeCompletionAction(pendingExitAction)}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                  >
+                    Salir sin registrar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Object.keys(quizAnswers).length < microQuizQuestions.length}
+                    onClick={handleEvaluateMicroQuiz}
+                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs sm:text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Award size={16} />
+                    <span>Comprobar respuestas</span>
+                  </button>
+                </>
+              ) : quizResult.passed ? (
+                <button
+                  type="button"
+                  onClick={() => executeCompletionAction(pendingExitAction)}
+                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black cursor-pointer"
+                >
+                  {pendingExitAction === 'next' ? 'Continuar al siguiente módulo' : 'Volver al inicio'}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => executeCompletionAction(pendingExitAction)}
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+                  >
+                    Salir sin registrar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizAnswers({});
+                      setQuizResult(null);
+                    }}
+                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-black cursor-pointer"
+                  >
+                    Intentar de nuevo
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 3. FOOTER (INFERIOR DE NAVEGACIÓN ANCLADO) */}
       <footer className="flex-shrink-0 w-full z-20 bg-white/95 backdrop-blur border-t border-slate-200 py-2.5 sm:py-3 px-2.5 sm:px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-1.5 sm:gap-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
@@ -507,7 +732,7 @@ const PresentationViewer = ({
             <button
               key={idx}
               type="button"
-              onClick={() => setCurrentSlide(idx)}
+              onClick={() => goToSlide(idx)}
               aria-label={`Ir a diapositiva ${idx + 1} de ${presentation.slides.length}`}
               aria-current={idx === currentSlide ? 'step' : undefined}
               className="min-w-[20px] sm:min-w-[24px] min-h-[36px] sm:min-h-[44px] flex items-center justify-center shrink-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-indigo-600"
@@ -525,14 +750,12 @@ const PresentationViewer = ({
 
         {isLastSlide && nextModule && nextModule.id ? (
           <button 
-            onClick={() => {
-              if (presentation?.id) recordModuleCompleted(presentation.id);
-              onNextModule(nextModule.id);
-            }} 
-            className="flex flex-col items-center justify-center min-h-[44px] px-2.5 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-500/20 animate-pulse animate-duration-1000 text-center active:scale-95 cursor-pointer shrink-0"
+            type="button"
+            onClick={() => handleRequestFinish('next')} 
+            className="flex flex-col items-center justify-center min-h-[44px] px-2.5 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-500/20 text-center active:scale-95 cursor-pointer shrink-0"
           >
             <div className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-sm font-bold whitespace-nowrap">
-              Siguiente Módulo <ChevronRight size={15} />
+              {isGoetheModule ? 'Siguiente Módulo' : 'Evaluar y Siguiente'} <ChevronRight size={15} />
             </div>
             <span className="block text-[9px] sm:text-[10px] font-normal text-emerald-100 truncate max-w-[96px] sm:max-w-[140px]">
               {nextModule?.title}
@@ -540,17 +763,17 @@ const PresentationViewer = ({
           </button>
         ) : (
           <button 
+            type="button"
             onClick={() => {
               if (isLastSlide) {
-                if (presentation?.id) recordModuleCompleted(presentation.id);
-                onClose();
+                handleRequestFinish('close');
               } else {
                 nextSlide();
               }
             }} 
             className={`flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-blue-600 text-white hover:bg-blue-700' : isMedical ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-600 text-white hover:bg-amber-700'}`}
           >
-            {isLastSlide ? 'Finalizar' : 'Siguiente'} <ChevronRight size={18} />
+            {isLastSlide ? (isGoetheModule ? 'Finalizar' : 'Evaluar y Finalizar') : 'Siguiente'} <ChevronRight size={18} />
           </button>
         )}
       </footer>

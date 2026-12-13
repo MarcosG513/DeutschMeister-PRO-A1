@@ -2,7 +2,7 @@ import localforage from 'localforage';
 import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
 import { auth, db, appId } from '../config/firebase';
 import { chapters } from '../data/chapters';
-import { recordCardStudied, recordDailyStudyActivity } from '../utils/helpers';
+import { recordCardMastered, recordDailyStudyActivity } from '../utils/helpers';
 import {
   applySm2Review,
   computeSrsStats,
@@ -644,10 +644,11 @@ export async function reviewSrsCard(cardId, ratingOrQuality, fallbackCreatePaylo
   scheduleSrsCloudSync([existing.id]);
   dispatchSrsUpdated();
 
-  recordDailyStudyActivity().catch(() => {});
   const qVal = typeof ratingOrQuality === 'number' ? ratingOrQuality : ratingOrQuality === 'again' ? 1 : 4;
   if (reviewed.cardType === 'vocabulary' && qVal >= 3) {
-    recordCardStudied(existing.id).catch(() => {});
+    recordCardMastered(existing.id, { countDaily: false }).catch(() => {});
+  } else {
+    recordDailyStudyActivity().catch(() => {});
   }
 
   return reviewed;

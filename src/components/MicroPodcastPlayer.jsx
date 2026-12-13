@@ -33,8 +33,7 @@ import {
 import { captureConversationBundle, captureVocabToSrs } from '../services/srsBridgeService';
 import {
   nativeSpeak,
-  recordDailyStudyActivity,
-  recordSkillActivity,
+  recordSkillEvidence,
 } from '../utils/helpers';
 import { calculateWordTimings, parseTextToTokens } from '../utils/textTokenizer';
 import { normalizeSubtitleMode } from '../utils/pyramidToolsEngine';
@@ -197,8 +196,6 @@ export default function MicroPodcastPlayer({
         stopPodcastPlayback();
         setActiveSegIndex(0);
         activeSegIdxRef.current = 0;
-        recordSkillActivity('listening', 3).catch(() => {});
-        recordDailyStudyActivity();
         return;
       }
 
@@ -437,15 +434,16 @@ export default function MicroPodcastPlayer({
   };
 
   const handleSubmitQuiz = () => {
-    if (!activeEpisode) return;
+    if (!activeEpisode || quizSubmittedMap[activeEpisode.id]) return;
     const questions = activeEpisode.comprehensionQuestions || [];
+    if (questions.length === 0) return;
     const correctCount = questions.reduce(
       (acc, q) => (quizAnswers[q.id] === q.correctIndex ? acc + 1 : acc),
       0
     );
+    const accuracyPct = Math.round((correctCount / questions.length) * 100);
     setQuizSubmittedMap((prev) => ({ ...prev, [activeEpisode.id]: true }));
-    recordSkillActivity('listening', 4 + correctCount * 2).catch(() => {});
-    recordDailyStudyActivity();
+    recordSkillEvidence('listening', { accuracyPct, weight: 2, countDaily: true }).catch(() => {});
   };
 
   const handleResetQuiz = () => {

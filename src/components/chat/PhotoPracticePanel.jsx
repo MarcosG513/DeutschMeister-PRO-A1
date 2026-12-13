@@ -27,10 +27,10 @@ import {
   captureVocabToSrs,
 } from '../../services/srsBridgeService';
 import {
-  recordDailyStudyActivity,
-  recordSkillActivity,
+  recordSkillEvidence,
   scrollInputIntoView,
 } from '../../utils/helpers';
+import { isValidGermanWritingInput } from '../../utils/realTelemetryEngine';
 
 const PHOTO_PROMPTS = [
   'Auf dem Foto sehe ich einen Schreibtisch mit einem Laptop.',
@@ -104,8 +104,8 @@ export default function PhotoPracticePanel() {
       setErrorMsg('Haz una foto o elige una imagen primero.');
       return;
     }
-    if (!descriptionDe.trim()) {
-      setErrorMsg('Describe la foto en alemán (por voz o texto) antes de analizar.');
+    if (!isValidGermanWritingInput(descriptionDe, 4)) {
+      setErrorMsg('Escribe o dicta al menos 4 palabras en alemán para describir la foto antes de analizar.');
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -123,8 +123,8 @@ export default function PhotoPracticePanel() {
         userDescriptionDe: descriptionDe.trim(),
       });
       setAnalysis(res?.data || null);
-      recordDailyStudyActivity().catch(() => {});
-      recordSkillActivity('writing', 5).catch(() => {});
+      const photoScore = Math.max(0, Math.min(100, Math.round(Number(res?.data?.overallScore) || 75)));
+      recordSkillEvidence('writing', { accuracyPct: photoScore, weight: 1, countDaily: true }).catch(() => {});
     } catch (err) {
       setErrorMsg(
         err?.message || 'No se pudo analizar la fotografía. Inténtalo de nuevo.'

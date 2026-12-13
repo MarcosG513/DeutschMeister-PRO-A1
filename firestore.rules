@@ -76,6 +76,10 @@ rules_version = '2';
 //   - learningMethod: string (optional, enum: 'official_cefr' | 'skill_pyramid')
 //   - skillPyramidState: map (optional, max 12 keys: levels, technicalSpecialty, diagnosticCompleted, diagnosticSkipped, manualValidations, completedMissions, transcriptionMinutes, shadowingSessions, serializedEpisodesRead, longEssaysCompleted, readAloudSessions, updatedAt)
 //   - oralImmersionState: map (optional, max 7 keys: dailyGoalSeconds, todayDate, todaySeconds, dailyHistory, sessionsCompleted, lastScenarioId, updatedAt)
+//   - telemetryVersion: number (optional, int 1..10)
+//   - telemetryResetAt: number (optional, 0..4102444800000)
+//   - skillTelemetry: map (optional, max 4 keys: speaking/listening/writing/reading -> { validEvents: int 0..100000, accuracySum: number 0..10000000 })
+//   - masteredCards: list (optional, max 5000 items)
 //   - updatedAt: timestamp (optional)
 //
 // Subcollection: artifacts/{appId}/users/{userId}/srsCards/{cardId}
@@ -440,6 +444,28 @@ service cloud.firestore {
             || (oi.updatedAt is number && oi.updatedAt >= 0));
     }
 
+    function isValidSkillTelemetryEntry(entry) {
+      return entry is map
+        && entry.keys().hasOnly(['validEvents', 'accuracySum'])
+        && entry.keys().hasAll(['validEvents', 'accuracySum'])
+        && entry.validEvents is int
+        && entry.validEvents >= 0
+        && entry.validEvents <= 100000
+        && entry.accuracySum is number
+        && entry.accuracySum >= 0
+        && entry.accuracySum <= 10000000;
+    }
+
+    function isValidSkillTelemetryMap(telemetry) {
+      return telemetry is map
+        && telemetry.keys().size() <= 4
+        && telemetry.keys().hasOnly(['speaking', 'listening', 'writing', 'reading'])
+        && (!('speaking' in telemetry) || isValidSkillTelemetryEntry(telemetry.speaking))
+        && (!('listening' in telemetry) || isValidSkillTelemetryEntry(telemetry.listening))
+        && (!('writing' in telemetry) || isValidSkillTelemetryEntry(telemetry.writing))
+        && (!('reading' in telemetry) || isValidSkillTelemetryEntry(telemetry.reading));
+    }
+
     function isValidPedagogyDoc() {
       let data = request.resource.data;
       return isValidPayloadSize()
@@ -450,7 +476,8 @@ service cloud.firestore {
           'favoriteStories', 'learnedStories', 'savedStoryWords',
           'studyDates', 'todayActionsDate', 'todayActionsCount', 'skillPoints',
           'learningProfile', 'learningMethod', 'skillPyramidState',
-          'oralImmersionState', 'updatedAt'
+          'oralImmersionState', 'telemetryVersion', 'telemetryResetAt',
+          'skillTelemetry', 'masteredCards', 'updatedAt'
         ])
         && (!('studyStreak' in data)
             || (data.studyStreak is number
@@ -492,6 +519,19 @@ service cloud.firestore {
         && (!('oralImmersionState' in data)
             || data.oralImmersionState == null
             || isValidOralImmersionStateMap(data.oralImmersionState))
+        && (!('telemetryVersion' in data)
+            || (data.telemetryVersion is int
+                && data.telemetryVersion >= 1
+                && data.telemetryVersion <= 10))
+        && (!('telemetryResetAt' in data)
+            || (data.telemetryResetAt is number
+                && data.telemetryResetAt >= 0
+                && data.telemetryResetAt <= 4102444800000))
+        && (!('skillTelemetry' in data)
+            || isValidSkillTelemetryMap(data.skillTelemetry))
+        && (!('masteredCards' in data)
+            || (data.masteredCards is list
+                && data.masteredCards.size() <= 5000))
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 

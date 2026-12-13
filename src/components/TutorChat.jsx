@@ -11,7 +11,6 @@ import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { captureConversationBundle } from '../services/srsBridgeService';
 import { API_ENDPOINTS } from '../config/apiEndpoints';
 import { auth } from '../config/firebase';
-import { recordSkillActivity } from '../utils/helpers';
 
 const STARTER_TUTOR_SUGGESTIONS = [
   {
@@ -261,7 +260,6 @@ const TutorChatPanel = ({
 
     setPlayingMsgIndex(idx);
     setPlayingSuggestionText(null);
-    recordSkillActivity('listening', 1).catch(() => {});
     playGermanAudio(germanToSpeak, {
       type: 'sentence',
       voice: 'Charon',

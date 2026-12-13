@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, XCircle, Award, RotateCcw, Edit3, ChevronRight, Check } from 'lucide-react';
 import { FORM_SCENARIOS, isAnswerCorrect } from '../data/goetheWritingScenarios';
-import { scrollInputIntoView } from '../utils/helpers';
+import { recordGoetheScore, recordSkillEvidence, scrollInputIntoView } from '../utils/helpers';
 
 const GoetheWritingForm = ({ onComplete }) => {
   const [activeScenarioId, setActiveScenarioId] = useState(FORM_SCENARIOS[0].id);
@@ -40,10 +40,16 @@ const GoetheWritingForm = ({ onComplete }) => {
       e.preventDefault();
       e.stopPropagation();
     }
+    const firstTimeForScenario = !evaluatedByScenario[activeScenario.id];
     setEvaluatedByScenario(prev => ({
       ...prev,
       [activeScenario.id]: true
     }));
+    if (firstTimeForScenario) {
+      const accuracyPct = Math.round((currentScore / Math.max(1, activeScenario.fields.length)) * 100);
+      recordSkillEvidence('writing', { accuracyPct, weight: 1, countDaily: true });
+      recordGoetheScore('g_schreiben', accuracyPct, { maxScore: 100, countDaily: false });
+    }
   };
 
   const handleRetry = (e) => {

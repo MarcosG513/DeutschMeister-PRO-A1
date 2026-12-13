@@ -14,7 +14,8 @@ import {
   CALL_IMMERSION_RELOCATION_SCENARIOS,
   RELOCATION_AXIS_META,
 } from '../data/callImmersionMissions';
-import { recordDailyStudyActivity, recordSkillActivity, scrollInputIntoView } from '../utils/helpers';
+import { recordSkillEvidence, scrollInputIntoView } from '../utils/helpers';
+import { countValidGermanWords, isValidGermanWritingInput } from '../utils/realTelemetryEngine';
 import { captureConversationBundle } from '../services/srsBridgeService';
 import { readSseJsonStream } from '../utils/sseStreamReader';
 
@@ -128,7 +129,6 @@ const RoleplaySimulator = ({
     if (!text) return;
     setPlayingMsgIndex(idx);
     setPlayingSuggestionText(null);
-    recordSkillActivity('listening', 1).catch(() => {});
     playGermanAudio(text, {
       type: 'dialogue',
       voice: 'Charon',
@@ -362,9 +362,9 @@ const RoleplaySimulator = ({
   };
 
   const submitBlurting = () => {
-    if (blurtInput.trim().split(/[\s,;]+/).filter((w) => w.length >= 2).length < 2) return;
+    if (countValidGermanWords(blurtInput) < 3) return;
     setIsBlurting(false);
-    recordSkillActivity('writing', 3).catch(() => {});
+    recordSkillEvidence('writing', { accuracyPct: 80, weight: 1, countDaily: true }).catch(() => {});
     startScenario(scenario);
   };
 
@@ -374,14 +374,16 @@ const RoleplaySimulator = ({
     setPlayingMsgIndex(null);
     setPlayingSuggestionText(null);
 
+    const trimmed = input.trim();
     const newMsgs = [
       ...messages,
-      { role: 'user', parts: [{ text: input.trim() }] },
+      { role: 'user', parts: [{ text: trimmed }] },
     ];
     setMessages(newMsgs);
     setInput('');
-    recordDailyStudyActivity().catch(() => {});
-    recordSkillActivity('writing', 4).catch(() => {});
+    if (isValidGermanWritingInput(trimmed, 4)) {
+      recordSkillEvidence('writing', { accuracyPct: 75, weight: 1, countDaily: true }).catch(() => {});
+    }
     setLoading(true);
     try {
       await streamRoleplayTurn(newMsgs, scenario, missionsStatus);
@@ -583,7 +585,12 @@ const RoleplaySimulator = ({
           recommendedLabId: data.recommendedLabId || 'none',
           vocabulary: [],
         });
-        recordSkillActivity('speaking', 5).catch(() => {});
+        if (userTurnsCount >= 1) {
+          const avgSpeakScore = Math.round(
+            ((Number(data.grammarScore) || 70) + (Number(data.clarityScore) || 72)) / 2
+          );
+          recordSkillEvidence('speaking', { accuracyPct: avgSpeakScore, weight: 2, countDaily: true }).catch(() => {});
+        }
         return;
       }
 
@@ -629,7 +636,10 @@ const RoleplaySimulator = ({
         })),
         vocabulary: data.vocabularyExtracted || [],
       });
-      recordSkillActivity('speaking', 5).catch(() => {});
+      if (userTurnsCount >= 1) {
+        const textWriteAcc = Math.max(0, Math.min(100, Math.round(Number(data.fluencyScore) || 75)));
+        recordSkillEvidence('writing', { accuracyPct: textWriteAcc, weight: 2, countDaily: true }).catch(() => {});
+      }
     } catch {
       setDiagnosticData(buildLocalRoleplayDiagnostic(localSessionMetrics));
     } finally {
