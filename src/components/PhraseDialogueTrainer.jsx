@@ -44,8 +44,9 @@ import {
   captureVocabToSrs,
 } from '../services/srsBridgeService';
 import {
-  recordDailyStudyActivity,
-  recordSkillActivity,
+  getSafeId,
+  recordCardMastered,
+  recordSkillEvidence,
   scrollInputIntoView,
 } from '../utils/helpers';
 
@@ -94,6 +95,8 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
   const [showDialogueHint, setShowDialogueHint] = useState(false);
   const [turnFeedback, setTurnFeedback] = useState(null);
   const [completedTurnsMap, setCompletedTurnsMap] = useState({});
+  const [completedPhrasesMap, setCompletedPhrasesMap] = useState({});
+  const [usedMicForDialogue, setUsedMicForDialogue] = useState(false);
   const [dialogueOfflineMap, setDialogueOfflineMap] = useState({});
   const [downloadingDialogueId, setDownloadingDialogueId] = useState(null);
   const [downloadProg, setDownloadProg] = useState(null);
@@ -207,9 +210,18 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
     if (!activeDrill) return;
     const evaluation = evaluatePhraseAttempt(phraseInput, activeDrill);
     setPhraseResult(evaluation);
-    if (evaluation.isCorrect) {
-      recordSkillActivity('writing', 4).catch(() => {});
-      recordDailyStudyActivity();
+    if (!completedPhrasesMap[activeDrill.id]) {
+      setCompletedPhrasesMap((prev) => ({ ...prev, [activeDrill.id]: true }));
+      recordSkillEvidence('writing', {
+        accuracyPct: evaluation.isCorrect ? 100 : 35,
+        weight: 1,
+        countDaily: true,
+      }).catch(() => {});
+      if (evaluation.isCorrect && activeDrill.targetDe) {
+        recordCardMastered(getSafeId(activeDrill.targetDe).substring(0, 150), {
+          countDaily: false,
+        }).catch(() => {});
+      }
     }
   };
 
@@ -249,7 +261,6 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
       setPhraseInput(spokenText);
       setSelectedChipIds([]);
       setPhraseResult(null);
-      recordSkillActivity('speaking', 2).catch(() => {});
     });
   };
 
@@ -277,6 +288,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
     setDialogueInput('');
     setTurnFeedback(null);
     setShowDialogueHint(false);
+    setUsedMicForDialogue(false);
     setCompletedTurnsMap({});
     const firstTurn = dlg.turns?.[0];
     if (firstTurn?.promptDe) {
@@ -292,10 +304,11 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
     if (!activeDialogue || !activeTurn) return;
     const result = evaluateDialogueTurnAttempt(dialogueInput, activeTurn);
     setTurnFeedback({ ...result, submittedText: dialogueInput });
-    if (result.isCorrect) {
+    if (result.isCorrect && !completedTurnsMap[activeTurn.id]) {
       setCompletedTurnsMap((prev) => ({ ...prev, [activeTurn.id]: true }));
-      recordSkillActivity('speaking', 4).catch(() => {});
-      recordDailyStudyActivity();
+      const targetSkill = usedMicForDialogue ? 'speaking' : 'writing';
+      recordSkillEvidence(targetSkill, { accuracyPct: 100, weight: 1, countDaily: true }).catch(() => {});
+      setUsedMicForDialogue(false);
     }
   };
 
@@ -307,6 +320,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
     startListening((spokenText) => {
       if (!spokenText) return;
       setDialogueInput(spokenText);
+      setUsedMicForDialogue(true);
       setTurnFeedback(null);
     });
   };

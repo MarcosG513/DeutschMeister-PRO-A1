@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { recordSkillEvidence } from '../utils/helpers';
 
 const SCENARIOS = [
   {
@@ -177,7 +178,13 @@ const OfficialFormExam = () => {
         {/* Botón de Evaluación y Resultado */}
         <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-3">
           <button
-            onClick={() => setEvaluated(true)}
+            type="button"
+            onClick={() => {
+              const totalFields = Math.max(1, scenario.fields.length);
+              const pct = Math.round((score / totalFields) * 100);
+              recordSkillEvidence('writing', { accuracyPct: pct, weight: 1, countDaily: true });
+              setEvaluated(true);
+            }}
             disabled={Object.keys(answers).length < 5}
             className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all"
           >

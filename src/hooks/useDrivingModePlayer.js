@@ -517,16 +517,13 @@ export function useDrivingModePlayer({
       abortControllerRef.current.abort();
     }
     await stopAllDrivingSpeech();
-    if (currentItem && onWordStudiedRef.current) {
-      onWordStudiedRef.current(currentItem);
-    }
     setCurrentIndex((prev) => (prev + 1) % Math.max(1, queueRef.current.length));
     if (!isPlaying) {
       isPlayingRef.current = true;
       await acquireKeepAlive();
       setIsPlaying(true);
     }
-  }, [acquireKeepAlive, currentItem, isPlaying]);
+  }, [acquireKeepAlive, isPlaying]);
 
   // Repetir actual y reencolar +4 turnos SRS (más segundo refuerzo espaciado +9)
   const repeatAndRequeueCurrent = useCallback(async () => {

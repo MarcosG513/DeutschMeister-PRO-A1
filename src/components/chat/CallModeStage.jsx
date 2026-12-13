@@ -24,10 +24,10 @@ import {
   stopPrewarmedCallAudio,
 } from '../../services/aiAudioService';
 import {
-  recordDailyStudyActivity,
-  recordSkillActivity,
+  recordSkillEvidence,
   recordSpeakingSeconds,
 } from '../../utils/helpers';
+import { isValidGermanSpokenInput } from '../../utils/realTelemetryEngine';
 import {
   computeGermanThinkingIndex,
   computeLocalFluencyMetrics,
@@ -128,9 +128,11 @@ export default function CallModeStage({
     const id = setInterval(() => {
       setCallSeconds((s) => s + 1);
       totalCallSecondsRef.current += 1;
-      unflushedSpeakingSecRef.current += 1;
-      if (unflushedSpeakingSecRef.current >= 15) {
-        flushSpeakingSeconds(false);
+      if (callPhase === 'listening') {
+        unflushedSpeakingSecRef.current += 1;
+        if (unflushedSpeakingSecRef.current >= 15) {
+          flushSpeakingSeconds(false);
+        }
       }
     }, 1000);
     return () => clearInterval(id);
@@ -195,8 +197,9 @@ export default function CallModeStage({
         { role: 'user', parts: [{ text: userDisplay }] },
       ];
       setMessages(nextHistory);
-      recordDailyStudyActivity().catch(() => {});
-      recordSkillActivity('speaking', 4).catch(() => {});
+      if (textTurn && isValidGermanSpokenInput(textTurn, 3)) {
+        recordSkillEvidence('speaking', { accuracyPct: 80, weight: 1, countDaily: true }).catch(() => {});
+      }
 
       turnAbortRef.current?.abort();
       const turnCtrl = new AbortController();
@@ -212,6 +215,9 @@ export default function CallModeStage({
           onTranscriptResolved: (transcriptDe) => {
             if (!transcriptDe) return;
             const resolvedWords = transcriptDe.trim().split(/\s+/).filter(Boolean).length;
+            if (!textTurn && isValidGermanSpokenInput(transcriptDe, 3)) {
+              recordSkillEvidence('speaking', { accuracyPct: 80, weight: 1, countDaily: true }).catch(() => {});
+            }
             if (!textTurn && resolvedWords > 0) {
               totalUserWordsRef.current = Math.max(0, totalUserWordsRef.current - 3 + resolvedWords);
             }
@@ -288,7 +294,6 @@ export default function CallModeStage({
       if (!activeCallRef.current) return;
 
       setCallPhase('ai_speaking');
-      recordSkillActivity('listening', 1).catch(() => {});
 
       ttsAbortRef.current?.abort();
       const ttsCtrl = new AbortController();

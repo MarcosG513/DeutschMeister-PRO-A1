@@ -22,7 +22,7 @@ import {
   stopCurrentAudio,
 } from '../services/aiAudioService';
 import { captureGrammarErrorToSrs, captureVocabToSrs } from '../services/srsBridgeService';
-import { recordDailyStudyActivity, scrollInputIntoView } from '../utils/helpers';
+import { scrollInputIntoView } from '../utils/helpers';
 import {
   buildCachedPracticeItems,
   evaluateTranscriptionAttempt,
@@ -149,11 +149,14 @@ export default function TranscriptionPad({
   };
 
   const handleLogNotebookSession = async () => {
+    if (elapsedSeconds < 60) {
+      setLoggedBanner('Practica al menos 1 minuto en libreta antes de registrar la sesión.');
+      return;
+    }
     const minutesToAdd = Math.max(1, Math.round(elapsedSeconds / 60));
     setIsTimerRunning(false);
     setElapsedSeconds(0);
-    recordDailyStudyActivity().catch(() => {});
-    await onLogMinutes?.(minutesToAdd);
+    await onLogMinutes?.({ minutesAdded: minutesToAdd, accuracyPct: 80 });
     setLoggedBanner(`+${minutesToAdd} min registrados en Libreta Física.`);
   };
 
@@ -162,8 +165,10 @@ export default function TranscriptionPad({
     const res = evaluateTranscriptionAttempt(currentItem.de, typedText);
     setEvaluationResult(res);
     setSrsSavedMsg(null);
-    recordDailyStudyActivity().catch(() => {});
-    await onLogMinutes?.(2);
+    const acc = Math.round(Number(res?.accuracyPct) || 0);
+    if (acc >= 50) {
+      await onLogMinutes?.({ minutesAdded: 2, accuracyPct: acc });
+    }
   };
 
   const handleSaveErrorsToSrs = async () => {

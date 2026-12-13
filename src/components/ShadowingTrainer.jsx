@@ -20,7 +20,6 @@ import {
   stopCurrentAudio,
 } from '../services/aiAudioService';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
-import { recordDailyStudyActivity } from '../utils/helpers';
 import {
   buildCachedPracticeItems,
   evaluateReadAloudAttempt,
@@ -216,15 +215,16 @@ export default function ShadowingTrainer({
   };
 
   const handleSaveShadowingSession = async () => {
-    recordDailyStudyActivity().catch(() => {});
-    await onCompleteShadowing?.();
+    if (phrasesShadowedInRound < 3) return;
+    await onCompleteShadowing?.({ phrasesCompleted: phrasesShadowedInRound });
     setPhrasesShadowedInRound(0);
     setFeedbackBanner('¡Sesión de Shadowing (+1) registrada en tu Pirámide!');
   };
 
   const handleSaveReadAloudSession = async () => {
-    recordDailyStudyActivity().catch(() => {});
-    await onCompleteReadAloud?.();
+    if (readAloudCountInSession < 3) return;
+    const accPct = Math.round(Number(readAloudEval?.coveragePct) || 80);
+    await onCompleteReadAloud?.({ phrasesCompleted: readAloudCountInSession, accuracyPct: accPct });
     setReadAloudCountInSession(0);
     setFeedbackBanner('¡Sesión de Lectura en Voz Alta (+1) registrada en tu Pirámide!');
   };
@@ -464,12 +464,15 @@ export default function ShadowingTrainer({
 
               <button
                 type="button"
+                disabled={phrasesShadowedInRound < 3}
                 onClick={handleSaveShadowingSession}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 text-xs sm:text-sm font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto"
               >
                 <CheckCircle2 size={16} aria-hidden="true" />
                 <span>
-                  Completar ronda ({Math.min(phrasesShadowedInRound, SHADOWING_ROUND_TARGET)}/{SHADOWING_ROUND_TARGET})
+                  {phrasesShadowedInRound < 3
+                    ? `Eco completado (${phrasesShadowedInRound}/3 mín.)`
+                    : `Completar ronda (${Math.min(phrasesShadowedInRound, SHADOWING_ROUND_TARGET)}/${SHADOWING_ROUND_TARGET})`}
                 </span>
               </button>
             </div>
@@ -518,11 +521,16 @@ export default function ShadowingTrainer({
 
               <button
                 type="button"
+                disabled={readAloudCountInSession < 3}
                 onClick={handleSaveReadAloudSession}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ml-auto"
               >
                 <Sparkles size={15} aria-hidden="true" />
-                <span>Registrar sesión (+1) · {readAloudCountInSession} leídas</span>
+                <span>
+                  {readAloudCountInSession < 3
+                    ? `Lee al menos 3 frases (${readAloudCountInSession}/3)`
+                    : `Registrar sesión (+1) · ${readAloudCountInSession} leídas`}
+                </span>
               </button>
             </div>
 

@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '../config/firebase';
-import { recordDailyStudyActivity, recordSkillActivity, scrollInputIntoView, splitGermanTitle } from '../utils/helpers';
+import { recordCardMastered, recordSkillEvidence, scrollInputIntoView, splitGermanTitle } from '../utils/helpers';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { chapters as defaultChapters } from '../data/chapters';
 import {
@@ -269,13 +269,15 @@ const DynamicQuiz = ({
     setSelectedOption(opcion);
     setIsCorrect(correct);
 
-    // Registro diario de actividad en calendario + habilidad Escribir (persistencia)
-    recordDailyStudyActivity().catch(e => console.warn("Error en recordDailyStudyActivity:", e));
-    recordSkillActivity('writing', correct ? 2 : 1).catch(() => {});
+    // Evidencia real en habilidad Escribir y dominio de vocabulario cuando acierta
+    recordSkillEvidence('writing', { accuracyPct: correct ? 100 : 0, weight: 1, countDaily: true }).catch(() => {});
 
     // Sincronización SM-2 con Puente Conversación -> SRS
     const cardDe = currentQuestion.targetWord?.de;
     const targetSafeId = currentQuestion.srsCardId || (cardDe ? encodeSrsSafeId(cardDe) : null);
+    if (correct && targetSafeId) {
+      recordCardMastered(targetSafeId, { countDaily: false }).catch(() => {});
+    }
     if (targetSafeId) {
       reviewSrsCard(
         targetSafeId,

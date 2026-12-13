@@ -3,7 +3,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Mic, MicOff, CheckCircle2, AlertCircle, Bot, Sparkles, Hand, ArrowRight, Volume2 } from 'lucide-react';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
-import { recordSpeakingSeconds } from '../utils/helpers';
+import { recordSkillEvidence, recordSpeakingSeconds } from '../utils/helpers';
+import { isValidGermanSpokenInput } from '../utils/realTelemetryEngine';
 
 const STOPWORDS = new Set(['ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen', 'und', 'ist', 'sind', 'bin', 'bitte']);
 
@@ -57,11 +58,8 @@ const VoiceExaminer = ({
     startListening((speechResult) => {
       const startedAt = listenStartRef.current;
       listenStartRef.current = null;
-      if (startedAt && String(speechResult || '').trim().length > 0) {
-        const elapsedSec = Math.max(1, Math.min(60, Math.round((Date.now() - startedAt) / 1000)));
-        recordSpeakingSeconds(elapsedSec, { scenarioId: 'voice_examiner' }).catch(() => {});
-      }
-      const normalizedWords = (speechResult || "")
+      const cleanSpeech = String(speechResult || '').trim();
+      const normalizedWords = cleanSpeech
         .toLowerCase()
         .replace(/[.,!?]/g, ' ')
         .split(/\s+/)
@@ -70,10 +68,15 @@ const VoiceExaminer = ({
         .map((k) => k.toLowerCase().trim())
         .filter((k) => k.length >= 3 && !STOPWORDS.has(k));
       const poolToCheck = meaningfulTargets.length > 0 ? meaningfulTargets : expectedKeywords.map((k) => k.toLowerCase());
-      const speechLower = (speechResult || "").toLowerCase();
+      const speechLower = cleanSpeech.toLowerCase();
       const match =
         normalizedWords.some((w) => poolToCheck.includes(w)) ||
         poolToCheck.some((kw) => speechLower.includes(kw));
+      if (startedAt && isValidGermanSpokenInput(cleanSpeech, 2)) {
+        const elapsedSec = Math.max(1, Math.min(60, Math.round((Date.now() - startedAt) / 1000)));
+        recordSpeakingSeconds(elapsedSec, { scenarioId: 'voice_examiner', countSession: true }).catch(() => {});
+        recordSkillEvidence('speaking', { accuracyPct: match ? 90 : 45, weight: 1, countDaily: false }).catch(() => {});
+      }
       setResult(match ? 'success' : 'fail');
       if (match) onComplete?.();
     });

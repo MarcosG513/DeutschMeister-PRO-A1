@@ -3,7 +3,7 @@ import {
   BookOpen, CheckCircle2, XCircle,
   RotateCcw, Award, ArrowRight, Globe, Mail
 } from 'lucide-react';
-import { recordGoetheScore } from '../utils/helpers';
+import { recordGoetheScore, recordSkillEvidence } from '../utils/helpers';
 
 const LESEN_TEILS = [
   {
@@ -220,10 +220,13 @@ const GoetheLesenExam = ({ onComplete }) => {
   };
 
   const handleFinishExam = () => {
+    if (answeredCount < totalQuestions) return;
     const finalScore = calculateOfficialScore();
+    const accuracyPct = Math.round((finalScore / 15) * 100);
     if (examTrack === 'A1') {
-      recordGoetheScore('g_lesen', finalScore);
+      recordGoetheScore('g_lesen', finalScore, { maxScore: 15, countDaily: false });
     }
+    recordSkillEvidence('reading', { accuracyPct, weight: 2, countDaily: true });
     setShowSummary(true);
     if (onComplete) onComplete(finalScore);
   };
@@ -467,11 +470,16 @@ const GoetheLesenExam = ({ onComplete }) => {
               ) : (
                 <button
                   type="button"
+                  disabled={answeredCount < totalQuestions}
                   onClick={handleFinishExam}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-6 py-2.5 rounded-xl transition text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-black px-6 py-2.5 rounded-xl transition text-xs sm:text-sm flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer"
                 >
                   <Award size={18} />
-                  <span>Evaluar Módulo Lesen (15 Pts)</span>
+                  <span>
+                    {answeredCount < totalQuestions
+                      ? `Responde todas (${answeredCount}/${totalQuestions})`
+                      : 'Evaluar Módulo Lesen (15 Pts)'}
+                  </span>
                 </button>
               )}
             </div>

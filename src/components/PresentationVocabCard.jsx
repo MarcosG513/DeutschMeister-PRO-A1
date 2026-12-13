@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, Volume2, Bot, Mic, Sparkles, Check, Film } from 'lucide-react';
-import { getSafeId, recordDailyStudyActivity, recordCardStudied, splitGermanTitle, splitParentheticalText } from '../utils/helpers';
+import { getSafeId, recordCardMastered, recordSkillEvidence, splitGermanTitle, splitParentheticalText } from '../utils/helpers';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { functions } from '../config/firebase';
@@ -179,11 +179,6 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
 
   const handleSpeakWord = (e) => {
     if (e) e.stopPropagation();
-    recordDailyStudyActivity();
-    if (wordObj?.de) {
-      const sId = getSafeId(wordObj.de).substring(0, 150);
-      recordCardStudied(sId);
-    }
     const cleanWordDe = wordObj?.audioDe || splitGermanTitle(wordObj?.de).main || wordObj?.de;
     isPlayingThisCardRef.current = true;
     setIsPlayingAudio(true);
@@ -210,11 +205,6 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   const handleSpeakSentence = (e) => {
     if (e) e.stopPropagation();
     if (!sentenceText) return;
-    recordDailyStudyActivity();
-    if (wordObj?.de) {
-      const sId = getSafeId(wordObj.de).substring(0, 150);
-      recordCardStudied(sId);
-    }
     setIsPlayingAudio(true);
     playGermanAudio(sentenceText, {
       type: "sentence",
@@ -443,11 +433,20 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
          }
       }
 
+      if (isSuccessSingular || isSuccessPlural) {
+        if (wordObj?.de) {
+          const sId = getSafeId(wordObj.de).substring(0, 150);
+          recordCardMastered(sId, { countDaily: false }).catch(() => {});
+        }
+        recordSkillEvidence('speaking', { accuracyPct: 90, weight: 1, countDaily: true }).catch(() => {});
+      }
+
       if (isSuccessSingular) {
         setPronunciationStatus('success-singular');
       } else if (isSuccessPlural) {
         setPronunciationStatus('success-plural');
       } else {
+        recordSkillEvidence('speaking', { accuracyPct: 35, weight: 1, countDaily: false }).catch(() => {});
         setPronunciationStatus('error');
         setRecognizedText(transcript); // Para mostrar el badge de qué escuchó
       }
@@ -462,13 +461,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
     <div 
       ref={cardRootRef}
       onClick={() => {
-        const nextFlipped = !flipped;
-        setFlipped(nextFlipped);
-        recordDailyStudyActivity();
-        if (nextFlipped && wordObj?.de) {
-          const sId = getSafeId(wordObj.de).substring(0, 150);
-          recordCardStudied(sId);
-        }
+        setFlipped((prev) => !prev);
       }} 
       className="relative h-[310px] md:h-[330px] perspective-1000 cursor-pointer w-full group"
     >

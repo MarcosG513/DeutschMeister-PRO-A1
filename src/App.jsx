@@ -15,12 +15,12 @@ import {
   compressImageBase64 as compressImage,
   getSafeId,
   countUniqueVocabularyCards,
-  recordDailyStudyActivity,
-  recordCardStudied,
-  recordSkillActivity,
+  recordSkillEvidence,
   getStudiedCardsCount,
   getStudiedCardIds,
   getStudiedCardIdsSync,
+  getMasteredCardsCount,
+  getMasteredCardsCountSync,
   getCompletedModuleIds,
   getCompletedModuleIdsSync,
   getLearningProfile,
@@ -43,6 +43,7 @@ import {
   splitGermanTitle,
   splitParentheticalText,
 } from './utils/helpers';
+import { isValidGermanWritingInput } from './utils/realTelemetryEngine';
 import {
   syncSrsDeckFromCloud,
   getSrsStats,
@@ -379,7 +380,10 @@ export default function App() {
   };
 
   const [studiedCardsCount, setStudiedCardsCount] = useState(0);
+  const [masteredCardsCount, setMasteredCardsCount] = useState(() => getMasteredCardsCountSync());
   const [studiedCardIds, setStudiedCardIds] = useState(() => getStudiedCardIdsSync());
+  const drivingCompletedCardsRef = useRef(0);
+  const rewardedRealMissionsRef = useRef(new Set());
   const [completedModuleIds, setCompletedModuleIds] = useState(() => getCompletedModuleIdsSync());
   const [learningProfile, setLearningProfile] = useState(() => getLearningProfileSync());
   const [oralImmersionState, setOralImmersionState] = useState(() => getOralImmersionStateSync());
@@ -516,13 +520,17 @@ export default function App() {
     }
   };
 
-  const handleLogTranscriptionMinutes = async (minutesAdded = 1) => {
+  const handleLogTranscriptionMinutes = async (payload = 1) => {
+    const minutesAdded = typeof payload === 'object' ? Number(payload?.minutesAdded || 1) : Number(payload || 1);
+    const accuracyPct = typeof payload === 'object' && Number.isFinite(Number(payload?.accuracyPct))
+      ? Math.round(Number(payload.accuracyPct))
+      : 75;
     const cur = Number(skillPyramidState?.transcriptionMinutes || 0);
     const saved = await saveSkillPyramidState({
-      transcriptionMinutes: cur + Math.max(1, Number(minutesAdded) || 1),
+      transcriptionMinutes: cur + Math.max(1, minutesAdded),
     });
     setSkillPyramidState(saved);
-    recordSkillActivity('writing', 4).catch(() => {});
+    recordSkillEvidence('writing', { accuracyPct, weight: 1, countDaily: true }).catch(() => {});
   };
 
   const handleSerializedEpisodeCompleted = async () => {
@@ -531,7 +539,6 @@ export default function App() {
       serializedEpisodesRead: cur + 1,
     });
     setSkillPyramidState(saved);
-    recordSkillActivity('reading', 8).catch(() => {});
   };
 
   const handleLongEssayEvaluated = async () => {
@@ -540,16 +547,16 @@ export default function App() {
       longEssaysCompleted: cur + 1,
     });
     setSkillPyramidState(saved);
-    recordSkillActivity('writing', 10).catch(() => {});
   };
 
-  const handleCompleteReadAloud = async () => {
+  const handleCompleteReadAloud = async (meta = {}) => {
     const cur = Number(skillPyramidState?.readAloudSessions || 0);
     const saved = await saveSkillPyramidState({
       readAloudSessions: cur + 1,
     });
     setSkillPyramidState(saved);
-    recordSkillActivity('speaking', 6).catch(() => {});
+    const acc = Math.max(0, Math.min(100, Math.round(Number(meta?.accuracyPct) || 80)));
+    recordSkillEvidence('speaking', { accuracyPct: acc, weight: 1, countDaily: true }).catch(() => {});
   };
 
   const handleCompleteShadowing = async () => {
@@ -558,7 +565,7 @@ export default function App() {
       shadowingSessions: cur + 1,
     });
     setSkillPyramidState(saved);
-    recordSkillActivity('speaking', 6).catch(() => {});
+    recordSkillEvidence('speaking', { accuracyPct: 75, weight: 1, countDaily: true }).catch(() => {});
   };
 
   const handleToggleRealMission = async (missionId) => {
@@ -574,8 +581,9 @@ export default function App() {
       completedMissions: nextList,
     });
     setSkillPyramidState(saved);
-    if (!exists) {
-      recordSkillActivity('speaking', 10).catch(() => {});
+    if (!exists && !rewardedRealMissionsRef.current.has(missionId)) {
+      rewardedRealMissionsRef.current.add(missionId);
+      recordSkillEvidence('speaking', { accuracyPct: 85, weight: 1, countDaily: true }).catch(() => {});
     }
   };
 
@@ -850,6 +858,7 @@ export default function App() {
           : await getStudiedCardsCount();
       setStudiedCardsCount(curCount);
       const [
+        nextMasteredCount,
         nextStreak,
         nextSkills,
         nextSrs,
@@ -861,6 +870,7 @@ export default function App() {
         nextOralImmersion,
         nextGrammarSummary,
       ] = await Promise.all([
+        getMasteredCardsCount(),
         getStreakSummary(),
         getSkillProgressSummary(curCount, totalUniqueCardsCount),
         getSrsStats(),
@@ -872,6 +882,7 @@ export default function App() {
         getOralImmersionState(),
         getSrsGrammarErrorSummary(),
       ]);
+      setMasteredCardsCount(Number(nextMasteredCount) || 0);
       if (nextStreak) setStreakSummary(nextStreak);
       if (nextSkills) setSkillProgress(nextSkills);
       if (nextSrs) setSrsStats(nextSrs);
@@ -919,9 +930,11 @@ export default function App() {
     };
 
     window.addEventListener('cardStudiedUpdated', handleStudied);
+    window.addEventListener('cardsMasteredUpdated', handleGeneralTelemetry);
     window.addEventListener('studyActivityUpdated', handleGeneralTelemetry);
     window.addEventListener('moduleCompletedUpdated', handleGeneralTelemetry);
     window.addEventListener('skillActivityUpdated', handleGeneralTelemetry);
+    window.addEventListener('skillProgressUpdated', handleGeneralTelemetry);
     window.addEventListener('srsDeckUpdated', handleGeneralTelemetry);
     window.addEventListener('learningProfileUpdated', handleLearningProfileUpdated);
     window.addEventListener('learningMethodUpdated', handleLearningMethodUpdated);
@@ -931,9 +944,11 @@ export default function App() {
 
     return () => {
       window.removeEventListener('cardStudiedUpdated', handleStudied);
+      window.removeEventListener('cardsMasteredUpdated', handleGeneralTelemetry);
       window.removeEventListener('studyActivityUpdated', handleGeneralTelemetry);
       window.removeEventListener('moduleCompletedUpdated', handleGeneralTelemetry);
       window.removeEventListener('skillActivityUpdated', handleGeneralTelemetry);
+      window.removeEventListener('skillProgressUpdated', handleGeneralTelemetry);
       window.removeEventListener('srsDeckUpdated', handleGeneralTelemetry);
       window.removeEventListener('learningProfileUpdated', handleLearningProfileUpdated);
       window.removeEventListener('learningMethodUpdated', handleLearningMethodUpdated);
@@ -1426,15 +1441,9 @@ export default function App() {
     return words;
   }, [searchTerm, vocabTierFilter, activeChapter, selectedCategory]);
   const revealAll = () => {
-    recordDailyStudyActivity();
-    recordSkillActivity('reading', 2).catch(() => {});
     const all = {};
-    displayedWords.forEach((word, i) => {
+    displayedWords.forEach((_, i) => {
       all[i] = true;
-      if (word && word.de) {
-        const safeId = getSafeId(word.de).substring(0, 150);
-        recordCardStudied(safeId);
-      }
     });
     setRevealedCards(all);
   };
@@ -1773,8 +1782,9 @@ export default function App() {
   const sendChatMessage = async () => {
     if (!chatInput.trim() || isChatLoadingRef.current) return;
     isChatLoadingRef.current = true;
-    recordDailyStudyActivity();
-    recordSkillActivity('writing', 4).catch(() => {});
+    if (isValidGermanWritingInput(chatInput, 4)) {
+      recordSkillEvidence('writing', { accuracyPct: 75, weight: 1, countDaily: true }).catch(() => {});
+    }
     const newUserMessage = {
       role: "user",
       parts: [{
@@ -2064,16 +2074,7 @@ export default function App() {
     if (e) e.stopPropagation();
     const rawText = typeof word === 'string' ? word : word.de;
     const textToSpeak = splitGermanTitle(rawText).main || rawText;
-    recordDailyStudyActivity();
-    recordSkillActivity('listening', 1).catch(() => {});
-    if (typeof word === 'object' && word?.de) {
-      const safeId = getSafeId(word.de).substring(0, 150);
-      recordCardStudied(safeId);
-    }
     playGermanAudio(textToSpeak, { type: "vocab", voice: "Charon" });
-  };
-  const markCardAsStudied = (safeId) => {
-    recordCardStudied(safeId);
   };
 
   const handleHelpAction = (actionId) => {
@@ -2213,11 +2214,14 @@ export default function App() {
           onClearAutoCommand={() => setPendingAutoCommand(null)}
           onWordStudied={(wordObj) => {
             if (wordObj?.de) {
-              const safeId = getSafeId(wordObj.de).substring(0, 150);
-              markCardAsStudied(safeId);
-              recordDailyStudyActivity();
-              recordSkillActivity('listening', 2).catch(() => {});
-              recordSkillActivity('speaking', 2).catch(() => {});
+              drivingCompletedCardsRef.current += 1;
+              if (drivingCompletedCardsRef.current % 10 === 0) {
+                recordSkillEvidence('listening', {
+                  accuracyPct: 80,
+                  weight: 1,
+                  countDaily: true,
+                }).catch(() => {});
+              }
             }
           }}
         />
@@ -2229,6 +2233,7 @@ export default function App() {
         isAdmin={accessRole === 'admin'}
         initialSection={profileInitialSection}
         studiedCardsCount={studiedCardsCount}
+        masteredCardsCount={masteredCardsCount}
         unlockedCardsCount={Object.keys(unlockedCards || {}).length}
         totalCardsCount={totalUniqueCardsCount}
         canInstallPWA={canInstallPWA}
@@ -2897,6 +2902,7 @@ export default function App() {
               studyPlanModules={studyPlanModules}
               goetheModules={goetheModules}
               studiedCardsCount={studiedCardsCount}
+              masteredCardsCount={masteredCardsCount}
               totalUniqueCardsCount={totalUniqueCardsCount}
               lastActivity={lastActivity}
               streakSummary={streakSummary}

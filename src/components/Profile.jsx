@@ -13,6 +13,8 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
   getDailyStudyStreak,
   getStudiedCardsCount,
+  getMasteredCardsCount,
+  getMasteredCardsCountSync,
   getCompletedModuleIds,
   getLearningProfile,
   getLearningProfileSync,
@@ -24,6 +26,10 @@ import {
   getStreakSummarySync,
   getSkillProgressSummary,
   getSkillProgressSummarySync,
+  getTelemetryMetadataSync,
+  isTelemetryRecordingPaused,
+  setTelemetryRecordingPaused,
+  resetDevTelemetryClean,
   countUniqueVocabularyCards,
 } from '../utils/helpers';
 import { getSrsStats, getSrsStatsSync } from '../services/srsBridgeService';
@@ -39,7 +45,7 @@ import {
 
 const AVATARS = ['🦊', '🦉', '🐼', '🦁', '🐯', '🐸', '🦄', '🦖', '🚀', '👑', '⚡', '🎓'];
 
-const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, initialSection = null, studiedCardsCount, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding, onOpenPyramidDiagnostic }) => {
+const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdmin = false, initialSection = null, studiedCardsCount, masteredCardsCount = 0, unlockedCardsCount = 0, totalCardsCount, canInstallPWA: passedCanInstall = false, onInstallApp, showWebInstallCard: passedShowWebInstallCard, onOpenOnboarding, onOpenPyramidDiagnostic }) => {
   const isAdminUser = passedIsAdmin === true || accessRole === 'admin';
   const adminSectionRef = useRef(null);
   useEffect(() => {
@@ -68,11 +74,17 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
   const [message, setMessage] = useState(null);
   const [streak, setStreak] = useState(0);
   const [streakSummary, setStreakSummary] = useState(() => getStreakSummarySync());
-  const [skillProgress, setSkillProgress] = useState(() =>
-    getSkillProgressSummarySync(studiedCardsCount || unlockedCardsCount || 0, resolvedTotalCardsCount)
-  );
+  const [skillProgress, setSkillProgress] = useState(() => getSkillProgressSummarySync());
   const [srsStats, setSrsStats] = useState(() => getSrsStatsSync());
-  const [studiedCount, setStudiedCount] = useState(studiedCardsCount || unlockedCardsCount || 0);
+  const [studiedCount, setStudiedCount] = useState(studiedCardsCount || 0);
+  const [masteredCount, setMasteredCount] = useState(() =>
+    Math.max(getMasteredCardsCountSync(), masteredCardsCount || 0)
+  );
+  const [devPaused, setDevPaused] = useState(() => isTelemetryRecordingPaused());
+  const [telemetryMeta, setTelemetryMeta] = useState(() => getTelemetryMetadataSync());
+  const [devResetConfirmOpen, setDevResetConfirmOpen] = useState(false);
+  const [devResetBusy, setDevResetBusy] = useState(false);
+  const [devResetStatus, setDevResetStatus] = useState(null);
   const [completedModulesCount, setCompletedModulesCount] = useState(0);
   const [learningProfile, setLearningProfile] = useState(() => getLearningProfileSync());
   const [learningMethod, setLearningMethod] = useState(() => getLearningMethodSync());
@@ -104,8 +116,9 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
   const isRegistered = user && user.isAnonymous === false;
 
   const effectiveStudiedCount = Math.max(studiedCount, studiedCardsCount || 0);
+  const effectiveMasteredCount = Math.max(masteredCount, masteredCardsCount || 0);
   const progressPercent = resolvedTotalCardsCount > 0 
-    ? Math.min(100, Math.round((effectiveStudiedCount / resolvedTotalCardsCount) * 100)) 
+    ? Math.min(100, Math.round((effectiveMasteredCount / resolvedTotalCardsCount) * 100)) 
     : 0;
 
   const totalGoetheModules = studyPlanModules.length + goetheModules.length;
@@ -117,8 +130,14 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
         const curStreak = await getDailyStudyStreak();
         setStreak(curStreak);
 
-        const curStudied = await getStudiedCardsCount();
+        const [curStudied, curMastered] = await Promise.all([
+          getStudiedCardsCount(),
+          getMasteredCardsCount(),
+        ]);
         setStudiedCount(Math.max(curStudied, studiedCardsCount || 0));
+        setMasteredCount(Math.max(curMastered, masteredCardsCount || 0));
+        setTelemetryMeta(getTelemetryMetadataSync());
+        setDevPaused(isTelemetryRecordingPaused());
 
         const rawCompletedIds = await getCompletedModuleIds();
         const filteredCompletedCount = (rawCompletedIds || []).filter((id) =>
@@ -128,7 +147,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
         const [curSummary, curSkills, curSrs, curLp, curMethod] = await Promise.all([
           getStreakSummary(),
-          getSkillProgressSummary(Math.max(curStudied, studiedCardsCount || 0), resolvedTotalCardsCount),
+          getSkillProgressSummary(),
           getSrsStats(),
           getLearningProfile(),
           getLearningMethod(),
@@ -147,8 +166,11 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
     window.addEventListener('studyActivityUpdated', loadGamificationData);
     window.addEventListener('cardStudiedUpdated', loadGamificationData);
+    window.addEventListener('cardsMasteredUpdated', loadGamificationData);
     window.addEventListener('moduleCompletedUpdated', loadGamificationData);
     window.addEventListener('skillActivityUpdated', loadGamificationData);
+    window.addEventListener('skillProgressUpdated', loadGamificationData);
+    window.addEventListener('devTelemetryPauseUpdated', loadGamificationData);
     window.addEventListener('srsDeckUpdated', loadGamificationData);
     window.addEventListener('learningProfileUpdated', loadGamificationData);
     window.addEventListener('learningMethodUpdated', loadGamificationData);
@@ -156,13 +178,16 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     return () => {
       window.removeEventListener('studyActivityUpdated', loadGamificationData);
       window.removeEventListener('cardStudiedUpdated', loadGamificationData);
+      window.removeEventListener('cardsMasteredUpdated', loadGamificationData);
       window.removeEventListener('moduleCompletedUpdated', loadGamificationData);
       window.removeEventListener('skillActivityUpdated', loadGamificationData);
+      window.removeEventListener('skillProgressUpdated', loadGamificationData);
+      window.removeEventListener('devTelemetryPauseUpdated', loadGamificationData);
       window.removeEventListener('srsDeckUpdated', loadGamificationData);
       window.removeEventListener('learningProfileUpdated', loadGamificationData);
       window.removeEventListener('learningMethodUpdated', loadGamificationData);
     };
-  }, [studiedCardsCount, resolvedTotalCardsCount, validCurriculumIds]);
+  }, [studiedCardsCount, masteredCardsCount, unlockedCardsCount, resolvedTotalCardsCount, validCurriculumIds]);
 
   // Sincronización reactiva de velocidad global ('0.75x' / '1.0x') y limpieza de audio al desmontar
   useEffect(() => {
@@ -791,6 +816,110 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                 <AdminAccessPanel user={user} isAdmin={isAdminUser} />
               </div>
             )}
+
+            {/* Aislamiento y Reseteo Limpio (Exclusivo entorno local de desarrollo) */}
+            {import.meta.env.DEV && (
+              <section
+                id="dev-telemetry-isolation-panel"
+                className="bg-amber-50/90 border border-amber-300 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-amber-950">
+                      Control de desarrollo local
+                    </h3>
+                    <p className="text-xs text-amber-800">
+                      Estado esquema v{telemetryMeta.telemetryVersion}
+                      {telemetryMeta.telemetryResetAt > 0
+                        ? ` · Reiniciado el ${new Date(telemetryMeta.telemetryResetAt).toLocaleDateString()}`
+                        : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[11px] font-black px-2.5 py-1 rounded-full border ${
+                      devPaused
+                        ? 'bg-amber-200 text-amber-950 border-amber-400'
+                        : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                    }`}
+                  >
+                    {devPaused ? 'Registro pausado' : 'Registro activo'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = setTelemetryRecordingPaused(!devPaused);
+                      setDevPaused(next);
+                      setDevResetStatus(
+                        next
+                          ? 'Métricas en pausa en este navegador: tus pruebas locales no se subirán a la nube.'
+                          : 'Registro reactivado en este navegador.'
+                      );
+                    }}
+                    className={`flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${
+                      devPaused
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white hover:bg-amber-100 text-amber-950 border-amber-300'
+                    }`}
+                  >
+                    {devPaused ? 'Reanudar métricas de prueba' : 'Pausar métricas en desarrollo'}
+                  </button>
+
+                  {!devResetConfirmOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDevResetConfirmOpen(true);
+                        setDevResetStatus(null);
+                      }}
+                      className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
+                    >
+                      Reiniciar mis métricas a cero
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={devResetBusy}
+                        onClick={async () => {
+                          setDevResetBusy(true);
+                          try {
+                            const res = await resetDevTelemetryClean(user?.uid);
+                            setDevResetConfirmOpen(false);
+                            setTelemetryMeta(getTelemetryMetadataSync());
+                            setDevResetStatus(
+                              res?.ok
+                                ? 'Métricas reiniciadas limpiamente a v2 en este navegador y en la nube. Tu perfil inicial y tarjetas guardadas se conservaron.'
+                                : `Reinicio local aplicado (${res?.cloudError || res?.reason || 'pendiente de sincronización'}).`
+                            );
+                          } finally {
+                            setDevResetBusy(false);
+                          }
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black bg-rose-700 hover:bg-rose-800 disabled:opacity-50 text-white transition cursor-pointer"
+                      >
+                        {devResetBusy ? 'Reiniciando...' : 'Confirmar reinicio'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDevResetConfirmOpen(false)}
+                        className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {devResetStatus && (
+                  <p className="text-xs font-semibold text-amber-950 bg-white/80 border border-amber-200 rounded-xl px-3 py-2">
+                    {devResetStatus}
+                  </p>
+                )}
+              </section>
+            )}
           </div>
 
           {/* Right Column: Stats & Settings */}
@@ -833,12 +962,13 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex flex-col items-center text-center justify-between min-h-[145px]">
                 <span className="text-3xl mb-1">🗂️</span>
                 <div>
-                  <p className="text-lg font-bold text-slate-900">{effectiveStudiedCount}/{resolvedTotalCardsCount}</p>
-                  <p className="text-xs font-medium text-slate-500">Vocabulario Estudiado</p>
+                  <p className="text-lg font-bold text-slate-900">{effectiveMasteredCount}/{resolvedTotalCardsCount}</p>
+                  <p className="text-xs font-medium text-slate-500">Vocabulario Dominado</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">{effectiveStudiedCount} vistas en estudio</p>
                 </div>
                 <div className="w-full mt-2">
                   <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold mb-1">
-                    <span>Progreso</span>
+                    <span>Dominado</span>
                     <span>{progressPercent}%</span>
                   </div>
                   <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -860,10 +990,11 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                     </span>
                   </div>
                   <p className="text-xs font-medium text-slate-500">Preparación Goethe</p>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Clases ≥70 % · Simulacros ≥60 %</p>
                 </div>
                 <div className="w-full mt-2">
                   <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold mb-1">
-                    <span>Nivel</span>
+                    <span>Aprobados</span>
                     <span>{goethePercent}%</span>
                   </div>
                   <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -876,25 +1007,33 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               </div>
             </section>
 
-            {/* Desglose de 4 Habilidades A1–B1 & Mazo SRS */}
+            {/* Desglose de 4 Habilidades A1–B1 & Repaso Inteligente */}
             <section className="bg-white rounded-2xl border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)] p-4 sm:p-5 space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="font-bold text-slate-900 text-sm sm:text-base">
                   📊 Desglose de 4 Habilidades A1–B1
                 </h3>
-                <span className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
-                  Media {skillProgress?.overallA1Percent || 0}%
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                    Meta {skillProgress?.activeLevel || 'A1'}
+                  </span>
+                  <span className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                    Media {skillProgress?.overallA1Percent || 0}%
+                  </span>
+                </div>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {[
-                  { item: skillProgress?.speaking, icon: Mic, bar: 'bg-emerald-500', desc: 'Micrófono, Roleplay y Conducción' },
-                  { item: skillProgress?.listening, icon: Headphones, bar: 'bg-sky-500', desc: 'Audios, Cuentos y Conducción' },
-                  { item: skillProgress?.writing, icon: PenTool, bar: 'bg-indigo-500', desc: 'Tutor, Roleplay, Blurting y Quiz' },
-                  { item: skillProgress?.reading, icon: BookOpen, bar: 'bg-amber-500', desc: 'Flashcards, Tablas y Leselabor' },
+                  { item: skillProgress?.speaking, icon: Mic, bar: 'bg-emerald-500', desc: 'Voz en vivo y simulador oral' },
+                  { item: skillProgress?.listening, icon: Headphones, bar: 'bg-sky-500', desc: 'Audios con test y conducción' },
+                  { item: skillProgress?.writing, icon: PenTool, bar: 'bg-indigo-500', desc: 'Redacción, ejercicios y respuestas' },
+                  { item: skillProgress?.reading, icon: BookOpen, bar: 'bg-amber-500', desc: 'Lecturas, exámenes y clases aprobadas' },
                 ].map(({ item, icon: SkillIcon, bar, desc }) => {
                   const pct = item?.percent || 0;
+                  const validEvents = item?.validEvents || 0;
+                  const targetVolume = item?.targetVolume || 50;
+                  const avgAccuracyPct = item?.avgAccuracyPct || 0;
                   return (
                     <div key={item?.id || desc} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
@@ -908,6 +1047,9 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                       <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                         <div className={`h-full rounded-full transition-all duration-500 ${bar}`} style={{ width: `${pct}%` }} />
                       </div>
+                      <p className="text-[11px] text-slate-500 font-medium">
+                        {validEvents}/{targetVolume} actividades válidas · Precisión {avgAccuracyPct}%
+                      </p>
                     </div>
                   );
                 })}

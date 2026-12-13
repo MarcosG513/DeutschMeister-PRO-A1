@@ -23,7 +23,7 @@ import {
   stopCurrentAudio,
 } from '../services/aiAudioService';
 import { captureVocabToSrs } from '../services/srsBridgeService';
-import { recordDailyStudyActivity, scrollInputIntoView } from '../utils/helpers';
+import { recordSkillEvidence, scrollInputIntoView } from '../utils/helpers';
 import { parseTextToTokens } from '../utils/textTokenizer';
 import { getTechnicalSpecialtyById } from '../utils/skillPyramidEngine';
 import {
@@ -294,18 +294,31 @@ export default function SerializedBookReader({
     setSavedWordFeedback(`„${selectedTokenInfo.termDe}“ guardado para repasar.`);
   };
 
+  const episodeQuestions = activeEpisode?.examQuestions || [];
+  const allEpisodeQuestionsAnswered =
+    episodeQuestions.length === 0 ||
+    episodeQuestions.every((_, idx) => examAnswers[idx] !== undefined);
+
   const handleCompleteCurrentEpisode = async () => {
-    if (!activeBook || !activeEpisode) return;
+    if (!activeBook || !activeEpisode || !allEpisodeQuestionsAnswered) return;
     const epNum = activeEpisode.episodeNumber || activeEpisodeIdx + 1;
     const alreadyDone = (activeBook.completedEpisodeNumbers || []).includes(epNum);
     if (!alreadyDone) {
+      const correctCount = episodeQuestions.reduce(
+        (acc, q, idx) => acc + (examAnswers[idx] === q.correctIndex ? 1 : 0),
+        0
+      );
+      const accuracyPct =
+        episodeQuestions.length > 0
+          ? Math.round((correctCount / episodeQuestions.length) * 100)
+          : 75;
       const updated = {
         ...activeBook,
         completedEpisodeNumbers: [...(activeBook.completedEpisodeNumbers || []), epNum],
       };
       persistBooks(books.map((b) => (b.id === updated.id ? updated : b)));
-      recordDailyStudyActivity().catch(() => {});
-      await onEpisodeCompleted?.({ bookId: updated.id, episodeNumber: epNum });
+      recordSkillEvidence('reading', { accuracyPct, weight: 2, countDaily: true });
+      await onEpisodeCompleted?.({ bookId: updated.id, episodeNumber: epNum, accuracyPct });
     }
   };
 
@@ -712,9 +725,9 @@ export default function SerializedBookReader({
           <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              disabled={isCurrentEpDone}
+              disabled={isCurrentEpDone || !allEpisodeQuestionsAnswered}
               onClick={handleCompleteCurrentEpisode}
-              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer ${
+              className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer disabled:opacity-55 ${
                 isCurrentEpDone
                   ? 'bg-emerald-100 text-emerald-900 border border-emerald-300 cursor-default'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -724,7 +737,9 @@ export default function SerializedBookReader({
               <span>
                 {isCurrentEpDone
                   ? 'Episodio completado'
-                  : 'Marcar episodio completado (+1)'}
+                  : !allEpisodeQuestionsAnswered
+                    ? 'Responde las preguntas para completar'
+                    : 'Confirmar episodio y guardar progreso'}
               </span>
             </button>
 

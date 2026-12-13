@@ -4,7 +4,8 @@ import {
   ArrowRight, Award
 } from 'lucide-react';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
-import { recordGoetheScore } from '../utils/helpers';
+import { recordGoetheScore, recordSkillEvidence } from '../utils/helpers';
+import { isValidGermanSpokenInput } from '../utils/realTelemetryEngine';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 
 const SPRECHEN_TEILS = [
@@ -217,7 +218,6 @@ const GoetheSprechenExam = ({ onComplete }) => {
   const handlePlayAudio = (key, text) => {
     stopCurrentAudio();
     setPlayingKey(key);
-    setPracticedCards(prev => ({ ...prev, [key]: true }));
 
     playGermanAudio(text, {
       voice: "Charon",
@@ -239,9 +239,11 @@ const GoetheSprechenExam = ({ onComplete }) => {
     startListening((spoken) => {
       setSpeakingCardKey(null);
       const cleanSpoken = String(spoken || '').trim();
-      if (cleanSpoken) {
+      if (cleanSpoken && isValidGermanSpokenInput(cleanSpoken, 3)) {
         setPracticedCards((prev) => ({ ...prev, [cardKey]: true }));
         setSpeechNotice(`Captado: «${cleanSpoken}» (Objetivo: «${targetSentence}»)`);
+      } else if (cleanSpoken) {
+        setSpeechNotice(`Di una frase completa en alemán (mín. 3 palabras). Captado: «${cleanSpoken}»`);
       }
     });
   };
@@ -253,16 +255,21 @@ const GoetheSprechenExam = ({ onComplete }) => {
       .filter((k) => (examTrack === 'A1' ? !k.startsWith('dtz') : k.startsWith('dtz')))
       .map((k) => k.split('_').slice(0, 2).join('_'))
   ).size;
-  const proportionalScore = Math.max(
-    1,
-    Math.min(15, Math.round((practicedUniqueCards / Math.max(1, totalCardsCount)) * 15))
-  );
+  const proportionalScore = practicedUniqueCards > 0
+    ? Math.max(1, Math.min(15, Math.round((practicedUniqueCards / Math.max(1, totalCardsCount)) * 15)))
+    : 0;
 
   const handleCompleteModule = () => {
-    const scoreToSave = practicedUniqueCards > 0 ? proportionalScore : 15;
-    if (examTrack === 'A1') {
-      recordGoetheScore('g_sprechen', scoreToSave);
+    if (practicedUniqueCards <= 0) {
+      setSpeechNotice('Practica en voz alta con el micrófono al menos 1 bloque (mín. 3 palabras en alemán) para evaluar el módulo.');
+      return;
     }
+    const scoreToSave = proportionalScore;
+    const accuracyPct = Math.round((scoreToSave / 15) * 100);
+    if (examTrack === 'A1') {
+      recordGoetheScore('g_sprechen', scoreToSave, { maxScore: 15, countDaily: false });
+    }
+    recordSkillEvidence('speaking', { accuracyPct, weight: 2, countDaily: true });
     if (onComplete) onComplete(scoreToSave);
   };
 
@@ -551,7 +558,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
         {/* BARRA INFERIOR DE ACCIÓN */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
           <div className="text-xs font-bold text-slate-500">
-            Progreso oral: {practicedUniqueCards} / {totalCardsCount} bloques escuchados o hablados en alemán.
+            Progreso oral con micrófono: {practicedUniqueCards} / {totalCardsCount} bloques hablados en alemán.
           </div>
 
           <div className="flex items-center gap-2">
