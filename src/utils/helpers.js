@@ -26,6 +26,17 @@ import {
   parseOralImmersionState,
   serializeOralImmersionState,
 } from './oralImmersionEngine';
+import {
+  TELEMETRY_VERSION_CURRENT,
+  SKILL_KEYS,
+  DEFAULT_SKILL_TELEMETRY,
+  normalizeSkillTelemetry,
+  applySkillEvidence,
+  buildEvidenceSkillProgressSummary,
+  compareTelemetryGeneration,
+  mergeSkillTelemetry,
+  isGoetheScorePassing,
+} from './realTelemetryEngine';
 
 export const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
   for (let i = 0; i < retries; i++) {
@@ -278,20 +289,27 @@ const DEFAULT_SKILL_POINTS = {
   reading: 0,
 };
 
-const VALID_SKILLS = ['speaking', 'listening', 'writing', 'reading'];
+const VALID_SKILLS = SKILL_KEYS;
 const DAILY_TARGET_DEFAULT = 5;
+const DEV_TELEMETRY_PAUSE_KEY = 'dm_dev_telemetry_paused';
+
+const isDevEnv = () => Boolean(import.meta.env && import.meta.env.DEV);
 
 const metricsCache = {
   hydrated: false,
+  telemetryVersion: 1,
+  telemetryResetAt: 0,
   streak: 0,
   lastStudyDate: null,
   studyDates: new Set(),
   todayActionsDate: null,
   todayActionsCount: 0,
   studiedCards: new Set(),
+  masteredCards: new Set(),
   completedModules: new Set(),
   goetheScores: {},
   skillPoints: { ...DEFAULT_SKILL_POINTS },
+  skillTelemetry: normalizeSkillTelemetry(DEFAULT_SKILL_TELEMETRY),
   learningProfile: null,
   learningMethod: DEFAULT_LEARNING_METHOD,
   skillPyramidState: null,
@@ -322,6 +340,38 @@ const safeSetLocalStorage = (key, value) => {
     // Ignorar fallo de escritura en localStorage
   }
 };
+
+const safeRemoveLocalStorage = (key) => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignorar fallo al borrar en localStorage
+  }
+};
+
+export const isTelemetryRecordingPaused = () =>
+  isDevEnv() && safeGetLocalStorage(DEV_TELEMETRY_PAUSE_KEY) === '1';
+
+export const setTelemetryRecordingPaused = (paused) => {
+  if (!isDevEnv()) return false;
+  const next = Boolean(paused);
+  if (next) {
+    safeSetLocalStorage(DEV_TELEMETRY_PAUSE_KEY, '1');
+  } else {
+    safeRemoveLocalStorage(DEV_TELEMETRY_PAUSE_KEY);
+  }
+  dispatchMetricEvent('devTelemetryPauseUpdated', { paused: next });
+  return next;
+};
+
+export const getTelemetryMetadataSync = () => ({
+  telemetryVersion: Number(metricsCache.telemetryVersion) || 1,
+  telemetryResetAt: Number(metricsCache.telemetryResetAt) || 0,
+  hydrated: metricsCache.hydrated,
+  devPaused: isTelemetryRecordingPaused(),
+});
 
 const dispatchMetricEvent = (name, detail) => {
   try {
@@ -372,6 +422,9 @@ const flushLocalPersist = () => {
       if (keysToFlush.includes('dm_cards_studied')) {
         writes.push(localforage.setItem('dm_cards_studied', Array.from(metricsCache.studiedCards)));
       }
+      if (keysToFlush.includes('dm_cards_mastered')) {
+        writes.push(localforage.setItem('dm_cards_mastered', Array.from(metricsCache.masteredCards)));
+      }
       if (keysToFlush.includes('dm_completed_modules')) {
         writes.push(localforage.setItem('dm_completed_modules', Array.from(metricsCache.completedModules)));
       }
@@ -380,6 +433,18 @@ const flushLocalPersist = () => {
       }
       if (keysToFlush.includes('dm_skill_points')) {
         writes.push(localforage.setItem('dm_skill_points', { ...metricsCache.skillPoints }));
+      }
+      if (keysToFlush.includes('dm_skill_telemetry')) {
+        writes.push(
+          localforage.setItem(
+            'dm_skill_telemetry',
+            normalizeSkillTelemetry(metricsCache.skillTelemetry)
+          )
+        );
+      }
+      if (keysToFlush.includes('dm_telemetry_meta')) {
+        writes.push(localforage.setItem('dm_telemetry_version', metricsCache.telemetryVersion));
+        writes.push(localforage.setItem('dm_telemetry_reset_at', metricsCache.telemetryResetAt));
       }
       if (keysToFlush.includes('dm_user_learning_profile') && metricsCache.learningProfile) {
         writes.push(
@@ -431,27 +496,31 @@ const scheduleLocalPersist = (keys = []) => {
   }, 120);
 };
 
-const isApprovedCloudUser = (uid) => {
+export const isApprovedCloudUser = (uid) => {
   if (!uid || uid === 'offline_user') return false;
   if (auth?.currentUser?.isAnonymous) return false;
   return safeGetLocalStorage(`dm_access_approved_${uid}`) === 'approved';
 };
 
 const pushPedagogyProgressToCloud = async (uid) => {
-  if (!isApprovedCloudUser(uid) || !db) return;
+  if (!isApprovedCloudUser(uid) || !db || isTelemetryRecordingPaused()) return;
   try {
     await ensureMetricsHydrated();
     const progressRef = doc(db, 'artifacts', appId, 'users', uid, 'pedagogy', 'progress');
     const payload = {
+      telemetryVersion: metricsCache.telemetryVersion || 1,
+      telemetryResetAt: Number(metricsCache.telemetryResetAt) || 0,
       studyStreak: metricsCache.streak,
       lastStudyDate: metricsCache.lastStudyDate,
       studyDates: Array.from(metricsCache.studyDates).slice(-90),
       todayActionsDate: metricsCache.todayActionsDate,
       todayActionsCount: metricsCache.todayActionsCount,
-      studiedCards: Array.from(metricsCache.studiedCards),
-      completedModules: Array.from(metricsCache.completedModules),
+      studiedCards: Array.from(metricsCache.studiedCards).slice(-5000),
+      masteredCards: Array.from(metricsCache.masteredCards).slice(-5000),
+      completedModules: Array.from(metricsCache.completedModules).slice(-500),
       goetheScores: { ...metricsCache.goetheScores },
       skillPoints: { ...metricsCache.skillPoints },
+      skillTelemetry: normalizeSkillTelemetry(metricsCache.skillTelemetry),
       learningMethod: normalizeLearningMethod(metricsCache.learningMethod),
       updatedAt: serverTimestamp(),
     };
@@ -470,8 +539,23 @@ const pushPedagogyProgressToCloud = async (uid) => {
       const codeStr = String(writeErr?.code || '').toLowerCase();
       const msgStr = String(writeErr?.message || '').toLowerCase();
       if (codeStr.includes('permission-denied') || msgStr.includes('permission')) {
-        if ('oralImmersionState' in payload) {
-          const withoutOralPayload = { ...payload };
+        const withoutV2Fields = { ...payload };
+        delete withoutV2Fields.telemetryVersion;
+        delete withoutV2Fields.telemetryResetAt;
+        delete withoutV2Fields.skillTelemetry;
+        delete withoutV2Fields.masteredCards;
+        try {
+          await setDoc(progressRef, withoutV2Fields, { merge: true });
+          return;
+        } catch (v2Err) {
+          const v2Code = String(v2Err?.code || '').toLowerCase();
+          const v2Msg = String(v2Err?.message || '').toLowerCase();
+          if (!(v2Code.includes('permission-denied') || v2Msg.includes('permission'))) {
+            throw v2Err;
+          }
+        }
+        if ('oralImmersionState' in withoutV2Fields) {
+          const withoutOralPayload = { ...withoutV2Fields };
           delete withoutOralPayload.oralImmersionState;
           try {
             await setDoc(progressRef, withoutOralPayload, { merge: true });
@@ -484,8 +568,8 @@ const pushPedagogyProgressToCloud = async (uid) => {
             }
           }
         }
-        if ('learningMethod' in payload || 'skillPyramidState' in payload) {
-          const legacyPayload = { ...payload };
+        if ('learningMethod' in withoutV2Fields || 'skillPyramidState' in withoutV2Fields) {
+          const legacyPayload = { ...withoutV2Fields };
           delete legacyPayload.oralImmersionState;
           delete legacyPayload.learningMethod;
           delete legacyPayload.skillPyramidState;
@@ -500,12 +584,42 @@ const pushPedagogyProgressToCloud = async (uid) => {
   }
 };
 
+export const syncReadleProgressPatch = async (uid, patch = {}) => {
+  if (!isApprovedCloudUser(uid) || !db || isTelemetryRecordingPaused()) return;
+  if (!patch || typeof patch !== 'object') return;
+  const safePatch = {};
+  if (Array.isArray(patch.favoriteStories)) {
+    safePatch.favoriteStories = patch.favoriteStories.slice(-500);
+  }
+  if (Array.isArray(patch.learnedStories)) {
+    safePatch.learnedStories = patch.learnedStories.slice(-500);
+  }
+  if (patch.savedStoryWords && typeof patch.savedStoryWords === 'object') {
+    const entries = Object.entries(patch.savedStoryWords).slice(-2000);
+    safePatch.savedStoryWords = Object.fromEntries(entries);
+  }
+  if (Object.keys(safePatch).length === 0) return;
+
+  cloudSyncQueue = cloudSyncQueue.then(async () => {
+    if (!isApprovedCloudUser(uid) || !db || isTelemetryRecordingPaused()) return;
+    try {
+      const progressRef = doc(db, 'artifacts', appId, 'users', uid, 'pedagogy', 'progress');
+      await setDoc(progressRef, { ...safePatch, updatedAt: serverTimestamp() }, { merge: true });
+    } catch (err) {
+      console.warn('[Readle] Cloud sync deferred:', err?.message || err);
+    }
+  });
+  return cloudSyncQueue;
+};
+
 const scheduleCloudSync = () => {
+  if (isTelemetryRecordingPaused()) return;
   const uid = auth?.currentUser?.uid;
   if (!isApprovedCloudUser(uid) || !db) return;
   if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(() => {
     cloudSyncTimer = null;
+    if (isTelemetryRecordingPaused()) return;
     const activeUid = auth?.currentUser?.uid;
     if (!isApprovedCloudUser(activeUid)) return;
     cloudSyncQueue = cloudSyncQueue.then(() => pushPedagogyProgressToCloud(activeUid));
@@ -520,6 +634,7 @@ const ensureMetricsHydrated = async () => {
     try {
       const [
         savedCards,
+        savedMasteredCards,
         savedModules,
         savedScores,
         savedStreak,
@@ -527,12 +642,16 @@ const ensureMetricsHydrated = async () => {
         savedStudyDates,
         savedTodayActions,
         savedSkillPoints,
+        savedSkillTelemetry,
+        savedTelemetryVer,
+        savedTelemetryResetAt,
         savedLearningProfile,
         savedLearningMethod,
         savedSkillPyramidState,
         savedOralImmersionState,
       ] = await Promise.all([
         localforage.getItem('dm_cards_studied'),
+        localforage.getItem('dm_cards_mastered'),
         localforage.getItem('dm_completed_modules'),
         localforage.getItem('dm_goethe_scores'),
         localforage.getItem('dm_user_streak'),
@@ -540,17 +659,35 @@ const ensureMetricsHydrated = async () => {
         localforage.getItem('dm_study_dates'),
         localforage.getItem('dm_today_actions'),
         localforage.getItem('dm_skill_points'),
+        localforage.getItem('dm_skill_telemetry'),
+        localforage.getItem('dm_telemetry_version'),
+        localforage.getItem('dm_telemetry_reset_at'),
         localforage.getItem('dm_user_learning_profile'),
         localforage.getItem('dm_learning_method'),
         localforage.getItem('dm_skill_pyramid_state'),
         localforage.getItem('dm_oral_immersion_v1'),
       ]);
 
+      const lsTelVer = parseInt(safeGetLocalStorage('dm_telemetry_version') || '0', 10) || 0;
+      const lfTelVer = typeof savedTelemetryVer === 'number' ? savedTelemetryVer : 0;
+      metricsCache.telemetryVersion = Math.max(1, lsTelVer, lfTelVer);
+
+      const lsResetAt = Number(safeGetLocalStorage('dm_telemetry_reset_at')) || 0;
+      const lfResetAt = Number(savedTelemetryResetAt) || 0;
+      metricsCache.telemetryResetAt = Math.max(0, lsResetAt, lfResetAt);
+
       const initialCards = Array.isArray(savedCards) ? savedCards.filter(Boolean) : [];
       metricsCache.studiedCards = new Set(initialCards);
 
+      const initialMastered = Array.isArray(savedMasteredCards) ? savedMasteredCards.filter(Boolean) : [];
+      metricsCache.masteredCards = new Set(initialMastered);
+
       let migratedNow = false;
-      if (!safeGetLocalStorage('dm_cards_studied_migrated')) {
+      if (
+        metricsCache.telemetryVersion < TELEMETRY_VERSION_CURRENT &&
+        metricsCache.telemetryResetAt === 0 &&
+        !safeGetLocalStorage('dm_cards_studied_migrated')
+      ) {
         try {
           const rawUnlocked = safeGetLocalStorage('deutschmeister_unlocked');
           if (rawUnlocked) {
@@ -679,6 +816,17 @@ const ensureMetricsHydrated = async () => {
       }
       metricsCache.skillPoints = mergedSkills;
 
+      let lsSkillTel = null;
+      try {
+        const rawLsTel = safeGetLocalStorage('dm_skill_telemetry');
+        if (rawLsTel) lsSkillTel = JSON.parse(rawLsTel);
+      } catch {
+        // Ignorar caché corrupta de telemetría v2
+      }
+      const lfSkillTel =
+        savedSkillTelemetry && typeof savedSkillTelemetry === 'object' ? savedSkillTelemetry : null;
+      metricsCache.skillTelemetry = mergeSkillTelemetry(lsSkillTel, lfSkillTel);
+
       // Hidratar learningProfile (LWW entre localStorage y localforage)
       const lsProfile = parseLearningProfile(safeGetLocalStorage('dm_user_learning_profile'));
       const lfProfile =
@@ -743,6 +891,9 @@ const ensureMetricsHydrated = async () => {
       safeSetLocalStorage('dm_study_dates', JSON.stringify(Array.from(metricsCache.studyDates)));
       safeSetLocalStorage('dm_today_actions', JSON.stringify({ date: todayStr, count: mergedTodayCount }));
       safeSetLocalStorage('dm_skill_points', JSON.stringify(mergedSkills));
+      safeSetLocalStorage('dm_skill_telemetry', JSON.stringify(metricsCache.skillTelemetry));
+      safeSetLocalStorage('dm_telemetry_version', String(metricsCache.telemetryVersion));
+      safeSetLocalStorage('dm_telemetry_reset_at', String(metricsCache.telemetryResetAt));
 
       if (chosenLastDate) {
         safeSetLocalStorage('dm_last_study_date', chosenLastDate);
@@ -750,6 +901,9 @@ const ensureMetricsHydrated = async () => {
       }
       if (metricsCache.studiedCards.size > 0) {
         safeSetLocalStorage('dm_cards_studied_count', String(metricsCache.studiedCards.size));
+      }
+      if (metricsCache.masteredCards.size > 0) {
+        safeSetLocalStorage('dm_cards_mastered_count', String(metricsCache.masteredCards.size));
       }
       if (metricsCache.completedModules.size > 0) {
         safeSetLocalStorage('dm_completed_modules_count', String(metricsCache.completedModules.size));
@@ -830,26 +984,153 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
 
     if (!snap.exists()) {
       const hasLocalData =
+        metricsCache.telemetryResetAt > 0 ||
         metricsCache.streak > 0 ||
         metricsCache.studiedCards.size > 0 ||
+        metricsCache.masteredCards.size > 0 ||
         metricsCache.completedModules.size > 0 ||
         Object.keys(metricsCache.goetheScores).length > 0 ||
         Object.values(metricsCache.skillPoints).some((v) => v > 0) ||
+        SKILL_KEYS.some((sk) => (metricsCache.skillTelemetry?.[sk]?.validEvents || 0) > 0) ||
         Boolean(metricsCache.learningProfile) ||
         metricsCache.learningMethod !== DEFAULT_LEARNING_METHOD ||
         Boolean(metricsCache.skillPyramidState) ||
         Boolean(metricsCache.oralImmersionState);
-      if (hasLocalData) {
+      if (hasLocalData && !isTelemetryRecordingPaused()) {
         cloudSyncQueue = cloudSyncQueue.then(() => pushPedagogyProgressToCloud(uid));
       }
       return;
     }
 
     const cloud = snap.data() || {};
-    const dirtyLocalKeys = [];
-    let cloudNeedsUpdate = false;
+    const cloudVer = Math.max(1, Number(cloud.telemetryVersion) || 1);
+    const cloudResetAt = Math.max(0, Number(cloud.telemetryResetAt) || 0);
+    const genCmp = compareTelemetryGeneration(
+      cloudVer,
+      cloudResetAt,
+      metricsCache.telemetryVersion,
+      metricsCache.telemetryResetAt
+    );
 
-    // 1. Merge studiedCards
+    if (genCmp > 0) {
+      // Cloud holds a newer generation (e.g., v2 clean reset): hard-replace local telemetry without union/max
+      const cloudCards = Array.isArray(cloud.studiedCards) ? cloud.studiedCards.filter(Boolean) : [];
+      const cloudMastered = Array.isArray(cloud.masteredCards) ? cloud.masteredCards.filter(Boolean) : [];
+      const cloudModules = Array.isArray(cloud.completedModules)
+        ? cloud.completedModules.filter(Boolean)
+        : [];
+      const cloudScores =
+        cloud.goetheScores && typeof cloud.goetheScores === 'object' ? { ...cloud.goetheScores } : {};
+      const cloudDates = Array.isArray(cloud.studyDates)
+        ? cloud.studyDates.filter((d) => typeof d === 'string').sort().slice(-90)
+        : [];
+      const todayStr = getLocalDateString();
+      const cloudTodayCount =
+        cloud.todayActionsDate === todayStr && typeof cloud.todayActionsCount === 'number'
+          ? Math.max(0, Math.round(cloud.todayActionsCount))
+          : 0;
+      const cloudSkills = cloud.skillPoints && typeof cloud.skillPoints === 'object' ? cloud.skillPoints : {};
+      const nextSkills = { ...DEFAULT_SKILL_POINTS };
+      for (const sk of VALID_SKILLS) {
+        if (typeof cloudSkills[sk] === 'number') nextSkills[sk] = cloudSkills[sk];
+      }
+      const nextSkillTel = normalizeSkillTelemetry(cloud.skillTelemetry);
+
+      metricsCache.telemetryVersion = cloudVer;
+      metricsCache.telemetryResetAt = cloudResetAt;
+      metricsCache.studiedCards = new Set(cloudCards);
+      metricsCache.masteredCards = new Set(cloudMastered);
+      metricsCache.completedModules = new Set(cloudModules);
+      metricsCache.goetheScores = cloudScores;
+      metricsCache.streak = typeof cloud.studyStreak === 'number' ? cloud.studyStreak : 0;
+      metricsCache.lastStudyDate = typeof cloud.lastStudyDate === 'string' ? cloud.lastStudyDate : null;
+      metricsCache.studyDates = new Set(cloudDates);
+      metricsCache.todayActionsDate = todayStr;
+      metricsCache.todayActionsCount = cloudTodayCount;
+      metricsCache.skillPoints = nextSkills;
+      metricsCache.skillTelemetry = nextSkillTel;
+
+      if (cloud.learningProfile && typeof cloud.learningProfile === 'object') {
+        const cloudProfileRaw = normalizeLearningProfile(cloud.learningProfile);
+        const localProfile = metricsCache.learningProfile
+          ? normalizeLearningProfile(metricsCache.learningProfile)
+          : null;
+        if (!localProfile || cloudProfileRaw.updatedAt > localProfile.updatedAt) {
+          metricsCache.learningProfile = cloudProfileRaw;
+          safeSetLocalStorage('dm_user_learning_profile', serializeLearningProfile(cloudProfileRaw));
+          dispatchMetricEvent('learningProfileUpdated', { learningProfile: { ...cloudProfileRaw } });
+        }
+      }
+      if (cloud.skillPyramidState && typeof cloud.skillPyramidState === 'object') {
+        const cloudPyramidRaw = normalizeSkillPyramidState(cloud.skillPyramidState);
+        const localPyrUpdated = metricsCache.skillPyramidState?.updatedAt || 0;
+        if (localPyrUpdated < cloudResetAt || cloudPyramidRaw.updatedAt >= localPyrUpdated) {
+          metricsCache.skillPyramidState = cloudPyramidRaw;
+          safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(cloudPyramidRaw));
+          dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: { ...cloudPyramidRaw } });
+        }
+      }
+      if (cloud.oralImmersionState && typeof cloud.oralImmersionState === 'object') {
+        const cloudOralRaw = normalizeOralImmersionState(cloud.oralImmersionState);
+        const localOralUpdated = metricsCache.oralImmersionState?.updatedAt || 0;
+        if (localOralUpdated < cloudResetAt || cloudOralRaw.updatedAt >= localOralUpdated) {
+          metricsCache.oralImmersionState = cloudOralRaw;
+          safeSetLocalStorage('dm_oral_immersion_v1', serializeOralImmersionState(cloudOralRaw));
+          dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: { ...cloudOralRaw } });
+        }
+      }
+
+      safeSetLocalStorage('dm_telemetry_version', String(metricsCache.telemetryVersion));
+      safeSetLocalStorage('dm_telemetry_reset_at', String(metricsCache.telemetryResetAt));
+      safeSetLocalStorage('dm_cards_studied_migrated', 'true');
+      safeSetLocalStorage('dm_cards_studied_count', String(metricsCache.studiedCards.size));
+      safeSetLocalStorage('dm_cards_mastered_count', String(metricsCache.masteredCards.size));
+      safeSetLocalStorage('dm_completed_modules_count', String(metricsCache.completedModules.size));
+      safeSetLocalStorage('dm_goethe_scores', JSON.stringify(metricsCache.goetheScores));
+      safeSetLocalStorage('dm_study_streak', String(metricsCache.streak));
+      if (metricsCache.lastStudyDate) {
+        safeSetLocalStorage('dm_last_study_date', metricsCache.lastStudyDate);
+      } else {
+        safeRemoveLocalStorage('dm_last_study_date');
+      }
+      safeSetLocalStorage('dm_study_dates', JSON.stringify(cloudDates));
+      safeSetLocalStorage('dm_today_actions', JSON.stringify({ date: todayStr, count: cloudTodayCount }));
+      safeSetLocalStorage('dm_skill_points', JSON.stringify(nextSkills));
+      safeSetLocalStorage('dm_skill_telemetry', JSON.stringify(nextSkillTel));
+
+      scheduleLocalPersist([
+        'dm_telemetry_meta',
+        'dm_cards_studied',
+        'dm_cards_mastered',
+        'dm_completed_modules',
+        'dm_goethe_scores',
+        'dm_user_streak',
+        'dm_skill_points',
+        'dm_skill_telemetry',
+        'dm_user_learning_profile',
+        'dm_skill_pyramid_state',
+        'dm_oral_immersion_v1',
+      ]);
+
+      dispatchMetricEvent('cardStudiedUpdated', { count: metricsCache.studiedCards.size });
+      dispatchMetricEvent('cardsMasteredUpdated', { count: metricsCache.masteredCards.size });
+      dispatchMetricEvent('moduleCompletedUpdated', { count: metricsCache.completedModules.size });
+      dispatchMetricEvent('goetheScoreUpdated', { scores: { ...metricsCache.goetheScores } });
+      dispatchMetricEvent('studyActivityUpdated', { streak: metricsCache.streak, todayActions: cloudTodayCount });
+      dispatchMetricEvent('skillActivityUpdated', { skillPoints: { ...nextSkills } });
+      dispatchMetricEvent('skillProgressUpdated', { telemetryVersion: metricsCache.telemetryVersion });
+      return;
+    }
+
+    const dirtyLocalKeys = [];
+    let cloudNeedsUpdate = genCmp < 0;
+    if (cloudVer > metricsCache.telemetryVersion) {
+      metricsCache.telemetryVersion = cloudVer;
+      safeSetLocalStorage('dm_telemetry_version', String(cloudVer));
+      dirtyLocalKeys.push('dm_telemetry_meta');
+    }
+
+    // 1. Merge studiedCards (and masteredCards)
     const cloudCards = Array.isArray(cloud.studiedCards) ? cloud.studiedCards.filter(Boolean) : [];
     const cloudCardsSet = new Set(cloudCards);
     let cardsChangedLocally = false;
@@ -866,6 +1147,24 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
       safeSetLocalStorage('dm_cards_studied_count', String(metricsCache.studiedCards.size));
       dirtyLocalKeys.push('dm_cards_studied');
       dispatchMetricEvent('cardStudiedUpdated', { count: metricsCache.studiedCards.size });
+    }
+
+    const cloudMastered = Array.isArray(cloud.masteredCards) ? cloud.masteredCards.filter(Boolean) : [];
+    const cloudMasteredSet = new Set(cloudMastered);
+    let masteredChangedLocally = false;
+    for (const id of cloudMasteredSet) {
+      if (!metricsCache.masteredCards.has(id)) {
+        metricsCache.masteredCards.add(id);
+        masteredChangedLocally = true;
+      }
+    }
+    if (metricsCache.masteredCards.size > cloudMasteredSet.size) {
+      cloudNeedsUpdate = true;
+    }
+    if (masteredChangedLocally) {
+      safeSetLocalStorage('dm_cards_mastered_count', String(metricsCache.masteredCards.size));
+      dirtyLocalKeys.push('dm_cards_mastered');
+      dispatchMetricEvent('cardsMasteredUpdated', { count: metricsCache.masteredCards.size });
     }
 
     // 2. Merge completedModules
@@ -988,6 +1287,22 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
       dispatchMetricEvent('skillActivityUpdated', { skillPoints: { ...metricsCache.skillPoints } });
     }
 
+    if (cloud.skillTelemetry && typeof cloud.skillTelemetry === 'object') {
+      const cloudTelNorm = normalizeSkillTelemetry(cloud.skillTelemetry);
+      const mergedTel = mergeSkillTelemetry(metricsCache.skillTelemetry, cloudTelNorm);
+      if (JSON.stringify(mergedTel) !== JSON.stringify(metricsCache.skillTelemetry)) {
+        metricsCache.skillTelemetry = mergedTel;
+        safeSetLocalStorage('dm_skill_telemetry', JSON.stringify(mergedTel));
+        dirtyLocalKeys.push('dm_skill_telemetry');
+        dispatchMetricEvent('skillProgressUpdated', { skillTelemetry: mergedTel });
+      }
+      if (JSON.stringify(mergedTel) !== JSON.stringify(cloudTelNorm)) {
+        cloudNeedsUpdate = true;
+      }
+    } else if (SKILL_KEYS.some((sk) => (metricsCache.skillTelemetry?.[sk]?.validEvents || 0) > 0)) {
+      cloudNeedsUpdate = true;
+    }
+
     // 6. Merge learningProfile via Last-Write-Wins (updatedAt)
     const cloudProfileRaw =
       cloud.learningProfile && typeof cloud.learningProfile === 'object'
@@ -1081,6 +1396,7 @@ export const syncPedagogyProgressFromCloud = async (uid) => {
 };
 
 export const recordDailyStudyActivity = async () => {
+  if (isTelemetryRecordingPaused()) return metricsCache.streak || 0;
   try {
     await ensureMetricsHydrated();
     const { streak, changed } = applyDailyStudyActivityMutation();
@@ -1114,12 +1430,15 @@ export const getDailyStudyStreak = async () => {
 // 2. MÉTRICA DE VOCABULARIO ESTUDIADO (CARDS STUDIED)
 // =========================================================================
 
-export const recordCardStudied = async (safeId) => {
-  if (!safeId) return;
+export const recordCardStudied = async (safeId, { countDaily = false } = {}) => {
+  if (!safeId || isTelemetryRecordingPaused()) return metricsCache.studiedCards.size;
   try {
     await ensureMetricsHydrated();
-    const streakRes = applyDailyStudyActivityMutation();
-    const dirtyKeys = streakRes.changed ? ['dm_user_streak'] : [];
+    const dirtyKeys = [];
+    if (countDaily) {
+      const streakRes = applyDailyStudyActivityMutation();
+      if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    }
 
     let cardAdded = false;
     if (!metricsCache.studiedCards.has(safeId)) {
@@ -1134,7 +1453,7 @@ export const recordCardStudied = async (safeId) => {
     if (dirtyKeys.length > 0) {
       scheduleLocalPersist(dirtyKeys);
     }
-    if (streakRes.changed || cardAdded) {
+    if (cardAdded || dirtyKeys.includes('dm_user_streak')) {
       scheduleCloudSync();
     }
     return metricsCache.studiedCards.size;
@@ -1142,6 +1461,73 @@ export const recordCardStudied = async (safeId) => {
     console.warn('Error al registrar carta estudiada:', err);
   }
 };
+
+export const recordCardMastered = async (safeId, { countDaily = false } = {}) => {
+  if (!safeId || isTelemetryRecordingPaused()) return metricsCache.masteredCards.size;
+  try {
+    await ensureMetricsHydrated();
+    const dirtyKeys = [];
+    if (countDaily) {
+      const streakRes = applyDailyStudyActivityMutation();
+      if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    }
+
+    let masteredAdded = false;
+    if (!metricsCache.masteredCards.has(safeId)) {
+      metricsCache.masteredCards.add(safeId);
+      const count = metricsCache.masteredCards.size;
+      safeSetLocalStorage('dm_cards_mastered_count', String(count));
+      dirtyKeys.push('dm_cards_mastered');
+      if (metricsCache.telemetryVersion < TELEMETRY_VERSION_CURRENT) {
+        metricsCache.telemetryVersion = TELEMETRY_VERSION_CURRENT;
+        safeSetLocalStorage('dm_telemetry_version', String(metricsCache.telemetryVersion));
+        dirtyKeys.push('dm_telemetry_meta');
+      }
+      dispatchMetricEvent('cardsMasteredUpdated', { count, safeId });
+      masteredAdded = true;
+    }
+    if (!metricsCache.studiedCards.has(safeId)) {
+      metricsCache.studiedCards.add(safeId);
+      safeSetLocalStorage('dm_cards_studied_count', String(metricsCache.studiedCards.size));
+      dirtyKeys.push('dm_cards_studied');
+      dispatchMetricEvent('cardStudiedUpdated', { count: metricsCache.studiedCards.size, safeId });
+    }
+
+    if (dirtyKeys.length > 0) {
+      scheduleLocalPersist(dirtyKeys);
+      scheduleCloudSync();
+    }
+    return masteredAdded ? metricsCache.masteredCards.size : metricsCache.masteredCards.size;
+  } catch (err) {
+    console.warn('Error al registrar carta dominada:', err);
+    return metricsCache.masteredCards.size;
+  }
+};
+
+export const getMasteredCardsCount = async () => {
+  try {
+    await ensureMetricsHydrated();
+    return metricsCache.masteredCards.size;
+  } catch {
+    return parseInt(safeGetLocalStorage('dm_cards_mastered_count') || '0', 10) || 0;
+  }
+};
+
+export const getMasteredCardsCountSync = () =>
+  metricsCache.hydrated
+    ? metricsCache.masteredCards.size
+    : parseInt(safeGetLocalStorage('dm_cards_mastered_count') || '0', 10) || 0;
+
+export const getMasteredCardIds = async () => {
+  try {
+    await ensureMetricsHydrated();
+    return Array.from(metricsCache.masteredCards);
+  } catch {
+    return Array.from(metricsCache.masteredCards);
+  }
+};
+
+export const getMasteredCardIdsSync = () => Array.from(metricsCache.masteredCards);
 
 export const getStudiedCardsCount = async () => {
   try {
@@ -1156,14 +1542,16 @@ export const getStudiedCardsCount = async () => {
 // 3. SEGUIMIENTO DE MÓDULOS DE PREPARACIÓN GOETHE A1
 // =========================================================================
 
-export const recordModuleCompleted = async (moduleId) => {
-  if (!moduleId) return;
+export const recordModuleCompleted = async (moduleId, { countDaily = true } = {}) => {
+  if (!moduleId || isTelemetryRecordingPaused()) return metricsCache.completedModules.size;
   try {
     await ensureMetricsHydrated();
-    const streakRes = applyDailyStudyActivityMutation();
-    const modRes = applyModuleCompletedMutation(moduleId);
     const dirtyKeys = [];
-    if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    if (countDaily) {
+      const streakRes = applyDailyStudyActivityMutation();
+      if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    }
+    const modRes = applyModuleCompletedMutation(moduleId);
     if (modRes.changed) dirtyKeys.push('dm_completed_modules');
 
     if (dirtyKeys.length > 0) {
@@ -1363,7 +1751,7 @@ export const getOralImmersionState = async () => {
 export const recordSpeakingSeconds = async (deltaSeconds, options = {}) => {
   const safeDelta = Math.max(0, Math.round(Number(deltaSeconds) || 0));
   const countSession = Boolean(options?.countSession);
-  if (safeDelta <= 0 && !countSession) {
+  if ((safeDelta <= 0 && !countSession) || isTelemetryRecordingPaused()) {
     return getOralImmersionStateSync();
   }
   try {
@@ -1379,7 +1767,7 @@ export const recordSpeakingSeconds = async (deltaSeconds, options = {}) => {
     metricsCache.oralImmersionState = nextState;
     safeSetLocalStorage('dm_oral_immersion_v1', serializeOralImmersionState(nextState));
     const dirtyKeys = ['dm_oral_immersion_v1'];
-    if (safeDelta >= 5) {
+    if (countSession && safeDelta >= 5) {
       const streakRes = applyDailyStudyActivityMutation();
       if (streakRes.changed) dirtyKeys.push('dm_user_streak');
     }
@@ -1393,12 +1781,23 @@ export const recordSpeakingSeconds = async (deltaSeconds, options = {}) => {
   }
 };
 
-export const recordGoetheScore = async (moduleId, score) => {
-  if (!moduleId || typeof score !== 'number') return;
+export const recordGoetheScore = async (
+  moduleId,
+  score,
+  { maxScore = null, countDaily = true } = {}
+) => {
+  if (!moduleId || typeof score !== 'number' || isTelemetryRecordingPaused()) return;
   try {
     await ensureMetricsHydrated();
-    const streakRes = applyDailyStudyActivityMutation();
-    const modRes = applyModuleCompletedMutation(moduleId);
+    const dirtyKeys = [];
+    if (countDaily) {
+      const streakRes = applyDailyStudyActivityMutation();
+      if (streakRes.changed) dirtyKeys.push('dm_user_streak');
+    }
+    if (isGoetheScorePassing(moduleId, score, maxScore)) {
+      const modRes = applyModuleCompletedMutation(moduleId);
+      if (modRes.changed) dirtyKeys.push('dm_completed_modules');
+    }
 
     const prevScore = metricsCache.goetheScores[moduleId] || 0;
     const nextScore = Math.max(prevScore, score);
@@ -1408,9 +1807,6 @@ export const recordGoetheScore = async (moduleId, score) => {
     safeSetLocalStorage('dm_goethe_scores', JSON.stringify(metricsCache.goetheScores));
     safeSetLocalStorage(`dm_goethe_${moduleId}_score`, String(nextScore));
 
-    const dirtyKeys = [];
-    if (streakRes.changed) dirtyKeys.push('dm_user_streak');
-    if (modRes.changed) dirtyKeys.push('dm_completed_modules');
     if (scoreChanged) dirtyKeys.push('dm_goethe_scores');
 
     if (dirtyKeys.length > 0) {
@@ -1475,25 +1871,66 @@ const buildWeekDaysSummary = (datesSet, todayStr) => {
   });
 };
 
-export const recordSkillActivity = async (skill, points = 1) => {
-  if (!VALID_SKILLS.includes(skill)) return null;
+export const recordSkillEvidence = async (
+  skill,
+  { accuracyPct = 75, weight = 1, countDaily = true } = {}
+) => {
+  if (!VALID_SKILLS.includes(skill) || isTelemetryRecordingPaused()) return null;
   try {
     await ensureMetricsHydrated();
-    const inc = Math.max(0, Number(points) || 0);
-    metricsCache.skillPoints[skill] = (Number(metricsCache.skillPoints[skill]) || 0) + inc;
-    applyDailyStudyActivityMutation();
+    const safeAcc = Math.max(0, Math.min(100, Math.round(Number(accuracyPct) || 0)));
+    const safeWeight = Math.max(1, Math.min(5, Math.round(Number(weight) || 1)));
+    const nextTel = applySkillEvidence(metricsCache.skillTelemetry, skill, safeAcc, safeWeight);
+    metricsCache.skillTelemetry = nextTel;
+
+    const dirtyKeys = ['dm_skill_telemetry', 'dm_skill_points'];
+    if (metricsCache.telemetryVersion < TELEMETRY_VERSION_CURRENT) {
+      metricsCache.telemetryVersion = TELEMETRY_VERSION_CURRENT;
+      safeSetLocalStorage('dm_telemetry_version', String(metricsCache.telemetryVersion));
+      dirtyKeys.push('dm_telemetry_meta');
+    }
+
+    // Mantiene compatibilidad acotada con skillPoints consumido por SkillPyramidHub
+    const pointInc = safeAcc >= 60 ? safeWeight * 2 : 1;
+    metricsCache.skillPoints[skill] = Math.min(
+      1000000,
+      (Number(metricsCache.skillPoints[skill]) || 0) + pointInc
+    );
+
+    if (countDaily) {
+      applyDailyStudyActivityMutation();
+      dirtyKeys.push('dm_user_streak');
+    }
+
+    safeSetLocalStorage('dm_skill_telemetry', JSON.stringify(metricsCache.skillTelemetry));
     safeSetLocalStorage('dm_skill_points', JSON.stringify(metricsCache.skillPoints));
-    scheduleLocalPersist(['dm_user_streak', 'dm_skill_points']);
+    scheduleLocalPersist(dirtyKeys);
     scheduleCloudSync();
+
+    const summary = buildEvidenceSkillProgressSummary(
+      metricsCache.skillTelemetry,
+      metricsCache.learningProfile
+    );
     dispatchMetricEvent('skillActivityUpdated', {
       skill,
       skillPoints: { ...metricsCache.skillPoints },
+      skillProgress: summary,
     });
-    return { ...metricsCache.skillPoints };
+    dispatchMetricEvent('skillProgressUpdated', {
+      skill,
+      skillProgress: summary,
+    });
+    return summary;
   } catch (err) {
-    console.warn('Error registrando actividad de habilidad:', err);
+    console.warn('Error registrando evidencia de habilidad:', err);
     return null;
   }
+};
+
+export const recordSkillActivity = async (skill, points = 1) => {
+  if (!VALID_SKILLS.includes(skill) || isTelemetryRecordingPaused()) return null;
+  const fallbackAcc = Math.max(60, Math.min(95, Math.round(65 + (Number(points) || 1) * 3)));
+  return recordSkillEvidence(skill, { accuracyPct: fallbackAcc, weight: 1, countDaily: true });
 };
 
 const computeStreakSummaryObject = (dailyTarget = DAILY_TARGET_DEFAULT) => {
@@ -1559,141 +1996,74 @@ export const getStreakSummarySync = (dailyTarget = DAILY_TARGET_DEFAULT) => {
   };
 };
 
-const buildSkillProgressObject = (skillPoints, studiedCardsCount, totalUniqueCardsCount, completedModulesCount) => {
-  const sp = Number(skillPoints?.speaking) || 0;
-  const li = Number(skillPoints?.listening) || 0;
-  const wr = Number(skillPoints?.writing) || 0;
-  const re = Number(skillPoints?.reading) || 0;
+const buildSkillProgressObject = (skillTelemetry, learningProfile = null) =>
+  buildEvidenceSkillProgressSummary(skillTelemetry, learningProfile);
 
-  const vocabRatio =
-    totalUniqueCardsCount > 0 ? Math.min(1, (Number(studiedCardsCount) || 0) / totalUniqueCardsCount) : 0;
-
-  const speakingPct = Math.min(100, Math.round((sp / 100) * 100));
-  const listeningPct = Math.min(100, Math.round((li / 120) * 100));
-  const writingPct = Math.min(100, Math.round(((wr + (Number(completedModulesCount) || 0) * 8) / 100) * 100));
-  const readingPct = Math.min(100, Math.round(vocabRatio * 60 + Math.min(40, (re / 80) * 40)));
-
-  const overallA1Percent = Math.round((speakingPct + listeningPct + writingPct + readingPct) / 4);
-
-  return {
-    speaking: {
-      id: 'speaking',
-      label: 'Hablar',
-      percent: speakingPct,
-      points: sp,
-      quickTargetView: 'roleplay',
-    },
-    listening: {
-      id: 'listening',
-      label: 'Escuchar',
-      percent: listeningPct,
-      points: li,
-      quickTargetView: 'driving',
-    },
-    writing: {
-      id: 'writing',
-      label: 'Escribir',
-      percent: writingPct,
-      points: wr,
-      quickTargetView: 'quiz',
-    },
-    reading: {
-      id: 'reading',
-      label: 'Leer',
-      percent: readingPct,
-      points: re,
-      quickTargetView: 'reading',
-    },
-    overallA1Percent,
-  };
-};
-
-export const getSkillProgressSummary = async (studiedCardsCount = 0, totalUniqueCardsCount = 0) => {
+export const getSkillProgressSummary = async () => {
   await ensureMetricsHydrated();
-  return buildSkillProgressObject(
-    metricsCache.skillPoints,
-    Math.max(studiedCardsCount, metricsCache.studiedCards.size),
-    totalUniqueCardsCount,
-    metricsCache.completedModules.size
-  );
+  return buildSkillProgressObject(metricsCache.skillTelemetry, metricsCache.learningProfile);
 };
 
-export const getSkillProgressSummarySync = (studiedCardsCount = 0, totalUniqueCardsCount = 0) => {
+export const getSkillProgressSummarySync = () => {
   if (metricsCache.hydrated) {
-    return buildSkillProgressObject(
-      metricsCache.skillPoints,
-      Math.max(studiedCardsCount, metricsCache.studiedCards.size),
-      totalUniqueCardsCount,
-      metricsCache.completedModules.size
-    );
+    return buildSkillProgressObject(metricsCache.skillTelemetry, metricsCache.learningProfile);
   }
-  let lsSkills = { ...DEFAULT_SKILL_POINTS };
+  let lsTel = null;
   try {
-    const raw = safeGetLocalStorage('dm_skill_points');
-    if (raw) lsSkills = { ...lsSkills, ...JSON.parse(raw) };
+    const raw = safeGetLocalStorage('dm_skill_telemetry');
+    if (raw) lsTel = JSON.parse(raw);
   } catch {
-    // fallback habilidades en cero
+    // fallback telemetría en cero
   }
-  const lsCards = parseInt(safeGetLocalStorage('dm_cards_studied_count') || '0', 10) || 0;
-  const lsMods = parseInt(safeGetLocalStorage('dm_completed_modules_count') || '0', 10) || 0;
-  return buildSkillProgressObject(
-    lsSkills,
-    Math.max(studiedCardsCount, lsCards),
-    totalUniqueCardsCount,
-    lsMods
-  );
+  const lsProfile = parseLearningProfile(safeGetLocalStorage('dm_user_learning_profile'));
+  return buildSkillProgressObject(lsTel, lsProfile);
 };
 
-/**
- * Limpia cachés locales de métricas y progreso de usuario al cerrar sesión o cambiar de cuenta (A-2).
- */
-export const resetLocalUserCaches = async () => {
-  if (localPersistTimer) {
-    clearTimeout(localPersistTimer);
-    localPersistTimer = null;
-  }
-  if (cloudSyncTimer) {
-    clearTimeout(cloudSyncTimer);
-    cloudSyncTimer = null;
-  }
-  pendingLocalKeys.clear();
-  hydrationPromise = null;
+const TELEMETRY_LS_KEYS = [
+  'dm_study_streak',
+  'dm_last_study_date',
+  'dm_study_dates',
+  'dm_today_actions',
+  'dm_cards_studied_count',
+  'dm_cards_mastered_count',
+  'dm_cards_studied_migrated',
+  'dm_completed_modules_count',
+  'dm_goethe_scores',
+  'dm_skill_points',
+  'dm_skill_telemetry',
+  'dm_telemetry_version',
+  'dm_telemetry_reset_at',
+  'deutschmeister_unlocked',
+  'dm_last_activity',
+  'dm_oral_immersion_v1',
+  'dm_skill_pyramid_state',
+  'dm_quiz_streak',
+  'dm_quiz_best_streak',
+  'dm_driving_progress_v1',
+];
 
-  metricsCache.hydrated = false;
-  metricsCache.streak = 0;
-  metricsCache.lastStudyDate = null;
-  metricsCache.studyDates = new Set();
-  metricsCache.todayActionsDate = null;
-  metricsCache.todayActionsCount = 0;
-  metricsCache.studiedCards = new Set();
-  metricsCache.completedModules = new Set();
-  metricsCache.goetheScores = {};
-  metricsCache.skillPoints = { ...DEFAULT_SKILL_POINTS };
-  metricsCache.learningProfile = null;
-  metricsCache.learningMethod = DEFAULT_LEARNING_METHOD;
-  metricsCache.skillPyramidState = null;
-  metricsCache.oralImmersionState = null;
+const TELEMETRY_LF_KEYS = [
+  'dm_cards_studied',
+  'dm_cards_mastered',
+  'dm_completed_modules',
+  'dm_goethe_scores',
+  'dm_user_streak',
+  'dm_last_study_date',
+  'dm_study_dates',
+  'dm_today_actions',
+  'dm_skill_points',
+  'dm_skill_telemetry',
+  'dm_telemetry_version',
+  'dm_telemetry_reset_at',
+  'dm_oral_immersion_v1',
+  'dm_skill_pyramid_state',
+  'dm_driving_progress_v1',
+];
 
-  const lsKeys = [
-    'dm_study_streak',
-    'dm_last_study_date',
-    'dm_study_dates',
-    'dm_today_actions',
-    'dm_cards_studied_count',
-    'dm_cards_studied_migrated',
-    'dm_completed_modules_count',
-    'dm_goethe_scores',
-    'dm_skill_points',
-    'deutschmeister_unlocked',
-    'dm_last_activity',
-    'dm_user_learning_profile',
-    'dm_learning_method',
-    'dm_skill_pyramid_state',
-    'dm_oral_immersion_v1',
-    'dm_quiz_streak',
-    'dm_quiz_best_streak',
-    'dm_driving_progress_v1',
-  ];
+const clearLocalTelemetryKeys = async ({ includeProfileAndMethod = false } = {}) => {
+  const lsKeys = includeProfileAndMethod
+    ? [...TELEMETRY_LS_KEYS, 'dm_user_learning_profile', 'dm_learning_method']
+    : TELEMETRY_LS_KEYS;
   try {
     if (typeof localStorage !== 'undefined') {
       for (const k of lsKeys) {
@@ -1710,38 +2080,176 @@ export const resetLocalUserCaches = async () => {
     // Ignorar error de localStorage
   }
 
-  const lfKeys = [
-    'dm_cards_studied',
-    'dm_completed_modules',
-    'dm_goethe_scores',
-    'dm_user_streak',
-    'dm_last_study_date',
-    'dm_study_dates',
-    'dm_today_actions',
-    'dm_skill_points',
-    'dm_user_learning_profile',
-    'dm_learning_method',
-    'dm_skill_pyramid_state',
-    'dm_oral_immersion_v1',
-    'dm_driving_progress_v1',
-  ];
+  const lfKeys = includeProfileAndMethod
+    ? [...TELEMETRY_LF_KEYS, 'dm_user_learning_profile', 'dm_learning_method']
+    : TELEMETRY_LF_KEYS;
   try {
-    await Promise.all([
-      ...lfKeys.map((k) => localforage.removeItem(k).catch(() => {})),
-      clearPresentationPdfCache().catch(() => {}),
-    ]);
+    await Promise.all(lfKeys.map((k) => localforage.removeItem(k).catch(() => {})));
   } catch {
     // Ignorar error de IndexedDB
   }
+};
+
+/**
+ * Limpia cachés locales de métricas y progreso de usuario al cerrar sesión o cambiar de cuenta (A-2).
+ */
+export const resetLocalUserCaches = async () => {
+  if (localPersistTimer) {
+    clearTimeout(localPersistTimer);
+    localPersistTimer = null;
+  }
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+  pendingLocalKeys.clear();
+  await Promise.allSettled([localPersistQueue, cloudSyncQueue]);
+  hydrationPromise = null;
+
+  metricsCache.hydrated = false;
+  metricsCache.telemetryVersion = 1;
+  metricsCache.telemetryResetAt = 0;
+  metricsCache.streak = 0;
+  metricsCache.lastStudyDate = null;
+  metricsCache.studyDates = new Set();
+  metricsCache.todayActionsDate = null;
+  metricsCache.todayActionsCount = 0;
+  metricsCache.studiedCards = new Set();
+  metricsCache.masteredCards = new Set();
+  metricsCache.completedModules = new Set();
+  metricsCache.goetheScores = {};
+  metricsCache.skillPoints = { ...DEFAULT_SKILL_POINTS };
+  metricsCache.skillTelemetry = normalizeSkillTelemetry(DEFAULT_SKILL_TELEMETRY);
+  metricsCache.learningProfile = null;
+  metricsCache.learningMethod = DEFAULT_LEARNING_METHOD;
+  metricsCache.skillPyramidState = null;
+  metricsCache.oralImmersionState = null;
+
+  await clearLocalTelemetryKeys({ includeProfileAndMethod: true });
+  await clearPresentationPdfCache().catch(() => {});
 
   dispatchMetricEvent('cardStudiedUpdated', { count: 0 });
+  dispatchMetricEvent('cardsMasteredUpdated', { count: 0 });
   dispatchMetricEvent('moduleCompletedUpdated', { count: 0 });
   dispatchMetricEvent('skillActivityUpdated', { skillPoints: { ...DEFAULT_SKILL_POINTS } });
-  dispatchMetricEvent('studyActivityUpdated', { streak: 0 });
+  dispatchMetricEvent('skillProgressUpdated', { telemetryVersion: 1 });
+  dispatchMetricEvent('studyActivityUpdated', { streak: 0, todayActions: 0 });
   dispatchMetricEvent('learningProfileUpdated', { learningProfile: null });
   dispatchMetricEvent('learningMethodUpdated', { learningMethod: DEFAULT_LEARNING_METHOD });
   dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: null });
-  dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: normalizeOralImmersionState(DEFAULT_ORAL_IMMERSION_STATE) });
+  dispatchMetricEvent('oralImmersionUpdated', {
+    oralImmersionState: normalizeOralImmersionState(DEFAULT_ORAL_IMMERSION_STATE),
+  });
+};
+
+/**
+ * Purga y reinicializa limpiamente las métricas contaminadas de QA con lápida v2.
+ * Estrictamente deshabilitado fuera de `import.meta.env.DEV`.
+ */
+export const resetDevTelemetryClean = async (uid) => {
+  if (!isDevEnv()) {
+    return { ok: false, reason: 'not_dev' };
+  }
+  if (localPersistTimer) {
+    clearTimeout(localPersistTimer);
+    localPersistTimer = null;
+  }
+  if (cloudSyncTimer) {
+    clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+  }
+  pendingLocalKeys.clear();
+  await Promise.allSettled([localPersistQueue, cloudSyncQueue]);
+
+  const resetAt = Date.now();
+  const cleanPyramid = normalizeSkillPyramidState({ ...DEFAULT_SKILL_PYRAMID_STATE, updatedAt: resetAt });
+  const cleanOral = normalizeOralImmersionState({ ...DEFAULT_ORAL_IMMERSION_STATE, updatedAt: resetAt });
+  const cleanSkillTel = normalizeSkillTelemetry(DEFAULT_SKILL_TELEMETRY);
+
+  metricsCache.hydrated = true;
+  metricsCache.telemetryVersion = TELEMETRY_VERSION_CURRENT;
+  metricsCache.telemetryResetAt = resetAt;
+  metricsCache.streak = 0;
+  metricsCache.lastStudyDate = null;
+  metricsCache.studyDates = new Set();
+  metricsCache.todayActionsDate = getLocalDateString();
+  metricsCache.todayActionsCount = 0;
+  metricsCache.studiedCards = new Set();
+  metricsCache.masteredCards = new Set();
+  metricsCache.completedModules = new Set();
+  metricsCache.goetheScores = {};
+  metricsCache.skillPoints = { ...DEFAULT_SKILL_POINTS };
+  metricsCache.skillTelemetry = cleanSkillTel;
+  metricsCache.skillPyramidState = cleanPyramid;
+  metricsCache.oralImmersionState = cleanOral;
+
+  await clearLocalTelemetryKeys({ includeProfileAndMethod: false });
+  safeRemoveLocalStorage('dm_mission_notes_v1');
+  safeSetLocalStorage('dm_telemetry_version', String(TELEMETRY_VERSION_CURRENT));
+  safeSetLocalStorage('dm_telemetry_reset_at', String(resetAt));
+  safeSetLocalStorage('dm_cards_studied_migrated', 'true');
+  safeSetLocalStorage('dm_skill_telemetry', JSON.stringify(cleanSkillTel));
+  safeSetLocalStorage('dm_skill_points', JSON.stringify(DEFAULT_SKILL_POINTS));
+  safeSetLocalStorage('dm_skill_pyramid_state', serializeSkillPyramidState(cleanPyramid));
+  safeSetLocalStorage('dm_oral_immersion_v1', serializeOralImmersionState(cleanOral));
+
+  await Promise.all([
+    localforage.setItem('dm_telemetry_version', TELEMETRY_VERSION_CURRENT).catch(() => {}),
+    localforage.setItem('dm_telemetry_reset_at', resetAt).catch(() => {}),
+    localforage.setItem('dm_skill_telemetry', cleanSkillTel).catch(() => {}),
+    localforage.setItem('dm_skill_pyramid_state', cleanPyramid).catch(() => {}),
+    localforage.setItem('dm_oral_immersion_v1', cleanOral).catch(() => {}),
+  ]);
+
+  let cloudResetOk = false;
+  let cloudError = null;
+  const targetUid = uid || auth?.currentUser?.uid;
+  if (isApprovedCloudUser(targetUid) && db) {
+    cloudSyncQueue = cloudSyncQueue.then(async () => {
+      const progressRef = doc(db, 'artifacts', appId, 'users', targetUid, 'pedagogy', 'progress');
+      const tombstonePayload = {
+        telemetryVersion: TELEMETRY_VERSION_CURRENT,
+        telemetryResetAt: resetAt,
+        studyStreak: 0,
+        lastStudyDate: null,
+        studyDates: [],
+        todayActionsDate: getLocalDateString(),
+        todayActionsCount: 0,
+        studiedCards: [],
+        masteredCards: [],
+        completedModules: [],
+        goetheScores: {},
+        skillPoints: { ...DEFAULT_SKILL_POINTS },
+        skillTelemetry: cleanSkillTel,
+        skillPyramidState: cleanPyramid,
+        oralImmersionState: cleanOral,
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(progressRef, tombstonePayload, { merge: true });
+      cloudResetOk = true;
+    }).catch((err) => {
+      cloudError = err?.message || String(err);
+    });
+    await cloudSyncQueue;
+  }
+
+  dispatchMetricEvent('cardStudiedUpdated', { count: 0 });
+  dispatchMetricEvent('cardsMasteredUpdated', { count: 0 });
+  dispatchMetricEvent('moduleCompletedUpdated', { count: 0 });
+  dispatchMetricEvent('goetheScoreUpdated', { scores: {} });
+  dispatchMetricEvent('skillActivityUpdated', { skillPoints: { ...DEFAULT_SKILL_POINTS } });
+  dispatchMetricEvent('skillProgressUpdated', { telemetryVersion: TELEMETRY_VERSION_CURRENT });
+  dispatchMetricEvent('studyActivityUpdated', { streak: 0, todayActions: 0 });
+  dispatchMetricEvent('skillPyramidUpdated', { skillPyramidState: cleanPyramid });
+  dispatchMetricEvent('oralImmersionUpdated', { oralImmersionState: cleanOral });
+
+  return {
+    ok: !cloudError,
+    resetAt,
+    cloudResetOk,
+    cloudError,
+    telemetryVersion: TELEMETRY_VERSION_CURRENT,
+  };
 };
 
 
