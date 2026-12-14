@@ -3,6 +3,11 @@ import { Loader2, Volume2, Bot, Mic, Sparkles, Check, Film } from 'lucide-react'
 import { getSafeId, recordCardMastered, recordSkillEvidence, splitGermanTitle, splitParentheticalText } from '../utils/helpers';
 import { playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import {
+  buildFlashcardPronunciationMeta,
+  matchesExpectedSpeech,
+  selectBestSpeechMatch,
+} from '../utils/nativeSpeechController';
 import { functions } from '../config/firebase';
 import { httpsCallable } from 'firebase/functions';
 import localforage from 'localforage';
@@ -146,6 +151,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   } = useSpeechRecognition();
   const [pronunciationStatus, setPronunciationStatus] = useState(null); // 'listening', 'success', 'error'
   const [recognizedText, setRecognizedText] = useState("");
+  const [micAttemptCardDe, setMicAttemptCardDe] = useState(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [localMediaUrl, setLocalMediaUrl] = useState(null);
   const [localMediaType, setLocalMediaType] = useState(null);
@@ -169,6 +175,9 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
     setImgLoadFailed(false);
     setIsRegenerating(false);
     setRegenType(null);
+    setPronunciationStatus(null);
+    setRecognizedText("");
+    setMicAttemptCardDe(null);
   }
 
   useEffect(() => {
@@ -353,6 +362,15 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   const effectivePronunciationStatus =
     !isListening && pronunciationStatus === 'listening' ? null : pronunciationStatus;
 
+  const pronunciationMeta = buildFlashcardPronunciationMeta(wordObj, deMainTitle);
+  const visibleMicError =
+    !isListening &&
+    liveMicError &&
+    micAttemptCardDe === wordObj?.de &&
+    !effectivePronunciationStatus
+      ? liveMicError
+      : null;
+
   const handlePronunciation = (e) => {
     e.stopPropagation();
     if (effectivePronunciationStatus === 'listening' || isListening) {
@@ -361,22 +379,20 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
     }
 
     stopCurrentAudio();
+    setMicAttemptCardDe(wordObj?.de || null);
     setPronunciationStatus('listening');
     setRecognizedText("");
     if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
 
-    const expectedBase = (deMainTitle || wordObj.de || "").split("/")[0].replace(/[|]/g, "").trim();
-    const expectedNoArticle = expectedBase.replace(/^(der|die|das|ein|eine)\s+/i, "").trim();
-    const expectedTargets = [
-      expectedBase,
-      expectedNoArticle,
-      wordObj.plural && wordObj.plural !== "-" ? wordObj.plural : null,
-    ].filter(Boolean);
+    startListening((transcript, alternatives = []) => {
+      const allCandidates = Array.from(
+        new Set([transcript, ...(Array.isArray(alternatives) ? alternatives : [])].filter(Boolean))
+      );
+      const bestCandidate = selectBestSpeechMatch(allCandidates, pronunciationMeta.expectedTargets) || transcript;
 
-    startListening((transcript) => {
       // Normalización de cadenas (minúsculas y sin puntuación)
-      let cleanSpoken = transcript.toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, "").trim();
-      const baseGermanTarget = (deMainTitle || wordObj.de || "").split("/")[0].replace(/[|]/g, "").trim();
+      let cleanSpoken = bestCandidate.toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, "").trim();
+      const baseGermanTarget = pronunciationMeta.rawBase;
       const cleanSingular = baseGermanTarget.toLowerCase().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, "").trim();
       const cleanSingularWithoutArticle = cleanSingular.replace(/^(der|die|das|ein|eine)\s+/i, "").trim();
       const cleanPlural = (wordObj.plural && wordObj.plural !== "-") 
@@ -400,10 +416,14 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
       }
 
       let isSuccessSingular = (
+        matchesExpectedSpeech(allCandidates, pronunciationMeta.singularTargets) ||
         cleanSpoken === cleanSingular ||
         (cleanSingularWithoutArticle.length > 1 && cleanSpoken === cleanSingularWithoutArticle)
       );
-      let isSuccessPlural = (cleanPlural && cleanSpoken === cleanPlural);
+      let isSuccessPlural = Boolean(
+        cleanPlural &&
+          (matchesExpectedSpeech(allCandidates, wordObj.plural) || cleanSpoken === cleanPlural)
+      );
 
       // Lógica especial para letras del alfabeto (longitud 1)
       if (!isSuccessSingular && cleanSingular.length === 1) {
@@ -462,16 +482,21 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
       } else {
         recordSkillEvidence('speaking', { accuracyPct: 35, weight: 1, countDaily: false }).catch(() => {});
         setPronunciationStatus('error');
-        setRecognizedText(transcript); // Para mostrar el badge de qué escuchó
+        setRecognizedText(bestCandidate); // Para mostrar el badge de qué escuchó
       }
 
       feedbackTimeoutRef.current = setTimeout(() => {
         setPronunciationStatus(null);
       }, 4000);
     }, {
-      expectedText: expectedTargets,
+      expectedText: pronunciationMeta.expectedTargets,
       autoStopOnMatch: true,
-      silenceTimeoutMs: 1100,
+      shortWordMode: pronunciationMeta.isShortWord,
+      maxResults: 5,
+      maxAlternatives: 5,
+      silenceTimeoutMs: pronunciationMeta.isShortWord ? 900 : 1100,
+      maxDurationMs: pronunciationMeta.isShortWord ? 6000 : 11000,
+      emptyErrorMessage: pronunciationMeta.emptyFallbackError,
     });
   };
 
@@ -632,11 +657,11 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                 {effectivePronunciationStatus === 'listening' && (
                   <div
                     aria-live="polite"
-                    className="mt-0.5 mb-1.5 bg-rose-50 text-rose-700 text-[10px] md:text-xs px-2.5 py-0.5 rounded-full border border-rose-200 shadow-xs flex items-center gap-1.5 max-w-[92%] font-semibold"
+                    className="mt-0.5 mb-1.5 bg-rose-50 text-rose-700 text-[10px] md:text-xs px-2.5 py-0.5 rounded-full border border-rose-200 shadow-xs flex items-center gap-1.5 max-w-[94%] font-semibold"
                   >
                     <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
                     <span className="truncate">
-                      {liveMicTranscript ? `„${liveMicTranscript}“` : 'Escuchando… di la palabra'}
+                      {liveMicTranscript ? `„${liveMicTranscript}“` : pronunciationMeta.listeningHint}
                     </span>
                   </div>
                 )}
@@ -649,12 +674,12 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                 )}
 
                 {/* Badge de Aviso/Error del Micrófono (sin silencio fantasma) */}
-                {!isListening && liveMicError && !effectivePronunciationStatus && (
+                {visibleMicError && (
                   <div
                     aria-live="polite"
-                    className="mt-0.5 mb-1.5 bg-amber-50 text-amber-800 text-[9px] md:text-xs px-2.5 py-0.5 rounded border border-amber-200 shadow-xs max-w-[92%] break-words font-medium"
+                    className="mt-0.5 mb-1.5 bg-amber-50 text-amber-800 text-[9px] md:text-[11px] leading-snug px-2.5 py-1 rounded-lg border border-amber-200 shadow-xs max-w-[94%] break-words font-medium"
                   >
-                    {liveMicError}
+                    {visibleMicError}
                   </div>
                 )}
  

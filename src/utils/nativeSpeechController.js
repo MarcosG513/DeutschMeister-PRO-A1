@@ -1,12 +1,71 @@
 const DEFAULT_MAX_DURATION_MS = 13500;
+const DEFAULT_SHORT_WORD_MAX_DURATION_MS = 6000;
 const DEFAULT_SHORT_SILENCE_MS = 1100;
 const DEFAULT_LONG_SILENCE_MS = 1900;
 const DEFAULT_END_OF_SPEECH_GRACE_MS = 320;
 const DEFAULT_MANUAL_STOP_EMPTY_GRACE_MS = 350;
-const DEFAULT_AUTO_MATCH_DELAY_MS = 300;
+const DEFAULT_AUTO_MATCH_DELAY_MS = 280;
 const DEFAULT_COOLDOWN_MS = 250;
 const DEFAULT_RETRY_DELAY_MS = 300;
 const DEFAULT_PREMATURE_STOP_MS = 450;
+const DEFAULT_MAX_RESULTS = 5;
+
+const GERMAN_SHORT_WORD_EQUIVALENTS = {
+  mai: ['mai', 'may', 'maie'],
+  uhr: ['uhr', 'ur'],
+  mehr: ['mehr', 'meer'],
+  meer: ['meer', 'mehr'],
+  eis: ['eis', 'ice'],
+  tag: ['tag', 'tak'],
+  alt: ['alt', 'ald'],
+  rot: ['rot', 'rod', 'roth'],
+  bus: ['bus', 'buss'],
+  zug: ['zug', 'zuk'],
+  hut: ['hut', 'hud'],
+  ohr: ['ohr', 'or'],
+  see: ['see', 'se'],
+  tee: ['tee', 'te'],
+  ei: ['ei', 'ai', 'ey'],
+  ja: ['ja', 'ya'],
+  neu: ['neu', 'noy'],
+  viel: ['viel', 'fiel'],
+  fiel: ['fiel', 'viel'],
+  mal: ['mal', 'mahl'],
+  mahl: ['mahl', 'mal'],
+  rat: ['rat', 'rad'],
+  rad: ['rad', 'rat'],
+  lied: ['lied', 'lid'],
+  tot: ['tot', 'tod'],
+  tod: ['tod', 'tot'],
+  saal: ['saal', 'sal'],
+  wal: ['wal', 'wahl'],
+  wahl: ['wahl', 'wal'],
+  tor: ['tor', 'thor'],
+  ton: ['ton', 'thon'],
+  bar: ['bar', 'bahr'],
+  kalt: ['kalt', 'kald'],
+  gut: ['gut', 'gud'],
+  bad: ['bad', 'bat'],
+  bett: ['bett', 'bet'],
+  ort: ['ort', 'ord'],
+  weg: ['weg', 'wek'],
+  art: ['art', 'ard'],
+  seid: ['seid', 'seit'],
+  seit: ['seit', 'seid'],
+  null: ['null', '0'],
+  eins: ['eins', '1'],
+  zwei: ['zwei', '2', 'zwo'],
+  drei: ['drei', '3'],
+  vier: ['vier', '4'],
+  fuenf: ['fuenf', '5'],
+  sechs: ['sechs', '6'],
+  sieben: ['sieben', '7'],
+  acht: ['acht', '8'],
+  neun: ['neun', '9'],
+  zehn: ['zehn', '10'],
+  elf: ['elf', '11'],
+  zwoelf: ['zwoelf', '12'],
+};
 
 let lastNativeStopAt = 0;
 
@@ -37,23 +96,208 @@ export function normalizeComparableSpeech(text = '') {
     .trim();
 }
 
-export function matchesExpectedSpeech(spokenText, expectedText) {
-  const cleanSpoken = normalizeComparableSpeech(spokenText);
-  if (!cleanSpoken || !expectedText) return false;
-  const rawList = Array.isArray(expectedText) ? expectedText : [expectedText];
-  const candidates = [];
+export function normalizeGermanPhoneticKey(text = '') {
+  return normalizeComparableSpeech(text)
+    .replace(/ß/g, 'ss')
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue');
+}
 
-  for (const item of rawList) {
-    const clean = normalizeComparableSpeech(item);
-    if (!clean) continue;
-    candidates.push(clean);
-    const withoutArticle = clean.replace(/^(der|die|das|ein|eine)\s+/i, '').trim();
-    if (withoutArticle && withoutArticle !== clean) {
-      candidates.push(withoutArticle);
+function stripLeadingGermanArticle(normalized = '') {
+  return String(normalized || '').replace(/^(der|die|das|ein|eine)\s+/i, '').trim();
+}
+
+function expandShortWordVariants(target) {
+  const clean = normalizeComparableSpeech(target);
+  if (!clean) return { exact: [], phonetic: [] };
+
+  const exactSet = new Set([clean]);
+  const phoneticSet = new Set([normalizeGermanPhoneticKey(clean)]);
+
+  const articleMatch = clean.match(/^(der|die|das|ein|eine)\s+(.+)$/i);
+  const article = articleMatch ? articleMatch[1].toLowerCase() : null;
+  const bare = articleMatch ? articleMatch[2].trim() : clean;
+
+  if (bare && bare !== clean) {
+    exactSet.add(bare);
+    phoneticSet.add(normalizeGermanPhoneticKey(bare));
+  }
+
+  // Forma repetida para monosílabos ("Mai Mai")
+  if (bare && !bare.includes(' ') && bare.length <= 4) {
+    exactSet.add(`${bare} ${bare}`);
+    phoneticSet.add(`${normalizeGermanPhoneticKey(bare)} ${normalizeGermanPhoneticKey(bare)}`);
+  }
+
+  const barePhonetic = normalizeGermanPhoneticKey(bare);
+  const equivs = GERMAN_SHORT_WORD_EQUIVALENTS[barePhonetic];
+  if (Array.isArray(equivs)) {
+    for (const eq of equivs) {
+      const eqPhon = normalizeGermanPhoneticKey(eq);
+      phoneticSet.add(eqPhon);
+      if (article) {
+        phoneticSet.add(`${article} ${eqPhon}`);
+      }
+      if (!eqPhon.includes(' ') && eqPhon.length <= 4) {
+        phoneticSet.add(`${eqPhon} ${eqPhon}`);
+      }
     }
   }
 
-  return candidates.some((target) => target === cleanSpoken);
+  return {
+    exact: Array.from(exactSet),
+    phonetic: Array.from(phoneticSet),
+  };
+}
+
+function buildExpectedVariantSets(expectedText) {
+  const exact = new Set();
+  const phonetic = new Set();
+  if (!expectedText) return { exact, phonetic };
+
+  const rawList = Array.isArray(expectedText) ? expectedText : [expectedText];
+  for (const item of rawList) {
+    const expanded = expandShortWordVariants(item);
+    for (const ex of expanded.exact) exact.add(ex);
+    for (const ph of expanded.phonetic) phonetic.add(ph);
+  }
+  return { exact, phonetic };
+}
+
+export function isShortWordTarget(expectedText) {
+  if (!expectedText) return false;
+  const primary = Array.isArray(expectedText) ? expectedText[0] : expectedText;
+  const clean = stripLeadingGermanArticle(normalizeComparableSpeech(primary));
+  if (!clean) return false;
+  const words = clean.split(/\s+/).filter(Boolean);
+  return words.length === 1 && words[0].length <= 4;
+}
+
+export function inferArticleForWordObj(wordObj, baseWord = '') {
+  const cleanDe = String(baseWord || wordObj?.de || '')
+    .split('/')[0]
+    .replace(/[|]/g, '')
+    .trim();
+  const explicit = cleanDe.match(/^(der|die|das)\s+/i);
+  if (explicit) return explicit[1].toLowerCase();
+
+  const typeStr = String(wordObj?.type || '');
+  if (/\(masc\)|masculin|maskulin/i.test(typeStr)) return 'der';
+  if (/\(fem\)|femenin|feminin/i.test(typeStr)) return 'die';
+  if (/\(neut\)|neutr/i.test(typeStr)) return 'das';
+
+  const example = String(wordObj?.exampleSentenceDe || '').trim();
+  const bare = stripLeadingGermanArticle(normalizeComparableSpeech(cleanDe));
+  if (example && bare) {
+    const escaped = bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const exMatch = example.match(new RegExp(`^(der|die|das)\\s+${escaped}\\b`, 'i'));
+    if (exMatch) return exMatch[1].toLowerCase();
+  }
+  return null;
+}
+
+export function buildFlashcardPronunciationMeta(wordObj, deMainTitle = '') {
+  const rawBase = String(deMainTitle || wordObj?.de || '')
+    .split('/')[0]
+    .replace(/[|]/g, '')
+    .trim();
+  const explicitArticle = rawBase.match(/^(der|die|das)\s+(.+)$/i);
+  const bareWord = explicitArticle ? explicitArticle[2].trim() : rawBase;
+  const inferredArticle = explicitArticle
+    ? explicitArticle[1].toLowerCase()
+    : inferArticleForWordObj(wordObj, rawBase);
+  const withArticle = inferredArticle && bareWord ? `${inferredArticle} ${bareWord}` : null;
+
+  const cleanBare = normalizeComparableSpeech(bareWord);
+  const bareWords = cleanBare.split(/\s+/).filter(Boolean);
+  const isShortWord = bareWords.length === 1 && bareWords[0].length <= 4;
+
+  const pluralClean =
+    wordObj?.plural && wordObj.plural !== '-' ? String(wordObj.plural).trim() : null;
+
+  const singularTargets = Array.from(
+    new Set(
+      [
+        rawBase,
+        bareWord,
+        withArticle,
+        isShortWord && bareWord ? `${bareWord} ${bareWord}` : null,
+      ].filter(Boolean)
+    )
+  );
+
+  const expectedTargets = Array.from(
+    new Set([...singularTargets, pluralClean].filter(Boolean))
+  );
+
+  const displayShort = bareWord || rawBase;
+  let listeningHint = 'Escuchando… di la palabra';
+  if (isShortWord && withArticle) {
+    listeningHint = `Escuchando… di «${displayShort}» o «${withArticle}»`;
+  } else if (isShortWord && displayShort) {
+    listeningHint = `Escuchando… di «${displayShort}»`;
+  }
+
+  let emptyFallbackError = `No se captó voz para «${displayShort || 'la palabra'}». Acércate al micrófono e intenta de nuevo.`;
+  if (isShortWord && withArticle) {
+    emptyFallbackError = `No se captó «${displayShort}». Al ser muy corta, prueba diciendo «${withArticle}» o más cerca del micrófono.`;
+  } else if (isShortWord && displayShort) {
+    emptyFallbackError = `No se captó «${displayShort}». Al ser muy corta, prueba diciendo «${displayShort}, ${displayShort}» o más cerca del micrófono.`;
+  }
+
+  return {
+    rawBase,
+    bareWord,
+    withArticle,
+    isShortWord,
+    singularTargets,
+    expectedTargets,
+    listeningHint,
+    emptyFallbackError,
+  };
+}
+
+export function selectBestSpeechMatch(alternatives, expectedText = null) {
+  const list = (Array.isArray(alternatives) ? alternatives : [alternatives])
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean);
+  if (list.length === 0) return '';
+  if (!expectedText) return list[0];
+
+  const { exact, phonetic } = buildExpectedVariantSets(expectedText);
+
+  for (const candidate of list) {
+    const clean = normalizeComparableSpeech(candidate);
+    if (exact.has(clean)) {
+      return candidate;
+    }
+  }
+
+  for (const candidate of list) {
+    const phon = normalizeGermanPhoneticKey(candidate);
+    if (phonetic.has(phon)) {
+      return candidate;
+    }
+  }
+
+  return list[0];
+}
+
+export function matchesExpectedSpeech(spokenOrAlternatives, expectedText) {
+  if (!expectedText) return false;
+  const list = (Array.isArray(spokenOrAlternatives) ? spokenOrAlternatives : [spokenOrAlternatives])
+    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+    .filter(Boolean);
+  if (list.length === 0) return false;
+
+  const { exact, phonetic } = buildExpectedVariantSets(expectedText);
+  return list.some((candidate) => {
+    const clean = normalizeComparableSpeech(candidate);
+    if (exact.has(clean)) return true;
+    const phon = normalizeGermanPhoneticKey(candidate);
+    return phonetic.has(phon);
+  });
 }
 
 export function resolveAdaptiveSilenceMs(normalizedText, explicitMs = null) {
@@ -69,10 +313,10 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function mapNativeSpeechErrorMessage(err) {
+function mapNativeSpeechErrorMessage(err, emptyErrorMessage = null) {
   const raw = String(err?.message ?? err ?? '').trim();
   if (raw === '0' || /no match|no speech input|didn't understand/i.test(raw)) {
-    return 'No se escuchó voz en alemán con claridad. Intenta de nuevo.';
+    return emptyErrorMessage || 'No se escuchó voz en alemán con claridad. Intenta de nuevo.';
   }
   if (/permission/i.test(raw)) {
     return 'Permiso de micrófono denegado por el usuario.';
@@ -133,12 +377,12 @@ function removeListenerNonBlocking(handle) {
 
 /**
  * Controlador de sesión nativa `popup: false` para Android/iOS:
+ * - Usa `maxResults: 5` y selecciona la mejor alternativa contra `expectedText` (incl. fonética de cortas).
+ * - En `shortWordMode` (palabras de <= 4 letras), usa `partialResults: false` + `popup: false`
+ *   para desactivar `DICTATION_MODE` en SpeechRecognition.java:170 y recibir directamente `onResults`
+ *   completo con propagación inmediata de errores (`ERROR_NO_MATCH` / `ERROR_SPEECH_TIMEOUT`).
  * - Nunca bloquea en `plugin.stop()` (workaround de bug en plugin Capacitor v7.0.1).
- * - Libera foco de audio TTS (`stopAudio`), aplica cooldown anti-colisión y verifica `isListening()`.
- * - Ignora parciales repetidos idénticos al programar el temporizador de silencio.
- * - Soporta cierre rápido (`~300 ms`) cuando coincide con `expectedText` (`autoStopOnMatch`).
- * - Realiza 1 reintento limpio si el reconocedor está ocupado o se corta prematuramente (< 450 ms) sin audio.
- * - Entrega inmediata del texto capturado al pulsar Detener, o espera breve (350 ms) si aún está vacío.
+ * - Libera foco de audio TTS (`stopAudio`), aplica cooldown anti-colisión y realiza 1 reintento anti-ocupado.
  */
 export async function startNativeSpeechSession({
   plugin,
@@ -151,9 +395,23 @@ export async function startNativeSpeechSession({
   onStateChange,
 } = {}) {
   const usePopup = options?.popup === true;
+  const expectedText = options?.expectedText ?? null;
+  const autoStopOnMatch = options?.autoStopOnMatch !== false && Boolean(expectedText);
+  const shortWordMode =
+    !usePopup &&
+    (options?.shortWordMode === true ||
+      (options?.shortWordMode !== false && isShortWordTarget(expectedText)));
+
+  const maxResults = Math.max(
+    1,
+    Math.min(10, Number(options?.maxResults) || DEFAULT_MAX_RESULTS)
+  );
+  const defaultMaxDuration = shortWordMode
+    ? DEFAULT_SHORT_WORD_MAX_DURATION_MS
+    : DEFAULT_MAX_DURATION_MS;
   const maxDurationMs = Math.max(
     300,
-    Math.min(25000, Number(options?.maxDurationMs) || DEFAULT_MAX_DURATION_MS)
+    Math.min(25000, Number(options?.maxDurationMs) || defaultMaxDuration)
   );
   const explicitSilenceMs = options?.silenceTimeoutMs ?? options?.silenceAfterSpeechMs ?? null;
   const endOfSpeechGraceMs = Math.max(
@@ -180,11 +438,11 @@ export async function startNativeSpeechSession({
     50,
     Math.min(1500, options?.prematureStopMs !== undefined ? Number(options.prematureStopMs) : DEFAULT_PREMATURE_STOP_MS)
   );
-  const expectedText = options?.expectedText ?? null;
-  const autoStopOnMatch = options?.autoStopOnMatch !== false && Boolean(expectedText);
+  const emptyErrorMessage = options?.emptyErrorMessage || null;
 
   const finalizedRef = { current: false };
   const latestPartialRef = { current: '' };
+  const latestAlternativesRef = { current: [] };
   const lastNormalizedPartialRef = { current: '' };
   const retryCountRef = { current: 0 };
   const manualStopWaitingRef = { current: false };
@@ -238,7 +496,7 @@ export async function startNativeSpeechSession({
   const finalizeSession = ({
     reason = 'auto',
     deliverPartial = true,
-    explicitText = null,
+    explicitMatches = null,
     errorOverride = null,
   } = {}) => {
     if (finalizedRef.current) return;
@@ -246,11 +504,17 @@ export async function startNativeSpeechSession({
     manualStopWaitingRef.current = false;
 
     clearTimers();
-    const finalText = String(explicitText ?? latestPartialRef.current ?? '').trim();
+    const resolvedAlternatives = Array.isArray(explicitMatches)
+      ? explicitMatches.map((m) => String(m || '').trim()).filter(Boolean)
+      : latestAlternativesRef.current;
+    const bestFromAlternatives = selectBestSpeechMatch(resolvedAlternatives, expectedText);
+    const finalText = String(bestFromAlternatives || latestPartialRef.current || '').trim();
 
     detachListeners();
-    if (reason !== 'popup_resolved') {
+    if (reason !== 'popup_resolved' && reason !== 'short_word_resolved') {
       triggerPluginStopNonBlocking(plugin);
+    } else {
+      lastNativeStopAt = Date.now();
     }
 
     onStateChange?.(false);
@@ -259,10 +523,11 @@ export async function startNativeSpeechSession({
 
     if (finalText) {
       onTranscript?.(finalText);
-      onResult?.(finalText);
+      onResult?.(finalText, resolvedAlternatives.length > 0 ? resolvedAlternatives : [finalText]);
     } else {
       onError?.(
         errorOverride ||
+          emptyErrorMessage ||
           'No se escuchó voz en alemán. Intenta acercarte al micrófono y hablar con claridad.'
       );
     }
@@ -293,7 +558,84 @@ export async function startNativeSpeechSession({
     }
   };
 
-  const launchNoPopupAttempt = async () => {
+  /**
+   * MODO PALABRA CORTA (Android `popup: false` + `partialResults: false` + `maxResults: 5`):
+   * Evita DICTATION_MODE=true en SpeechRecognition.java:170 y obtiene el arreglo completo de
+   * `onResults` en la resolución directa de `plugin.start(...)`, con timeout realista (~6 s).
+   */
+  const launchShortWordSingleUtteranceAttempt = async () => {
+    if (finalizedRef.current) return;
+    clearTimers();
+    detachListeners();
+
+    await ensureNativeReadyBeforeStart();
+    if (finalizedRef.current) return;
+
+    attemptStartedAt = Date.now();
+
+    maxDurationTimer = setTimeout(() => {
+      finalizeSession({
+        reason: 'short_word_timeout',
+        deliverPartial: true,
+        errorOverride: emptyErrorMessage,
+      });
+    }, maxDurationMs);
+
+    try {
+      const result = await plugin.start({
+        language,
+        maxResults,
+        partialResults: false,
+        popup: false,
+      });
+
+      if (finalizedRef.current) return;
+      const matches = Array.isArray(result?.matches)
+        ? result.matches.map((m) => String(m || '').trim()).filter(Boolean)
+        : [];
+
+      if (matches.length > 0) {
+        latestAlternativesRef.current = matches;
+        latestPartialRef.current = selectBestSpeechMatch(matches, expectedText);
+        finalizeSession({
+          reason: 'short_word_resolved',
+          deliverPartial: true,
+          explicitMatches: matches,
+        });
+      } else {
+        finalizeSession({
+          reason: 'short_word_empty',
+          deliverPartial: true,
+          errorOverride: emptyErrorMessage,
+        });
+      }
+    } catch (startErr) {
+      if (finalizedRef.current) return;
+      const elapsed = Date.now() - attemptStartedAt;
+      const rawMsg = String(startErr?.message ?? startErr ?? '');
+      const isRetryableBusy = /busy|client|audio/i.test(rawMsg);
+      const isPrematureEmpty = /no match|no speech input|0/i.test(rawMsg) && elapsed < prematureStopMs;
+
+      if ((isRetryableBusy || isPrematureEmpty) && retryCountRef.current < 1) {
+        retryCountRef.current += 1;
+        clearTimers();
+        triggerPluginStopNonBlocking(plugin);
+        await delay(retryDelayMs);
+        if (!finalizedRef.current) {
+          await launchShortWordSingleUtteranceAttempt();
+        }
+        return;
+      }
+
+      finalizeSession({
+        reason: 'short_word_error',
+        deliverPartial: true,
+        errorOverride: mapNativeSpeechErrorMessage(startErr, emptyErrorMessage),
+      });
+    }
+  };
+
+  const launchNoPopupStreamingAttempt = async () => {
     if (finalizedRef.current) return;
     clearTimers();
     detachListeners();
@@ -305,15 +647,18 @@ export async function startNativeSpeechSession({
 
     partialListener = await plugin.addListener('partialResults', (data) => {
       if (finalizedRef.current) return;
-      const candidate = data?.matches?.[0];
-      const text = typeof candidate === 'string' ? candidate.trim() : '';
-      if (!text) return;
+      const matches = Array.isArray(data?.matches)
+        ? data.matches.map((m) => String(m || '').trim()).filter(Boolean)
+        : [];
+      if (matches.length === 0) return;
 
-      const normalized = normalizeComparableSpeech(text);
+      const bestText = selectBestSpeechMatch(matches, expectedText);
+      const normalized = normalizeComparableSpeech(bestText);
       const isSameNormalized = Boolean(normalized) && normalized === lastNormalizedPartialRef.current;
 
-      latestPartialRef.current = text;
-      onTranscript?.(text);
+      latestAlternativesRef.current = matches;
+      latestPartialRef.current = bestText;
+      onTranscript?.(bestText);
 
       // Si el usuario ya había pulsado Detener esperando un resultado tardío, entregar de inmediato
       if (manualStopWaitingRef.current) {
@@ -329,8 +674,8 @@ export async function startNativeSpeechSession({
         return;
       }
 
-      // Auto-cierre ultrarrápido en flashcards/frases cuando el parcial coincide con el objetivo
-      if (autoStopOnMatch && matchesExpectedSpeech(text, expectedText)) {
+      // Auto-cierre ultrarrápido cuando alguna de las alternativas coincide con el objetivo
+      if (autoStopOnMatch && matchesExpectedSpeech(matches, expectedText)) {
         if (!autoMatchTimer) {
           if (silenceTimer) {
             clearTimeout(silenceTimer);
@@ -371,11 +716,11 @@ export async function startNativeSpeechSession({
         detachListeners();
         triggerPluginStopNonBlocking(plugin);
         retryTimer = setTimeout(() => {
-          launchNoPopupAttempt().catch((retryErr) => {
+          launchNoPopupStreamingAttempt().catch((retryErr) => {
             finalizeSession({
               reason: 'retry_error',
               deliverPartial: true,
-              errorOverride: mapNativeSpeechErrorMessage(retryErr),
+              errorOverride: mapNativeSpeechErrorMessage(retryErr, emptyErrorMessage),
             });
           });
         }, retryDelayMs);
@@ -399,17 +744,19 @@ export async function startNativeSpeechSession({
     try {
       const immediateResult = await plugin.start({
         language,
-        maxResults: 1,
+        maxResults,
         partialResults: true,
         popup: false,
       });
 
-      if (!finalizedRef.current && immediateResult?.matches?.length > 0) {
-        const directMatch = String(immediateResult.matches[0] || '').trim();
-        if (directMatch) {
-          latestPartialRef.current = directMatch;
-          lastNormalizedPartialRef.current = normalizeComparableSpeech(directMatch);
-          onTranscript?.(directMatch);
+      if (!finalizedRef.current && Array.isArray(immediateResult?.matches) && immediateResult.matches.length > 0) {
+        const directMatches = immediateResult.matches.map((m) => String(m || '').trim()).filter(Boolean);
+        const directBest = selectBestSpeechMatch(directMatches, expectedText);
+        if (directBest) {
+          latestAlternativesRef.current = directMatches;
+          latestPartialRef.current = directBest;
+          lastNormalizedPartialRef.current = normalizeComparableSpeech(directBest);
+          onTranscript?.(directBest);
         }
       }
     } catch (startErr) {
@@ -423,14 +770,14 @@ export async function startNativeSpeechSession({
         triggerPluginStopNonBlocking(plugin);
         await delay(retryDelayMs);
         if (!finalizedRef.current) {
-          await launchNoPopupAttempt();
+          await launchNoPopupStreamingAttempt();
         }
         return;
       }
       finalizeSession({
         reason: 'start_error',
         deliverPartial: true,
-        errorOverride: mapNativeSpeechErrorMessage(startErr),
+        errorOverride: mapNativeSpeechErrorMessage(startErr, emptyErrorMessage),
       });
     }
   };
@@ -467,27 +814,21 @@ export async function startNativeSpeechSession({
       }
       const popupResult = await plugin.start({
         language,
-        maxResults: 1,
+        maxResults,
         prompt: options?.prompt || 'Habla en alemán',
         partialResults: false,
         popup: true,
       });
-      const text = popupResult?.matches?.[0]?.trim() || '';
+      const matches = Array.isArray(popupResult?.matches) ? popupResult.matches : [];
       finalizeSession({
         reason: 'popup_resolved',
         deliverPartial: true,
-        explicitText: text,
+        explicitMatches: matches,
       });
       return null;
     }
 
-    await launchNoPopupAttempt();
-
-    if (finalizedRef.current) {
-      return null;
-    }
-
-    return {
+    const controllerHandle = {
       isActive: () => !finalizedRef.current,
       getLatestTranscript: () => latestPartialRef.current,
       stop: async (maybeOptions) => {
@@ -522,12 +863,33 @@ export async function startNativeSpeechSession({
         });
       },
     };
+
+    if (shortWordMode) {
+      // En modo palabra corta, `plugin.start()` espera hasta `onResults`, así que devolvemos el
+      // handle inmediatamente para que el usuario pueda pulsar Detener mientras habla.
+      launchShortWordSingleUtteranceAttempt().catch((err) => {
+        finalizeSession({
+          reason: 'short_word_unhandled',
+          deliverPartial: true,
+          errorOverride: mapNativeSpeechErrorMessage(err, emptyErrorMessage),
+        });
+      });
+      return controllerHandle;
+    }
+
+    await launchNoPopupStreamingAttempt();
+
+    if (finalizedRef.current) {
+      return null;
+    }
+
+    return controllerHandle;
   } catch (err) {
     if (!finalizedRef.current) {
       finalizeSession({
         reason: 'fatal_error',
         deliverPartial: true,
-        errorOverride: mapNativeSpeechErrorMessage(err),
+        errorOverride: mapNativeSpeechErrorMessage(err, emptyErrorMessage),
       });
     }
     return null;
