@@ -184,7 +184,7 @@ export default function ShadowingTrainer({
 
   const handleStartReadAloudStt = async () => {
     if (isListening) {
-      await stopListening();
+      await stopListening({ deliverPartial: true });
       return;
     }
     stopAll();
@@ -192,14 +192,20 @@ export default function ShadowingTrainer({
     setReadAloudEval(null);
     setFeedbackBanner(null);
 
-    await startListening((finalTranscript) => {
-      setSpokenResult(finalTranscript);
-      const res = evaluateReadAloudAttempt(currentItem.de, finalTranscript);
-      setReadAloudEval(res);
-      if (res.passed) {
-        setReadAloudCountInSession((c) => c + 1);
+    await startListening(
+      (finalTranscript) => {
+        setSpokenResult(finalTranscript);
+        const res = evaluateReadAloudAttempt(currentItem.de, finalTranscript);
+        setReadAloudEval(res);
+        if (res.passed) {
+          setReadAloudCountInSession((c) => c + 1);
+        }
+      },
+      {
+        expectedText: currentItem.de,
+        autoStopOnMatch: true,
       }
-    });
+    );
   };
 
   const handleListenModelBeforeReading = () => {

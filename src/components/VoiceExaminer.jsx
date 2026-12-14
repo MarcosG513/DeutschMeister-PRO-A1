@@ -112,7 +112,7 @@ const VoiceExaminer = ({
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
-              onClick={isListening ? stopListening : handleStart}
+              onClick={() => (isListening ? stopListening({ deliverPartial: true }) : handleStart())}
               className={`w-16 h-16 rounded-full flex items-center justify-center transition-all duration-300 cursor-pointer ${
                 isListening
                   ? 'bg-red-600 animate-pulse ring-4 ring-red-500/30 text-white scale-105'

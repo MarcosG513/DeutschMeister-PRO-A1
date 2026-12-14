@@ -27,7 +27,7 @@ export default function ComposerBar({
 
   const handleMicClick = () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       return;
     }
     startListening((spokenText) => {

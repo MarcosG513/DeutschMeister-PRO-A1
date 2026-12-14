@@ -137,7 +137,13 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   const [flipped, setFlipped] = useState(Boolean(isRevealed));
   const [prevRevealed, setPrevRevealed] = useState(isRevealed);
   const [prevWordDe, setPrevWordDe] = useState(wordObj?.de);
-  const { isListening, transcript: liveMicTranscript, startListening, stopListening } = useSpeechRecognition();
+  const {
+    isListening,
+    transcript: liveMicTranscript,
+    error: liveMicError,
+    startListening,
+    stopListening,
+  } = useSpeechRecognition();
   const [pronunciationStatus, setPronunciationStatus] = useState(null); // 'listening', 'success', 'error'
   const [recognizedText, setRecognizedText] = useState("");
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -349,15 +355,23 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
 
   const handlePronunciation = (e) => {
     e.stopPropagation();
-    if (effectivePronunciationStatus === 'listening') {
-      stopListening();
-      setPronunciationStatus(null);
+    if (effectivePronunciationStatus === 'listening' || isListening) {
+      stopListening({ deliverPartial: true });
       return;
     }
 
+    stopCurrentAudio();
     setPronunciationStatus('listening');
     setRecognizedText("");
     if (feedbackTimeoutRef.current) clearTimeout(feedbackTimeoutRef.current);
+
+    const expectedBase = (deMainTitle || wordObj.de || "").split("/")[0].replace(/[|]/g, "").trim();
+    const expectedNoArticle = expectedBase.replace(/^(der|die|das|ein|eine)\s+/i, "").trim();
+    const expectedTargets = [
+      expectedBase,
+      expectedNoArticle,
+      wordObj.plural && wordObj.plural !== "-" ? wordObj.plural : null,
+    ].filter(Boolean);
 
     startListening((transcript) => {
       // Normalización de cadenas (minúsculas y sin puntuación)
@@ -454,6 +468,10 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
       feedbackTimeoutRef.current = setTimeout(() => {
         setPronunciationStatus(null);
       }, 4000);
+    }, {
+      expectedText: expectedTargets,
+      autoStopOnMatch: true,
+      silenceTimeoutMs: 1100,
     });
   };
 
@@ -627,6 +645,16 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                 {effectivePronunciationStatus === 'error' && recognizedText && (
                   <div className="mt-0.5 mb-1.5 bg-rose-50 text-rose-700 text-[9px] md:text-xs px-2 py-0.5 rounded border border-rose-100 shadow-sm animate-fade-in max-w-[90%] break-words font-medium">
                     Entendí: "{recognizedText}"
+                  </div>
+                )}
+
+                {/* Badge de Aviso/Error del Micrófono (sin silencio fantasma) */}
+                {!isListening && liveMicError && !effectivePronunciationStatus && (
+                  <div
+                    aria-live="polite"
+                    className="mt-0.5 mb-1.5 bg-amber-50 text-amber-800 text-[9px] md:text-xs px-2.5 py-0.5 rounded border border-amber-200 shadow-xs max-w-[92%] break-words font-medium"
+                  >
+                    {liveMicError}
                   </div>
                 )}
  

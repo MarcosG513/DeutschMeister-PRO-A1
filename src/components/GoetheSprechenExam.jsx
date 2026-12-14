@@ -230,22 +230,28 @@ const GoetheSprechenExam = ({ onComplete }) => {
 
   const handlePracticeMic = (cardKey, targetSentence) => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       return;
     }
     stopCurrentAudio();
     setSpeakingCardKey(cardKey);
     setSpeechNotice(null);
-    startListening((spoken) => {
-      setSpeakingCardKey(null);
-      const cleanSpoken = String(spoken || '').trim();
-      if (cleanSpoken && isValidGermanSpokenInput(cleanSpoken, 3)) {
-        setPracticedCards((prev) => ({ ...prev, [cardKey]: true }));
-        setSpeechNotice(`Captado: «${cleanSpoken}» (Objetivo: «${targetSentence}»)`);
-      } else if (cleanSpoken) {
-        setSpeechNotice(`Di una frase completa en alemán (mín. 3 palabras). Captado: «${cleanSpoken}»`);
+    startListening(
+      (spoken) => {
+        setSpeakingCardKey(null);
+        const cleanSpoken = String(spoken || '').trim();
+        if (cleanSpoken && isValidGermanSpokenInput(cleanSpoken, 3)) {
+          setPracticedCards((prev) => ({ ...prev, [cardKey]: true }));
+          setSpeechNotice(`Captado: «${cleanSpoken}» (Objetivo: «${targetSentence}»)`);
+        } else if (cleanSpoken) {
+          setSpeechNotice(`Di una frase completa en alemán (mín. 3 palabras). Captado: «${cleanSpoken}»`);
+        }
+      },
+      {
+        expectedText: targetSentence,
+        autoStopOnMatch: true,
       }
-    });
+    );
   };
 
   const totalCardsCount = currentTeils.reduce((acc, t) => acc + t.cards.length, 0);

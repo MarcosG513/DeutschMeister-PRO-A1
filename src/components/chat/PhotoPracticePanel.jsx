@@ -91,7 +91,7 @@ export default function PhotoPracticePanel() {
 
   const handleMicToggle = () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       return;
     }
     startListening((spoken) => {

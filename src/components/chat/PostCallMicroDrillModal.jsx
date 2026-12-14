@@ -133,7 +133,7 @@ export default function PostCallMicroDrillModal({
   const handlePlayAudio = async (speed) => {
     if (!currentDrill?.targetDe) return;
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: false });
     }
     if (audioAbortRef.current) {
       audioAbortRef.current.abort();
@@ -163,13 +163,16 @@ export default function PostCallMicroDrillModal({
 
   const handleToggleMic = () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       setCheckedByStep((prev) => ({ ...prev, [stepIndex]: true }));
     } else {
       stopCurrentAudio();
       setActiveAudioSpeed(null);
       setAudioStatusMsg('');
-      startListening();
+      startListening(undefined, {
+        expectedText: currentDrill?.targetDe || null,
+        autoStopOnMatch: Boolean(currentDrill?.targetDe),
+      });
     }
   };
 
@@ -186,7 +189,7 @@ export default function PostCallMicroDrillModal({
 
   const handleAdvanceStep = async () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: false });
     }
     stopCurrentAudio();
     setActiveAudioSpeed(null);

@@ -254,7 +254,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
 
   const handleMicForPhrase = () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       return;
     }
     startListening((spokenText) => {
@@ -315,7 +315,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
 
   const handleMicForDialogue = () => {
     if (isListening) {
-      stopListening();
+      stopListening({ deliverPartial: true });
       return;
     }
     startListening((spokenText) => {
@@ -389,7 +389,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
               type="button"
               onClick={() => {
                 stopCurrentAudio();
-                stopListening().catch(() => {});
+                stopListening({ deliverPartial: false }).catch(() => {});
                 onExit?.();
               }}
               className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1.5 shrink-0 cursor-pointer transition"
