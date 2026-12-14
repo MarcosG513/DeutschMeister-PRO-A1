@@ -190,6 +190,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
 
   const {
     isListening,
+    transcript,
     startListening,
     stopListening,
     error: speechError,
@@ -208,7 +209,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
   const handleTrackSwitch = (nextTrack) => {
     if (nextTrack === examTrack) return;
     stopCurrentAudio();
-    if (isListening) stopListening();
+    if (isListening) stopListening({ deliverPartial: false });
     setPlayingKey(null);
     setSpeakingCardKey(null);
     setExamTrack(nextTrack);
@@ -230,7 +231,6 @@ const GoetheSprechenExam = ({ onComplete }) => {
   const handlePracticeMic = (cardKey, targetSentence) => {
     if (isListening) {
       stopListening();
-      setSpeakingCardKey(null);
       return;
     }
     stopCurrentAudio();
@@ -438,10 +438,23 @@ const GoetheSprechenExam = ({ onComplete }) => {
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50'
                         }`}
                       >
-                        <Mic size={12} /> {speakingCardKey === `${prefix}_${idx}` && isListening ? 'Detener' : 'Practicar voz'}
+                        <Mic size={12} /> {speakingCardKey === `${prefix}_${idx}` && isListening ? 'Escuchando… Toca para evaluar' : 'Practicar voz'}
                       </button>
                     </div>
                   </div>
+
+                  {speakingCardKey === `${prefix}_${idx}` && isListening && (
+                    <div
+                      aria-live="polite"
+                      className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                      <span className="break-words">
+                        <strong className="mr-1">Transcripción en vivo:</strong>
+                        {transcript ? `«${transcript}»` : 'habla en alemán leyendo o respondiendo…'}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200">
@@ -505,9 +518,22 @@ const GoetheSprechenExam = ({ onComplete }) => {
                           : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
                       }`}
                     >
-                      <Mic size={12} /> Practicar diálogo
+                      <Mic size={12} /> {speakingCardKey === `${prefix}_${idx}` && isListening ? 'Escuchando… Toca para evaluar' : 'Practicar diálogo'}
                     </button>
                   </div>
+
+                  {speakingCardKey === `${prefix}_${idx}` && isListening && (
+                    <div
+                      aria-live="polite"
+                      className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+                    >
+                      <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                      <span className="break-words">
+                        <strong className="mr-1">Transcripción en vivo:</strong>
+                        {transcript ? `«${transcript}»` : 'habla en alemán leyendo o respondiendo…'}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div className="p-3.5 bg-indigo-50/70 rounded-xl border border-indigo-200">

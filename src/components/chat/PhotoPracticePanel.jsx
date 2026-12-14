@@ -54,6 +54,7 @@ export default function PhotoPracticePanel() {
 
   const {
     isListening,
+    transcript,
     error: speechError,
     startListening,
     stopListening,
@@ -307,6 +308,19 @@ export default function PhotoPracticePanel() {
               {isListening ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
             </button>
           </div>
+
+          {isListening && (
+            <div
+              aria-live="polite"
+              className="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+            >
+              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+              <span className="break-words">
+                <strong className="mr-1">Escuchando en vivo:</strong>
+                {transcript ? `«${transcript}»` : 'describe la foto en alemán…'}
+              </span>
+            </div>
+          )}
 
           {speechError && (
             <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">

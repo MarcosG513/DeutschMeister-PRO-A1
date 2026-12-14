@@ -23,7 +23,7 @@ export default function ComposerBar({
   enableMic = true,
   targetLanguage = 'de-DE',
 }) {
-  const { isListening, startListening, stopListening } = useSpeechRecognition(targetLanguage);
+  const { isListening, transcript, startListening, stopListening } = useSpeechRecognition(targetLanguage);
 
   const handleMicClick = () => {
     if (isListening) {
@@ -63,6 +63,19 @@ export default function ComposerBar({
         isLoading={disabled}
         accent={accent}
       />
+
+      {isListening && (
+        <div
+          aria-live="polite"
+          className="mb-2 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+        >
+          <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+          <span className="truncate">
+            <strong className="mr-1">Escuchando:</strong>
+            {transcript ? `«${transcript}»` : 'habla en alemán y toca el micrófono rojo para insertar…'}
+          </span>
+        </div>
+      )}
 
       <div className="relative flex items-center">
         <input
@@ -105,7 +118,7 @@ export default function ComposerBar({
                   ? 'bg-red-500 text-white animate-pulse'
                   : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
               }`}
-              title={isListening ? 'Detener micrófono' : 'Hablar en alemán (Micrófono)'}
+              title={isListening ? 'Escuchando… Toca para insertar texto' : 'Hablar en alemán (Micrófono)'}
               aria-label="Dictar con micrófono"
             >
               <Mic size={17} aria-hidden="true" />

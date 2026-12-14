@@ -104,6 +104,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
 
   const {
     isListening,
+    transcript,
     error: speechError,
     startListening,
     stopListening,
@@ -147,7 +148,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
     return () => {
       window.removeEventListener('dm-speed-changed', syncSpeed);
       stopCurrentAudio();
-      stopListening().catch(() => {});
+      stopListening({ deliverPartial: false }).catch(() => {});
     };
   }, [stopListening]);
 
@@ -624,6 +625,19 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                 </button>
               </div>
 
+              {isListening && (
+                <div
+                  aria-live="polite"
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+                >
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                  <span className="break-words">
+                    <strong className="mr-1">Escuchando en vivo:</strong>
+                    {transcript ? `«${transcript}»` : 'dicta tu frase en alemán y toca el micrófono rojo al terminar…'}
+                  </span>
+                </div>
+              )}
+
               {speechError && (
                 <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
                   {speechError}
@@ -891,6 +905,19 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                   {isListening ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
                 </button>
               </div>
+
+              {isListening && (
+                <div
+                  aria-live="polite"
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+                >
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                  <span className="break-words">
+                    <strong className="mr-1">Escuchando en vivo:</strong>
+                    {transcript ? `«${transcript}»` : 'responde en alemán y toca el micrófono rojo al terminar…'}
+                  </span>
+                </div>
+              )}
 
               {speechError && (
                 <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">

@@ -428,7 +428,7 @@ export default function PostCallMicroDrillModal({
                     }`}
                   >
                     {isListening ? <MicOff className="w-4 h-4 shrink-0" /> : <Mic className="w-4 h-4 shrink-0" />}
-                    <span>{isListening ? 'Detener micrófono' : 'Repetir en voz alta'}</span>
+                    <span>{isListening ? 'Escuchando… Toca para evaluar' : 'Repetir en voz alta'}</span>
                   </button>
 
                   <button
@@ -441,6 +441,19 @@ export default function PostCallMicroDrillModal({
                     <span>Escribir</span>
                   </button>
                 </div>
+
+                {isListening && (
+                  <div
+                    aria-live="polite"
+                    className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-slate-800 flex items-center gap-2"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                    <span className="break-words">
+                      <strong className="mr-1">Transcripción en vivo:</strong>
+                      {transcript ? `«${transcript}»` : 'repite la frase de arriba en alemán…'}
+                    </span>
+                  </div>
+                )}
 
                 {micError && (
                   <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">

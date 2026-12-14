@@ -137,7 +137,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
   const [flipped, setFlipped] = useState(Boolean(isRevealed));
   const [prevRevealed, setPrevRevealed] = useState(isRevealed);
   const [prevWordDe, setPrevWordDe] = useState(wordObj?.de);
-  const { isListening, startListening, stopListening } = useSpeechRecognition();
+  const { isListening, transcript: liveMicTranscript, startListening, stopListening } = useSpeechRecognition();
   const [pronunciationStatus, setPronunciationStatus] = useState(null); // 'listening', 'success', 'error'
   const [recognizedText, setRecognizedText] = useState("");
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -610,6 +610,19 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                   </div>
                 </div>
  
+                {/* Banda de escucha en vivo sin popup bloqueante */}
+                {effectivePronunciationStatus === 'listening' && (
+                  <div
+                    aria-live="polite"
+                    className="mt-0.5 mb-1.5 bg-rose-50 text-rose-700 text-[10px] md:text-xs px-2.5 py-0.5 rounded-full border border-rose-200 shadow-xs flex items-center gap-1.5 max-w-[92%] font-semibold"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0" />
+                    <span className="truncate">
+                      {liveMicTranscript ? `„${liveMicTranscript}“` : 'Escuchando… di la palabra'}
+                    </span>
+                  </div>
+                )}
+
                 {/* Badge de Error de Pronunciación */}
                 {effectivePronunciationStatus === 'error' && recognizedText && (
                   <div className="mt-0.5 mb-1.5 bg-rose-50 text-rose-700 text-[9px] md:text-xs px-2 py-0.5 rounded border border-rose-100 shadow-sm animate-fade-in max-w-[90%] break-words font-medium">
@@ -674,11 +687,11 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                   onClick={handlePronunciation} 
                   className={`p-1.5 rounded-full transition-colors ${
                     effectivePronunciationStatus === 'listening' 
-                      ? 'bg-red-50 text-red-500 animate-pulse border border-red-200' 
+                      ? 'bg-rose-600 text-white animate-pulse ring-2 ring-rose-300 shadow-sm' 
                       : 'text-slate-400 hover:text-green-500 hover:bg-slate-100'
                   }`} 
-                  title="Practicar pronunciación" 
-                  aria-label="Practicar pronunciación por micrófono"
+                  title={effectivePronunciationStatus === 'listening' ? 'Escuchando… Toca para evaluar' : 'Practicar pronunciación'} 
+                  aria-label={effectivePronunciationStatus === 'listening' ? 'Escuchando en alemán, toca para evaluar' : 'Practicar pronunciación por micrófono'}
                 >
                   <Mic size={16} />
                 </button>

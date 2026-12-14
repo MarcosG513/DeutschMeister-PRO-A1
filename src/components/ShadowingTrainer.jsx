@@ -3,12 +3,12 @@ import {
   ArrowLeft,
   CheckCircle2,
   Mic,
-  MicOff,
   Pause,
   Play,
   Repeat,
   SkipForward,
   Sparkles,
+  Square,
   Volume2,
 } from 'lucide-react';
 import { microPodcastsCatalog } from '../data/microPodcasts';
@@ -104,7 +104,7 @@ export default function ShadowingTrainer({
     audioAbortRef.current?.abort();
     clearEchoTimer();
     stopCurrentAudio();
-    stopListening().catch(() => {});
+    stopListening({ deliverPartial: false }).catch(() => {});
     setPhase('idle');
     setEchoSecondsLeft(0);
   };
@@ -114,7 +114,7 @@ export default function ShadowingTrainer({
       audioAbortRef.current?.abort();
       if (echoIntervalRef.current) clearInterval(echoIntervalRef.current);
       stopCurrentAudio();
-      stopListening().catch(() => {});
+      stopListening({ deliverPartial: false }).catch(() => {});
     };
   }, [stopListening]);
 
@@ -288,8 +288,8 @@ export default function ShadowingTrainer({
           {[
             {
               id: 'read_aloud',
-              mobileLabel: '1. Voz Alta (STT)',
-              desktopLabel: '1. Lectura en Voz Alta (STT)',
+              mobileLabel: '1. Voz Alta',
+              desktopLabel: '1. Lectura en Voz Alta',
             },
             {
               id: 'shadowing',
@@ -483,14 +483,18 @@ export default function ShadowingTrainer({
               <button
                 type="button"
                 onClick={handleStartReadAloudStt}
-                className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer ${
+                className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer transition ${
                   isListening
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse ring-2 ring-rose-400/50 shadow-sm'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                 }`}
               >
-                {isListening ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-                <span>{isListening ? 'Detener micrófono' : 'Leer en voz alta (de-DE)'}</span>
+                {isListening ? (
+                  <Square size={14} fill="currentColor" aria-hidden="true" />
+                ) : (
+                  <Mic size={16} aria-hidden="true" />
+                )}
+                <span>{isListening ? 'Escuchando… Toca para evaluar' : 'Leer en voz alta'}</span>
               </button>
 
               <button
@@ -534,8 +538,32 @@ export default function ShadowingTrainer({
               </button>
             </div>
 
-            {transcript && !readAloudEval && (
-              <p className={`text-xs italic ${mutedText}`}>Escuchando: „{transcript}“</p>
+            {(isListening || (transcript && !readAloudEval)) && (
+              <div
+                aria-live="polite"
+                className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center gap-2.5 text-xs sm:text-sm ${
+                  embeddedInDrivingMode
+                    ? 'bg-zinc-800/90 border-rose-500/40 text-zinc-100'
+                    : 'bg-rose-50/80 border-rose-200 text-slate-800'
+                }`}
+              >
+                <span
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    isListening ? 'bg-rose-500 animate-ping' : 'bg-emerald-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 break-words">
+                  <span className="font-black mr-1.5">
+                    {isListening ? 'Transcripción en vivo:' : 'Captado:'}
+                  </span>
+                  <span className={transcript ? 'font-semibold italic' : mutedText}>
+                    {transcript
+                      ? `„${transcript}“`
+                      : 'Lee la frase alemana de arriba en voz alta…'}
+                  </span>
+                </p>
+              </div>
             )}
 
             {sttError && (

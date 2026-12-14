@@ -122,7 +122,7 @@ const VoiceExaminer = ({
               {isListening ? <MicOff size={28} /> : <Mic size={28} />}
             </button>
             <p className="text-xs text-indigo-300 font-medium text-center">
-              {isListening ? 'Escuchando... Habla en alemán' : 'Toca el micrófono para hablar'}
+              {isListening ? 'Escuchando… Toca para evaluar' : 'Toca el micrófono para hablar'}
             </p>
           </div>
 
@@ -169,12 +169,18 @@ const VoiceExaminer = ({
             </div>
           )}
 
-          {(transcript || selectedOption) && (
-            <div className="w-full text-center bg-indigo-900/90 p-2.5 rounded-lg border border-indigo-700/40">
+          {(isListening || transcript || selectedOption) && (
+            <div aria-live="polite" className="w-full text-center bg-indigo-900/90 p-2.5 rounded-lg border border-indigo-700/40">
               <p className="text-[11px] text-indigo-400 uppercase font-bold">
-                {selectedOption ? 'Modelo reproducido:' : 'Respuesta capturada por micrófono:'}
+                {selectedOption
+                  ? 'Modelo reproducido:'
+                  : isListening
+                    ? 'Transcripción en vivo:'
+                    : 'Respuesta capturada por micrófono:'}
               </p>
-              <p className="text-sm font-semibold text-amber-300 italic">"{selectedOption || transcript}"</p>
+              <p className="text-sm font-semibold text-amber-300 italic">
+                "{selectedOption || transcript || 'Habla en alemán ahora…'}"
+              </p>
             </div>
           )}
 
