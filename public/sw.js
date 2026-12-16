@@ -64,6 +64,13 @@ self.addEventListener('message', (event) => {
   }
 });
 
+const STATIC_LEGAL_PATHS = new Set([
+  '/privacy.html',
+  '/terms.html',
+  '/impressum.html',
+  '/delete-account.html',
+]);
+
 self.addEventListener('fetch', (event) => {
   // Solo interceptar peticiones GET del mismo origen
   if (event.request.method !== 'GET') return;
@@ -75,6 +82,25 @@ self.addEventListener('fetch', (event) => {
     // No interceptar rutas reservadas de Firebase Hosting Auth (/__)
     if (reqUrl.pathname.startsWith('/__/')) return;
   } catch {
+    return;
+  }
+
+  // Páginas legales estáticas públicas: nunca sobrescribir el shell SPA (/index.html)
+  if (STATIC_LEGAL_PATHS.has(reqUrl.pathname)) {
+    event.respondWith(
+      fetch(event.request)
+        .then(async (response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, response.clone()).catch(() => {});
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          return (await cache.match(event.request)) || Response.error();
+        })
+    );
     return;
   }
 

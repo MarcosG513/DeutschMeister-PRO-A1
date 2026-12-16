@@ -18,6 +18,7 @@ import {
   Download
 } from 'lucide-react';
 import InstallInstructionsModal from './InstallInstructionsModal';
+import LegalDocumentModal, { LEGAL_CONSENT_VERSION } from './LegalDocumentModal';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { scrollInputIntoView } from '../utils/helpers';
 import {
@@ -67,6 +68,8 @@ const AuthAccessGate = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState(null);
 
   const {
     showWebInstallCard,
@@ -95,7 +98,27 @@ const AuthAccessGate = ({
     setLocalSuccess(null);
   };
 
+  const persistAcceptedConsent = () => {
+    try {
+      localStorage.setItem('dm_legal_consent_version', LEGAL_CONSENT_VERSION);
+    } catch {
+      // Ignorar si el almacenamiento local está restringido
+    }
+  };
+
+  const ensureLegalConsent = () => {
+    if (acceptedLegal) {
+      persistAcceptedConsent();
+      return true;
+    }
+    setLocalError('Debes aceptar la Política de Privacidad y los Términos de Uso antes de continuar.');
+    const cb = document.getElementById('auth-accept-legal');
+    cb?.focus();
+    return false;
+  };
+
   const handleGoogleSignIn = async () => {
+    if (!ensureLegalConsent()) return;
     setBusyAction('google');
     setLocalError(null);
     setLocalSuccess(null);
@@ -119,6 +142,13 @@ const AuthAccessGate = ({
     e.preventDefault();
     setLocalError(null);
     setLocalSuccess(null);
+
+    if (authMode === 'register' && !ensureLegalConsent()) {
+      return;
+    }
+    if (acceptedLegal) {
+      persistAcceptedConsent();
+    }
 
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail || !normalizedEmail.includes('@')) {
@@ -266,11 +296,49 @@ const AuthAccessGate = ({
                 Aplicación privada. Inicia sesión con Google o con cualquier correo electrónico para entrar o solicitar acceso.
               </p>
 
+              {/* Aceptación informada de Privacidad y Términos (RGPD Art. 6/7) */}
+              <div className="w-full mt-4 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-left">
+                <label htmlFor="auth-accept-legal" className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    id="auth-accept-legal"
+                    type="checkbox"
+                    checked={acceptedLegal}
+                    onChange={(e) => {
+                      setAcceptedLegal(e.target.checked);
+                      if (e.target.checked && localError?.includes('Política de Privacidad')) {
+                        setLocalError(null);
+                      }
+                    }}
+                    disabled={isBusy}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-400 text-indigo-700 focus:ring-indigo-600 shrink-0 cursor-pointer"
+                  />
+                  <span className="text-xs text-slate-700 leading-relaxed">
+                    He leído y acepto la{' '}
+                    <button
+                      type="button"
+                      onClick={() => setLegalModalTab('privacy')}
+                      className="font-bold text-indigo-700 underline hover:text-indigo-900 cursor-pointer"
+                    >
+                      Política de Privacidad
+                    </button>{' '}
+                    y los{' '}
+                    <button
+                      type="button"
+                      onClick={() => setLegalModalTab('terms')}
+                      className="font-bold text-indigo-700 underline hover:text-indigo-900 cursor-pointer"
+                    >
+                      Términos de Uso
+                    </button>
+                    .
+                  </span>
+                </label>
+              </div>
+
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isBusy || !auth}
-                className="mt-5 w-full bg-white hover:bg-slate-50 text-slate-800 font-bold py-3 px-5 rounded-2xl border-2 border-slate-200 shadow-sm hover:shadow-md active:scale-[0.98] transition flex items-center justify-center gap-3 text-sm cursor-pointer disabled:opacity-50"
+                className="mt-4 w-full bg-white hover:bg-slate-50 text-slate-800 font-bold py-3 px-5 rounded-2xl border-2 border-slate-200 shadow-sm hover:shadow-md active:scale-[0.98] transition flex items-center justify-center gap-3 text-sm cursor-pointer disabled:opacity-50"
               >
                 {busyAction === 'google' ? (
                   <>
@@ -558,12 +626,57 @@ const AuthAccessGate = ({
               </div>
             </div>
           )}
+
+          {/* Pie legal permanente accesible sin iniciar sesión */}
+          <footer className="mt-6 pt-4 border-t border-slate-200 text-center space-y-2">
+            <nav aria-label="Enlaces legales" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-indigo-700">
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('privacy')}
+                className="hover:underline cursor-pointer min-h-[36px] px-1"
+              >
+                Privacidad
+              </button>
+              <span aria-hidden="true" className="text-slate-400">·</span>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('terms')}
+                className="hover:underline cursor-pointer min-h-[36px] px-1"
+              >
+                Términos
+              </button>
+              <span aria-hidden="true" className="text-slate-400">·</span>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('impressum')}
+                className="hover:underline cursor-pointer min-h-[36px] px-1"
+              >
+                Aviso Legal (Impressum)
+              </button>
+              <span aria-hidden="true" className="text-slate-400">·</span>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('ai')}
+                className="hover:underline cursor-pointer min-h-[36px] px-1"
+              >
+                Transparencia IA
+              </button>
+            </nav>
+            <p className="text-[11px] text-slate-600 leading-snug">
+              App educativa independiente. Sin afiliación ni aval del Goethe-Institut, telc o BAMF. Sin pagos ni anuncios.
+            </p>
+          </footer>
         </div>
       </div>
 
       <InstallInstructionsModal
         isOpen={showInstallInstructionsModal}
         onClose={() => setShowInstallInstructionsModal(false)}
+      />
+      <LegalDocumentModal
+        isOpen={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
       />
     </div>
   );

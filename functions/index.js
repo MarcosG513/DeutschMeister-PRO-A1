@@ -202,7 +202,7 @@ async function verifyRequestAuth(reqOrRequest) {
     return {
       uid: reqOrRequest.auth.uid,
       token: reqOrRequest.auth.token || {},
-      isPro: reqOrRequest.auth.token?.stripeRole === "premium" || reqOrRequest.auth.token?.pro === true
+      isPro: reqOrRequest.auth.token?.pro === true
     };
   }
 
@@ -219,7 +219,7 @@ async function verifyRequestAuth(reqOrRequest) {
     return {
       uid: decodedToken.uid,
       token: decodedToken,
-      isPro: decodedToken.stripeRole === "premium" || decodedToken.pro === true
+      isPro: decodedToken.pro === true
     };
   } catch (err) {
     throw new HttpsError("unauthenticated", `Token de autenticación inválido: ${err.message}`);
@@ -378,47 +378,8 @@ async function invokeWithDeepSeekFallback(promptSystem, promptUser, options = {}
     }
     return responseText;
   } catch (poolError) {
-    console.warn("FinOps: Agotadas las 3 llaves de Gemini (o error grave en pool). Activando fallback a Claude Haiku 4.5:", poolError.message);
-
-    // Fallback: Claude Haiku 4.5 en Fal.ai via enterprise (Costo premium de contingencia)
-    try {
-      fal.config({
-        credentials: falKey.value()
-      });
-      console.log("FinOps: Invocando Claude Haiku 4.5 via Fal.ai...");
-
-      let finalPromptUser = Array.isArray(promptUser)
-        ? promptUser
-            .map((part) => (typeof part === "string" ? part : part?.text || "[Contenido multimedia adjunto]"))
-            .join("\n")
-        : promptUser;
-      if (Array.isArray(promptUser)) {
-        throw new Error("El análisis multimodal con imagen no está disponible en el fallback textual.", { cause: poolError });
-      }
-      if (isJson) {
-        finalPromptUser += "\n\nResponde estrictamente en formato JSON válido, sin bloques de código ```json ni texto adicional fuera del JSON.";
-      }
-
-      const response = await fal.subscribe("openrouter/router/enterprise", {
-        input: {
-          model: "anthropic/claude-haiku-4.5",
-          prompt: finalPromptUser,
-          system_prompt: promptSystem,
-          temperature: temperature,
-          top_p: 0.9
-        }
-      });
-
-      const outputText = response.data.output || response.data.text || "";
-      if (isJson) {
-        const cleanJson = outputText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
-        return JSON.parse(cleanJson);
-      }
-      return outputText;
-    } catch (fallbackErr) {
-      console.error("FinOps: Error crítico en fallback definitivo de Claude Haiku 4.5:", fallbackErr);
-      throw new Error("Servicio no disponible temporalmente. Inténtalo más tarde.", { cause: fallbackErr });
-    }
+    console.warn("FinOps: Pool Gemini no disponible para solicitud de usuario (sin fallback externo por política de privacidad):", poolError.message);
+    throw new Error("El servicio de inteligencia artificial está temporalmente ocupado. Inténtalo de nuevo en unos momentos.", { cause: poolError });
   }
 }
 
@@ -903,109 +864,15 @@ async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessag
       return;
     } catch (poolError) {
       if (isAborted()) {
-        console.log("FinOps Stream: Cliente desconectado antes de fallback, cancelando Claude Haiku 4.5.");
+        console.log("FinOps Stream: Cliente desconectado tras fallo en Gemini.");
         return;
       }
-      console.warn("FinOps Stream: Agotadas las llaves de Gemini. Activando fallback a Claude Haiku 4.5:", poolError.message);
-
-      // Fallback: Claude Haiku 4.5 en Fal.ai via enterprise (Costo premium de contingencia)
-      try {
-        fal.config({
-          credentials: falKey.value()
-        });
-        console.log("FinOps Stream: Invocando stream de Claude Haiku 4.5 via Fal.ai...");
-
-        let promptBuilder = "";
-        if (history && history.length > 0) {
-          promptBuilder += "Historial de conversación previa:\n";
-          history.forEach(msg => {
-            const roleLabel = msg.role === 'user' ? 'Usuario' : 'Asistente';
-            const text = msg.parts && msg.parts[0] ? msg.parts[0].text : '';
-            promptBuilder += `${roleLabel}: ${text}\n`;
-          });
-          promptBuilder += "\n";
-        }
-        const lastMessageSummary =
-          typeof lastMessage === "string"
-            ? lastMessage
-            : Array.isArray(lastMessage)
-              ? lastMessage
-                  .map((p) => (typeof p === "string" ? p : p?.text || "[Audio del estudiante]"))
-                  .join(" ")
-              : "[Audio del estudiante]";
-        promptBuilder += `Mensaje actual del usuario: "${lastMessageSummary}"\n\nResponde siguiendo las instrucciones del sistema.`;
-        if (isStructuredJson) {
-          promptBuilder += "\n\nResponde ÚNICAMENTE con un objeto JSON válido sin bloques de código Markdown.";
-        }
-
-        const falStream = await fal.stream("openrouter/router/enterprise", {
-          input: {
-            model: "anthropic/claude-haiku-4.5",
-            prompt: promptBuilder,
-            system_prompt: promptSystem,
-            temperature: options.temperature !== undefined ? options.temperature : 0.7
-          }
-        });
-
-        let lastOutput = "";
-        for await (const event of falStream) {
-          if (isAborted()) {
-            console.log("FinOps Stream: Cliente SSE desconectado, abortando stream Fal.ai.");
-            await closeAsyncStream(falStream);
-            return;
-          }
-          const currentOutput = event?.output || event?.data?.output || event?.text || "";
-          if (currentOutput.length > lastOutput.length) {
-            const chunkText = currentOutput.substring(lastOutput.length);
-            lastOutput = currentOutput;
-            if (!chunkText) continue;
-
-            if (isStructuredJson) {
-              if (!emittedReplyDe) {
-                const readyDe = extractCompleteJsonStringProperty(lastOutput, "replyDe");
-                if (readyDe !== null) {
-                  emittedReplyDe = true;
-                  res.write(`data: ${JSON.stringify({ type: "reply_de_ready", replyDe: readyDe })}\n\n`);
-                }
-              }
-            } else {
-              const cleanedChunk = options.cleanBold ? chunkText.replace(/\*\*/g, '').replace(/\*/g, '') : chunkText;
-              res.write(`data: ${JSON.stringify({ text: cleanedChunk })}\n\n`);
-            }
-          }
-        }
-        if (!lastOutput.trim() && !isAborted()) {
-          const subRes = await fal.subscribe("openrouter/router/enterprise", {
-            input: {
-              model: "anthropic/claude-haiku-4.5",
-              prompt: promptBuilder,
-              system_prompt: promptSystem,
-              temperature: options.temperature !== undefined ? options.temperature : 0.7
-            }
-          });
-          lastOutput = subRes?.data?.output || subRes?.data?.text || "";
-          if (!isStructuredJson && lastOutput.trim()) {
-            const cleaned = options.cleanBold ? lastOutput.replace(/\*\*/g, '').replace(/\*/g, '') : lastOutput;
-            res.write(`data: ${JSON.stringify({ text: cleaned })}\n\n`);
-          }
-        }
-        if (isStructuredJson && !isAborted()) {
-          const parsed = parseJsonResponseSafely(lastOutput);
-          const payload = options.postProcessStructured ? options.postProcessStructured(parsed) : parsed;
-          res.write(`data: ${JSON.stringify({ type: options.structuredEventType || "structured_v2", payload })}\n\n`);
-        }
-        if (!isAborted()) {
-          res.write('data: [DONE]\n\n');
-          res.end();
-        }
-      } catch (fallbackErr) {
-        console.error("FinOps Stream: Error crítico en fallback de Claude Haiku 4.5:", fallbackErr);
-        if (!res.headersSent) {
-          res.status(500).json({ error: "Error en el servidor de fallback." });
-        } else if (!isAborted()) {
-          res.write(`data: ${JSON.stringify({ error: "Stream fallback error: " + fallbackErr.message })}\n\n`);
-          res.end();
-        }
+      console.warn("FinOps Stream: Pool Gemini no disponible (sin fallback externo por política de privacidad):", poolError.message);
+      if (!res.headersSent) {
+        res.status(503).json({ error: "El servicio de inteligencia artificial está temporalmente ocupado. Inténtalo de nuevo." });
+      } else if (!isAborted()) {
+        res.write(`data: ${JSON.stringify({ error: "El servicio de inteligencia artificial está temporalmente ocupado. Inténtalo de nuevo." })}\n\n`);
+        res.end();
       }
     }
   } finally {
@@ -2839,26 +2706,8 @@ export const generateReadingTest = onCall({
       const cleanJson = poolRes.text.trim().replace(/^```json\s*/i, "").replace(/```$/, "").replace(/```/g, "").trim();
       parsedStory = JSON.parse(cleanJson);
     } catch (geminiError) {
-      console.warn("ReadingReadle FinOps: Fallaron las llaves de Gemini. Activando fallback a Claude Haiku 4.5:", geminiError.message);
-      try {
-        fal.config({ credentials: falKey.value() });
-        const finalPromptUser = `${promptUser}\n\nDevuelve un JSON válido con las claves exactas: id, titleDe, titleEs, level, category, emoji, readTime, sentences, wordGlossaryEntries, verbConjugationsEntries, examQuestions, keyWords, grammarCards. Sin markdown ni texto fuera del JSON.`;
-        const response = await fal.subscribe("openrouter/router/enterprise", {
-          input: {
-            model: "anthropic/claude-haiku-4.5",
-            prompt: finalPromptUser,
-            system_prompt: systemInstruction,
-            temperature: 0.65,
-            top_p: 0.9
-          }
-        });
-        const outputText = response.data.output || response.data.text || "";
-        const cleanJson = outputText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
-        parsedStory = JSON.parse(cleanJson);
-      } catch (fallbackError) {
-        console.error("ReadingReadle FinOps: Error crítico en ambos proveedores:", fallbackError);
-        throw new HttpsError("internal", "Error generando historia inmersiva Readle: " + fallbackError.message);
-      }
+      console.warn("ReadingReadle FinOps: Pool Gemini no disponible (sin fallback externo por política de privacidad):", geminiError.message);
+      throw new HttpsError("unavailable", "El servicio de lectura con IA está temporalmente ocupado. Inténtalo de nuevo.");
     }
 
     const storyData = normalizeImmersiveReadlePayload(parsedStory, {
@@ -2989,31 +2838,8 @@ export const generateReadingTest = onCall({
     const cleanJson = poolRes.text.trim().replace(/^```json\s*/i, "").replace(/```$/, "").replace(/```/g, "").trim();
     return JSON.parse(cleanJson);
   } catch (geminiError) {
-    console.warn("ReadingTest FinOps: Fallaron las llaves de Gemini. Activando fallback a Claude Haiku 4.5:", geminiError.message);
-    try {
-      fal.config({
-        credentials: falKey.value()
-      });
-      console.log("ReadingTest FinOps: Invocando Claude Haiku 4.5 via Fal.ai...");
-
-      const finalPromptUser = promptUser + "\n\nResponde estrictamente en formato JSON válido, sin bloques de código ```json ni texto adicional fuera del JSON.";
-      const response = await fal.subscribe("openrouter/router/enterprise", {
-        input: {
-          model: "anthropic/claude-haiku-4.5",
-          prompt: finalPromptUser,
-          system_prompt: systemInstruction,
-          temperature: 0.7,
-          top_p: 0.9
-        }
-      });
-
-      const outputText = response.data.output || response.data.text || "";
-      const cleanJson = outputText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
-      return JSON.parse(cleanJson);
-    } catch (fallbackError) {
-      console.error("ReadingTest FinOps: Error crítico en fallback de Claude Haiku 4.5:", fallbackError);
-      throw new HttpsError("internal", "Error generando el examen de comprensión lectora en ambos proveedores: " + fallbackError.message);
-    }
+    console.warn("ReadingTest FinOps: Pool Gemini no disponible (sin fallback externo por política de privacidad):", geminiError.message);
+    throw new HttpsError("unavailable", "El servicio de comprensión lectora con IA está temporalmente ocupado. Inténtalo de nuevo.");
   }
 });
 
@@ -3093,29 +2919,8 @@ Mantén la dificultad estrictamente en el nivel A1 (oraciones muy simples, vocab
     }
     return data;
   } catch (geminiError) {
-    console.warn("DynamicQuiz FinOps: Fallaron las llaves de Gemini. Activando fallback a Claude Haiku 4.5:", geminiError.message);
-    try {
-      fal.config({ credentials: falKey.value() });
-      console.log("DynamicQuiz FinOps: Invocando Claude Haiku 4.5 via Fal.ai...");
-
-      const finalPromptUser = promptUser + "\n\nResponde estrictamente en formato JSON válido, sin bloques de código ```json ni texto adicional fuera del JSON.";
-      const response = await fal.subscribe("openrouter/router/enterprise", {
-        input: {
-          model: "anthropic/claude-haiku-4.5",
-          prompt: finalPromptUser,
-          system_prompt: systemInstruction,
-          temperature: 0.3,
-          top_p: 0.9
-        }
-      });
-
-      const outputText = response.data.output || response.data.text || "";
-      const cleanJson = outputText.replace(/^```json\s*/i, "").replace(/```$/, "").trim();
-      return JSON.parse(cleanJson);
-    } catch (fallbackError) {
-      console.error("DynamicQuiz FinOps: Error crítico en fallback de Claude Haiku 4.5:", fallbackError);
-      throw new HttpsError("internal", "Error generando el quiz dinámico en ambos proveedores: " + fallbackError.message);
-    }
+    console.warn("DynamicQuiz FinOps: Pool Gemini no disponible (sin fallback externo por política de privacidad):", geminiError.message);
+    throw new HttpsError("unavailable", "El servicio de generación de preguntas con IA está temporalmente ocupado. Inténtalo de nuevo.");
   }
 });
 
@@ -3347,7 +3152,9 @@ export const synthesizeGermanSpeech = onCall(
     }
 
     if (!audioResult) {
-      const falKeyValue = (falKey && typeof falKey.value === "function" ? falKey.value() : "") || process.env.FAL_KEY || "";
+      const falKeyValue = !isEphemeral
+        ? ((falKey && typeof falKey.value === "function" ? falKey.value() : "") || process.env.FAL_KEY || "")
+        : "";
       if (falKeyValue) {
         try {
           audioResult = await synthesizeWithFalFallback(cleanText, voice, falKeyValue, styleInstructions);

@@ -2,13 +2,14 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { chapters, goetheModules, studyPlanModules } from '../data/chapters';
 import { 
   User, Mail, Lock, RefreshCw, CheckCircle2, 
-  ShieldCheck, FileText, 
+  ShieldCheck, FileText, Building2, Bot,
   ArrowLeft, Edit3, Trash2, ExternalLink, LogOut, Check, AlertCircle,
   CloudDownload, Loader2, Download, Volume2, Square,
   Mic, Headphones, PenTool, BookOpen, BookMarked, Compass, Sparkles
 } from 'lucide-react';
 import AdminAccessPanel from './AdminAccessPanel';
 import InstallInstructionsModal from './InstallInstructionsModal';
+import LegalDocumentModal from './LegalDocumentModal';
 import { APP_VERSION } from '../config/appVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
@@ -63,6 +64,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     if (Number.isFinite(provided) && provided > 0) return provided;
     return countUniqueVocabularyCards(chapters);
   }, [totalCardsCount]);
+  const [legalModalTab, setLegalModalTab] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoginMode, setIsLoginMode] = useState(false);
@@ -1269,34 +1271,60 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               </div>
             </section>
 
-            {/* iOS-Style Legal & Support Settings */}
+            {/* Legal, Privacidad & Transparencia IA */}
             <section className="bg-white rounded-2xl border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)] overflow-hidden">
-              {/* Legal & Help Links */}
-              <a 
-                href="#"
-                onClick={(e) => { e.preventDefault(); alert("DeutschMeister PRO A1–B1 respeta tu privacidad. Ningún dato personal es vendido a terceros."); }}
-                className="flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition group"
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('privacy')}
+                className="w-full min-h-[44px] flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition group cursor-pointer text-left"
               >
                 <div className="flex items-center gap-3">
-                  <ShieldCheck size={18} className="text-slate-400 group-hover:text-blue-600 transition" />
-                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-600 transition">Política de Privacidad</span>
+                  <ShieldCheck size={18} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-700 transition">Política de Privacidad</span>
                 </div>
-                <ExternalLink size={16} className="text-slate-400 group-hover:text-blue-600 transition" />
-              </a>
+                <ExternalLink size={16} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+              </button>
 
-              <a 
-                href="#"
-                onClick={(e) => { e.preventDefault(); alert("Términos y Condiciones del Servicio DeutschMeister PRO A1–B1."); }}
-                className="flex items-center justify-between p-4 hover:bg-slate-50 transition group"
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('terms')}
+                className="w-full min-h-[44px] flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition group cursor-pointer text-left"
               >
                 <div className="flex items-center gap-3">
-                  <FileText size={18} className="text-slate-400 group-hover:text-blue-600 transition" />
-                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-600 transition">Términos y Condiciones</span>
+                  <FileText size={18} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-700 transition">Términos de Uso</span>
                 </div>
-                <ExternalLink size={16} className="text-slate-400 group-hover:text-blue-600 transition" />
-              </a>
+                <ExternalLink size={16} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('impressum')}
+                className="w-full min-h-[44px] flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition group cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <Building2 size={18} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-700 transition">Aviso Legal (Impressum)</span>
+                </div>
+                <ExternalLink size={16} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('ai')}
+                className="w-full min-h-[44px] flex items-center justify-between p-4 hover:bg-slate-50 transition group cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-3">
+                  <Bot size={18} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+                  <span className="text-sm font-medium text-slate-800 group-hover:text-blue-700 transition">Transparencia IA y No Afiliación</span>
+                </div>
+                <ExternalLink size={16} className="text-slate-600 group-hover:text-blue-700 transition" aria-hidden="true" />
+              </button>
             </section>
-            <div className="text-center pt-2 text-xs text-slate-400 font-medium">
+            <p className="text-center text-xs text-slate-600 leading-relaxed px-2">
+              Aplicación educativa independiente sin afiliación con Goethe-Institut, telc ni BAMF. Sin cobros ni anuncios.
+            </p>
+            <div className="text-center pt-1 text-xs text-slate-600 font-medium">
               DeutschMeister PRO A1–B1 • Versión {APP_VERSION}
             </div>
           </div>
@@ -1307,7 +1335,13 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
       {/* Modal con instrucciones para iOS Safari / Instalación manual */}
       <InstallInstructionsModal 
         isOpen={showInstructionsModal} 
-        onClose={() => setShowInstructionsModal(false)} 
+        onClose={() => setShowInstructionsModal(false)}
+      />
+      <LegalDocumentModal
+        isOpen={legalModalTab !== null}
+        initialTab={legalModalTab || 'privacy'}
+        onClose={() => setLegalModalTab(null)}
+      /> 
       />
     </div>
   );
