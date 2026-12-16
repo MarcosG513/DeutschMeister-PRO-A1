@@ -307,9 +307,22 @@ export default function ShadowingTrainer({
             return (
               <button
                 key={tab.id}
+                id={`shadowing-tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls="shadowing-tabpanel"
+                tabIndex={selected ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    stopAll();
+                    const nextId = tab.id === 'read_aloud' ? 'shadowing' : 'read_aloud';
+                    setActiveTab(nextId);
+                    setFeedbackBanner(null);
+                    document.getElementById(`shadowing-tab-${nextId}`)?.focus();
+                  }
+                }}
                 onClick={() => {
                   stopAll();
                   setActiveTab(tab.id);
@@ -319,7 +332,7 @@ export default function ShadowingTrainer({
                   selected
                     ? embeddedInDrivingMode
                       ? 'text-emerald-300 font-black after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-emerald-400'
-                      : 'text-emerald-700 font-black after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-emerald-600'
+                      : 'text-emerald-800 font-black after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:border-b-[3px] after:border-emerald-700'
                     : `${mutedText} font-bold`
                 }`}
               >
@@ -383,7 +396,12 @@ export default function ShadowingTrainer({
       </div>
 
       {/* Tarjeta de Frase Activa */}
-      <div className={`border rounded-2xl p-5 shadow-sm space-y-4 ${cardSurface}`}>
+      <div
+        id="shadowing-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`shadowing-tab-${activeTab}`}
+        className={`border rounded-2xl p-5 shadow-sm space-y-4 ${cardSurface}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span
             className={
@@ -414,7 +432,7 @@ export default function ShadowingTrainer({
             {/* Ventana visual de eco */}
             {phase === 'echo' && (
               <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400 space-y-2">
-                <div className="flex items-center justify-between text-xs font-black text-emerald-600 dark:text-emerald-300">
+                <div className={`flex items-center justify-between text-xs font-black ${embeddedInDrivingMode ? 'text-emerald-300' : 'text-emerald-800'}`}>
                   <span className="inline-flex items-center gap-1.5">
                     <Repeat size={15} className="animate-spin" aria-hidden="true" />
                     ¡TU TURNO EN ECO! Repite imitando el ritmo...
@@ -438,8 +456,8 @@ export default function ShadowingTrainer({
                 onClick={handleStartShadowingPhrase}
                 className={`min-h-[44px] px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black inline-flex items-center gap-2 cursor-pointer ${
                   phase === 'playing' || phase === 'echo'
-                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                    : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    ? 'bg-rose-700 hover:bg-rose-800 text-white'
+                    : 'bg-emerald-700 hover:bg-emerald-800 text-white'
                 }`}
               >
                 {phase === 'playing' || phase === 'echo' ? (
@@ -502,6 +520,9 @@ export default function ShadowingTrainer({
                 )}
                 <span>{isListening ? 'Escuchando… Toca para evaluar' : 'Leer en voz alta'}</span>
               </button>
+              <span className="text-[11px] text-slate-600">
+                El micrófono usa el reconocimiento de voz de tu dispositivo/navegador solo durante este ejercicio.
+              </span>
 
               <button
                 type="button"

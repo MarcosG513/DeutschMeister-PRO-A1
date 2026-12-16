@@ -36,7 +36,7 @@ const CONSIGNAS_BY_LEVEL = {
 const SPECIALTY_ESSAY_PROMPTS = {
   elektro_solar: {
     de: "B1+ Fachtext Indoor (120–200 Wörter): Beschreiben Sie für einen Kunden oder die Bauleitung einen kompletten Arbeitstag im Technikraum: Vorbereitung am Zählerschrank, die fünf VDE-Sicherheitsregeln (Stromkreis freischalten), Anschluss von Wechselrichter, Batteriespeicher und Wallbox im Innenbereich sowie die Messung mit dem Multimeter und das Übergabegespräch. Umfang: 120–200 Wörter.",
-    es: "Informe técnico B1+ Indoor Enpal (120–200 palabras): Describe una jornada completa en cuarto técnico interior (Zählerschrank, VDE, Wechselrichter, Speicher, Wallbox y medición)."
+    es: "Informe técnico B1+ Indoor Solar (120–200 palabras): Describe una jornada completa en cuarto técnico interior (Zählerschrank, VDE, Wechselrichter, Speicher, Wallbox y medición)."
   },
   auto_stvo: {
     de: "B1+ Fachtext Auto/StVO (120–200 Wörter): Schreiben Sie einen ausführlichen Werkstattbericht oder eine Stellungnahme zur Verkehrssicherheit auf deutschen Straßen: Fahrzeugcheck, Winterreifen, Abstand, Geschwindigkeitsbegrenzung und Kommunikation mit der Werkstatt. Umfang: 120–200 Wörter.",
@@ -64,7 +64,7 @@ const EVALUATION_STEPS = [
   { icon: "📋", text: "Auditando el cumplimiento de los 3 Leitpunkte..." },
   { icon: "🎩", text: "Verificando registro y formalidad (du vs. Sie, Anrede y Gruß)..." },
   { icon: "📐", text: "Revisando gramática (V2, Nebensätze, mayúsculas, casos)..." },
-  { icon: "📊", text: "Comprobando extensión oficial del nivel seleccionado..." }
+  { icon: "📊", text: "Comprobando extensión orientativa del nivel seleccionado..." }
 ];
 
 const extractModelEmail = (evalText) => {
@@ -265,7 +265,7 @@ const EmailSimulator = ({
       const currentCount = words.length;
       const hasSalutation = /hallo|liebe|lieber|sehr geehrte|guten/i.test(text);
       const hasClosing = /grüße|gruß|tschüss|bis bald/i.test(text);
-      let feedback = "### 1. 📋 Evaluación de los 3 Leitpunkte (Puntos de Contenido)\n";
+      let feedback = "> ℹ️ *Modo sin conexión: revisión estructural básica en tu dispositivo (sin conexión con el tutor de IA).*\n\n### 1. 📋 Revisión de los 3 Leitpunkte (Puntos de Contenido)\n";
       if (hasSalutation && hasClosing) {
         feedback += "- **Punto 1:** Cumplido ✅ (Saludo y apertura comunicativa claros).\n";
         feedback += "- **Punto 2:** Parcialmente cumplido ⚠️ (Revisa responder detalladamente a los temas pedidos).\n";
@@ -285,7 +285,7 @@ const EmailSimulator = ({
       feedback += "\n### 3. 📐 Gramática y Vocabulario A1\n";
       feedback += "- **Posición del Verbo (V2):** Comprueba que el verbo conjugado esté en la segunda posición en oraciones enunciativas.\n";
       feedback += "- **Sustantivos con Mayúscula (Großschreibung):** Escribe siempre todos los sustantivos con mayúscula inicial.\n";
-      feedback += "\n### 4. 📊 Conteo de Palabras y Extensión Oficial\n";
+      feedback += "\n### 4. 📊 Conteo de Palabras y Extensión Orientativa\n";
       if (currentCount >= 20 && currentCount <= 38) {
         feedback += `✅ Excelente extensión. Has escrito **${currentCount} palabras** (longitud óptima Goethe A1: ~30 palabras, rango ideal 20-38).\n`;
       } else if (currentCount < 20) {
@@ -453,7 +453,7 @@ const EmailSimulator = ({
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
               </span>
               <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amber-400 font-mono">
-                Examinador Goethe A1 en Vivo
+                Evaluando redacción con IA...
               </span>
             </div>
             <span className="text-xs text-slate-400 font-mono">{progress}%</span>
@@ -484,6 +484,9 @@ const EmailSimulator = ({
 
       {evaluation && (
         <div className="p-4 bg-blue-50/70 border-t-2 border-blue-200 animate-in slide-in-from-top-2 space-y-4">
+          <p className="text-[11px] font-medium text-slate-700 bg-white border border-blue-200 rounded-lg px-3 py-2">
+            Corrección orientativa asistida por IA (no constituye una calificación oficial).
+          </p>
           {(() => {
             const modelEmail = extractModelEmail(evaluation);
             if (!modelEmail) return null;
@@ -497,7 +500,7 @@ const EmailSimulator = ({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-800 text-sm">🌟 Correo Modelo Ideal</span>
                       <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                        Audio Nativo A1
+                        Voz sintética A1
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 mt-1 italic line-clamp-2 leading-relaxed">

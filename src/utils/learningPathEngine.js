@@ -218,7 +218,7 @@ export function getRecommendedNextStep({
         cefrLevel: profile.startingLevel,
         badge: 'Ruta Examen Goethe / DTZ',
         title: nextGoethe.title,
-        subtitle: nextGoethe.desc || 'Simulacro oficial A1 con pestaña Puente A2/DTZ integrada.',
+        subtitle: nextGoethe.desc || 'Simulacro de práctica A1 con pestaña Puente A2/DTZ integrada.',
         ctaLabel: 'Entrenar examen',
         locked: false,
       };

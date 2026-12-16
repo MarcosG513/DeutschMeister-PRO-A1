@@ -1,12 +1,15 @@
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getRedirectResult,
   linkWithCredential,
   linkWithPopup,
   linkWithRedirect,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
@@ -17,11 +20,22 @@ import {
 } from 'firebase/auth';
 import { httpsCallable } from 'firebase/functions';
 import { auth as defaultAuth, functions as defaultFunctions } from '../config/firebase';
-import { resetLocalUserCaches } from '../utils/helpers';
+import { resetLocalUserCaches, purgeAllLocalUserData } from '../utils/helpers';
 import { resetSrsLocalCache } from './srsBridgeService';
+import { clearEphemeralCallAudioRamCache } from './aiAudioService';
 
 export const ACCESS_CACHE_PREFIX = 'dm_access_approved_';
 export const ACCESS_ROLE_PREFIX = 'dm_access_role_';
+export const LEGAL_CONSENT_STORAGE_KEY = 'dm_legal_consent_version';
+
+export function getPendingLegalConsentVersion() {
+  try {
+    const val = localStorage.getItem(LEGAL_CONSENT_STORAGE_KEY);
+    return typeof val === 'string' && val.trim() ? val.trim().slice(0, 64) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function getCachedAccessDecision(uid) {
   if (!uid) return { approved: false, role: 'user' };
@@ -130,7 +144,8 @@ async function syncAccessRecordAfterAuth(user, functionsInstance = defaultFuncti
   if (!user || !targetFunctions) return null;
   try {
     const verifyFn = httpsCallable(targetFunctions, 'verifyOrRequestAccess');
-    const res = await verifyFn({});
+    const consentVersion = getPendingLegalConsentVersion();
+    const res = await verifyFn(consentVersion ? { consentVersion } : {});
     const data = res?.data || null;
     if (data && (data.needsTokenRefresh || data.status === 'approved')) {
       await user.getIdToken(true).catch(() => {});
@@ -205,7 +220,7 @@ export async function signInWithGoogleUnified({
         message: '¡Sesión iniciada con Google!'
       };
     } catch (nativeErr) {
-      console.warn('[GoogleAuth Native Error]:', nativeErr);
+      console.warn('[GoogleAuth Native Error]:', nativeErr?.code || nativeErr?.message);
       const errMsg = String(nativeErr?.message || nativeErr || '');
       const errLower = errMsg.toLowerCase();
       if (
@@ -312,7 +327,7 @@ export async function signInWithGoogleUnified({
       }
     }
 
-    console.warn('Error en login/link con Google:', err);
+    console.warn('Error en login/link con Google:', err?.code || err?.message);
     if (isIOSStandalone && errCode === 'auth/popup-closed-by-user') {
       throw new Error(
         'No se completó el acceso con Google en la app instalada de iOS. También puedes entrar con tu Correo y Contraseña en el formulario inferior.',
@@ -452,4 +467,86 @@ export async function signOutUnified({ authInstance = defaultAuth } = {}) {
   if (targetAuth) {
     await signOut(targetAuth);
   }
+}
+
+export async function reauthenticateCurrentUserUnified({ authInstance = defaultAuth, password = '' } = {}) {
+  const targetAuth = authInstance || defaultAuth;
+  const currentUser = targetAuth?.currentUser;
+  if (!currentUser) {
+    throw new Error('No hay una sesión activa para re-autenticar.');
+  }
+
+  const providerIds = (currentUser.providerData || []).map((p) => p?.providerId).filter(Boolean);
+  const usesGoogle = providerIds.includes('google.com');
+
+  if (usesGoogle) {
+    if (Capacitor.isNativePlatform()) {
+      const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      const idToken = result?.credential?.idToken;
+      if (!idToken) {
+        throw new Error('No se pudo confirmar tu identidad con Google en el dispositivo.');
+      }
+      const cred = GoogleAuthProvider.credential(idToken);
+      await reauthenticateWithCredential(currentUser, cred);
+      await currentUser.getIdToken(true).catch(() => {});
+      return true;
+    }
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    await reauthenticateWithPopup(currentUser, provider);
+    await currentUser.getIdToken(true).catch(() => {});
+    return true;
+  }
+
+  if (!currentUser.email || !password) {
+    throw new Error('Ingresa tu contraseña actual para confirmar la eliminación.');
+  }
+  const cred = EmailAuthProvider.credential(currentUser.email, password);
+  await reauthenticateWithCredential(currentUser, cred);
+  await currentUser.getIdToken(true).catch(() => {});
+  return true;
+}
+
+export async function deleteUserAccountUnified({
+  authInstance = defaultAuth,
+  functionsInstance = defaultFunctions,
+} = {}) {
+  const targetAuth = authInstance || defaultAuth;
+  const targetFunctions = functionsInstance || defaultFunctions;
+  const currentUser = targetAuth?.currentUser;
+  if (!currentUser) {
+    throw new Error('No hay una sesión activa.');
+  }
+  if (!targetFunctions) {
+    throw new Error('Servicio en la nube no disponible para eliminar la cuenta.');
+  }
+
+  await currentUser.getIdToken(true).catch(() => {});
+  const deleteFn = httpsCallable(targetFunctions, 'deleteUserAccount');
+  const res = await deleteFn({});
+
+  await Promise.all([
+    resetSrsLocalCache().catch(() => {}),
+    purgeAllLocalUserData().catch(() => {}),
+    Promise.resolve().then(() => clearEphemeralCallAudioRamCache()),
+  ]);
+
+  if (Capacitor.isNativePlatform()) {
+    await FirebaseAuthentication.signOut().catch(() => {});
+  }
+  if (targetAuth) {
+    await signOut(targetAuth).catch(() => {});
+  }
+
+  return res?.data || { deleted: true };
+}
+
+export async function exportUserDataUnified({ functionsInstance = defaultFunctions } = {}) {
+  const targetFunctions = functionsInstance || defaultFunctions;
+  if (!targetFunctions) {
+    throw new Error('Servicio en la nube no disponible para exportar tus datos.');
+  }
+  const exportFn = httpsCallable(targetFunctions, 'exportUserData');
+  const res = await exportFn({});
+  return res?.data || null;
 }

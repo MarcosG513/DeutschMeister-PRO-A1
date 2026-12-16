@@ -552,8 +552,8 @@ export const drivingAcademyClasses = [
         title: "Preposiciones fijas de Dativo: 'mit', 'bei' y 'seit'",
         blockPromptEs: "¿Cómo dices: con mi colega en la empresa?",
         blockTargetDe: "mit meinem Kollegen bei der Firma",
-        promptEs: "¿Cómo dices: Trabajo desde hace dos meses con mi colega en Enpal?",
-        targetDe: "Ich arbeite seit zwei Monaten mit meinem Kollegen bei Enpal.",
+        promptEs: "¿Cómo dices: Trabajo desde hace dos meses con mi colega en la empresa?",
+        targetDe: "Ich arbeite seit zwei Monaten mit meinem Kollegen bei der Firma.",
         tipEs: "Seit, mit y bei van siempre con Dativo.",
         pauseSec: 7
       },

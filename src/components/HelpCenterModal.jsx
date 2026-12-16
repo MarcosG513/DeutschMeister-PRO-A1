@@ -24,6 +24,7 @@ import {
   filterToolsAtlas,
 } from '../data/helpGuidesContent';
 import { APP_VERSION } from '../config/appVersion';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 const TAB_ICON_MAP = {
   compass: Compass,
@@ -76,6 +77,7 @@ export default function HelpCenterModal({
 
   const tabRefs = useRef({});
   const topicRefs = useRef({});
+  const dialogRef = useRef(null);
 
   const nextSyncKey = `${Boolean(isOpen)}|${initialTab || 'start'}|${initialTopicId || ''}`;
   if (nextSyncKey !== syncKey) {
@@ -92,17 +94,8 @@ export default function HelpCenterModal({
     }
   }
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  // Delega tecla Escape, captura/restauración de foco y trampa Tab al hook accesible
+  useAccessibleModal(isOpen, onClose, dialogRef);
 
   useEffect(() => {
     if (!isOpen || !highlightedTopicId) return undefined;
@@ -147,11 +140,13 @@ export default function HelpCenterModal({
       onClick={() => onClose?.()}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[88dvh] bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden overflow-x-hidden"
+        className="w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[88dvh] bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden overflow-x-hidden focus:outline-none"
       >
         {/* Header con safe-area */}
         <div className="shrink-0 bg-slate-900 text-white px-4 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] sm:px-6 border-b border-slate-800">
@@ -293,10 +288,10 @@ export default function HelpCenterModal({
                 </div>
               </div>
 
-              {/* Leyenda oficial de 4 colores */}
+              {/* Código de 4 colores */}
               <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-xs">
                 <h4 className="text-sm font-black text-slate-900">
-                  Leyenda oficial de colores (género y plural)
+                  Código de colores (género y plural)
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {START_GUIDE.colorLegend.map((entry) => (
@@ -404,7 +399,7 @@ export default function HelpCenterModal({
                 <div className="relative">
                   <Search
                     size={16}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600"
                     aria-hidden="true"
                   />
                   <input
@@ -413,14 +408,14 @@ export default function HelpCenterModal({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     aria-label="Buscar herramienta en el Atlas"
                     placeholder="Buscar (ej. PDF, Fahrmodus, verbos, Goethe, repaso)..."
-                    className="w-full min-h-[44px] pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    className="w-full min-h-[44px] pl-9 pr-9 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Limpiar búsqueda"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-800 cursor-pointer"
                     >
                       <X size={15} aria-hidden="true" />
                     </button>

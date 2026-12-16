@@ -16,6 +16,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { fetchAuthenticatedPresentationPdf } from '../services/presentationPdfService';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -32,12 +33,16 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
   const [fromCache, setFromCache] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [pageText, setPageText] = useState('');
 
+  const dialogRef = useRef(null);
   const canvasRef = useRef(null);
   const viewportContainerRef = useRef(null);
   const pdfDocRef = useRef(null);
   const renderTaskRef = useRef(null);
   const touchStartRef = useRef(null);
+
+  useAccessibleModal(true, onClose, dialogRef);
 
   // Medir ancho disponible del visor para ajustar la página a la pantalla móvil o escritorio
   useEffect(() => {
@@ -182,6 +187,20 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
         await task.promise;
         if (!cancelled) {
           renderTaskRef.current = null;
+          try {
+            const textContent = await page.getTextContent();
+            if (!cancelled && Array.isArray(textContent?.items)) {
+              const extracted = textContent.items
+                .map((item) => item?.str || '')
+                .join(' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+              setPageText(extracted);
+            }
+          } catch {
+            // PDF sin capa de texto seleccionable: mantener resumen de página accesible
+            if (!cancelled) setPageText('');
+          }
         }
       } catch (err) {
         if (err?.name === 'RenderingCancelledException' || cancelled) return;
@@ -232,13 +251,10 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
     setReloadNonce((n) => n + 1);
   }, []);
 
-  // Atajos de teclado
+  // Atajos de teclado (Escape lo gestiona useAccessibleModal)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose?.();
-      } else if (e.key === 'ArrowLeft') {
+      if (e.key === 'ArrowLeft') {
         goPrevPage();
       } else if (e.key === 'ArrowRight') {
         goNextPage();
@@ -252,7 +268,7 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, goPrevPage, goNextPage, handleZoomIn, handleZoomOut, handleResetZoom]);
+  }, [goPrevPage, goNextPage, handleZoomIn, handleZoomOut, handleResetZoom]);
 
   // Deslizamiento horizontal táctil cuando no hay zoom ampliado
   const handleTouchStart = (e) => {
@@ -282,22 +298,24 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={`Presentación PDF: ${title || 'Clase Magistral'}`}
-      className="fixed inset-0 z-[95] min-h-[100dvh] w-full bg-slate-950/95 text-slate-100 flex flex-col overflow-hidden"
+      className="fixed inset-0 z-[95] min-h-[100dvh] w-full bg-slate-950/95 text-slate-100 flex flex-col overflow-hidden focus:outline-none"
     >
       {/* Cabecera fija con safe-area */}
       <header className="flex-shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 py-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] flex items-center justify-between gap-2">
         <div className="min-w-0 flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-400/15 text-amber-400 border border-amber-400/30 shrink-0">
+          <div className="p-2 rounded-xl bg-amber-400/15 text-amber-400 border border-amber-400/30 shrink-0" aria-hidden="true">
             <ShieldCheck size={18} />
           </div>
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-bold text-white truncate">
               {title || 'Presentación PDF'}
             </h2>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
               <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
                 <Lock size={10} /> Privado
               </span>
@@ -321,7 +339,7 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
       </header>
 
       {/* Área central del documento */}
-      <main
+      <div
         ref={viewportContainerRef}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -395,12 +413,17 @@ const SecurePdfViewerModal = ({ title, storagePath, uid, onClose }) => {
           <div className="my-auto flex flex-col items-center">
             <canvas
               ref={canvasRef}
+              role="img"
+              aria-label={`Página ${pageNumber} de ${numPages || '?'} — ${title || 'Presentación PDF'}`}
               onContextMenu={(e) => e.preventDefault()}
               className="rounded-xl shadow-2xl bg-white border border-slate-800 max-w-none"
             />
+            <div className="sr-only" aria-live="polite">
+              {`Página ${pageNumber} de ${numPages || '?'}. ${pageText || 'Diapositiva visual.'}`}
+            </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Barra inferior de controles táctiles (min 44px) */}
       <footer className="flex-shrink-0 bg-slate-900/95 border-t border-slate-800 px-3 sm:px-5 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2">

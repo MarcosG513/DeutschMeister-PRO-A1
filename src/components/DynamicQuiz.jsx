@@ -82,7 +82,7 @@ const DynamicQuiz = ({
 
   // --- ESTADOS DEL FLUJO DEL JUEGO ---
   const [quizState, setQuizState] = useState('config'); // 'config' | 'loading' | 'playing' | 'results'
-  const [loadingMessage, setLoadingMessage] = useState("🧠 Iniciando enlace neuronal con el Goethe-Institut...");
+  const [loadingMessage, setLoadingMessage] = useState("🧠 Preparando tus preguntas de práctica A1...");
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
@@ -119,7 +119,7 @@ const DynamicQuiz = ({
   useEffect(() => {
     if (quizState !== 'loading') return undefined;
     const messages = [
-      "🧠 Iniciando enlace neuronal con el Goethe-Institut...",
+      "🧠 Preparando tus preguntas de práctica A1...",
       "📚 Escaneando los archivos de gramática A1...",
       "⚙️ Forjando oraciones y trampas sintácticas...",
       "🔍 Ocultando las pistas en el texto alemán...",
@@ -160,7 +160,7 @@ const DynamicQuiz = ({
   // --- INICIAR QUIZ ---
   const handleStartQuiz = async (customAiTopic = null) => {
     setError(null);
-    setLoadingMessage("🧠 Iniciando enlace neuronal con el Goethe-Institut...");
+    setLoadingMessage("🧠 Preparando tus preguntas de práctica A1...");
     setSelectedOption(null);
     setIsCorrect(null);
     setEliminatedOptions([]);
@@ -457,9 +457,9 @@ const DynamicQuiz = ({
 
             {/* SECCIÓN 1: ÁMBITO (SCOPE) */}
             <div className="w-full max-w-xl mb-6">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2.5">
+              <p className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2.5">
                 1. Ámbito de Vocabulario
-              </label>
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <button
                   type="button"
@@ -532,7 +532,7 @@ const DynamicQuiz = ({
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-lg">🤖</span>
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
-                      Gemini IA
+                      Con IA
                     </span>
                   </div>
                   <span className="font-bold text-sm">Tema con IA</span>
@@ -543,9 +543,9 @@ const DynamicQuiz = ({
 
             {/* SECCIÓN 2: TAMAÑO DE LA SESIÓN */}
             <div className="w-full max-w-xl mb-8">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2.5">
+              <p className="text-xs font-bold text-slate-600 uppercase tracking-wider block mb-2.5">
                 2. Formato y Longitud
-              </label>
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {[
                   { id: 10, label: '10 Preguntas', badge: '⚡ Sprint (2 min)' },
@@ -573,18 +573,19 @@ const DynamicQuiz = ({
             {/* SI SE ELIGE MODO IA: ENTRADA DE TEMA Y SUGERENCIAS */}
             {scope === 'ai' && (
               <div className="w-full max-w-xl mb-8 bg-purple-50/40 p-4 rounded-2xl border border-purple-100 animate-in fade-in duration-200">
-                <label className="text-xs font-bold text-purple-900 uppercase tracking-wider block mb-2">
+                <label htmlFor="quiz-ai-topic" className="text-xs font-bold text-purple-900 uppercase tracking-wider block mb-2">
                   Escribe el tema para el examinador IA
                 </label>
                 <div className="flex flex-col sm:flex-row gap-2 mb-3">
                   <input
+                    id="quiz-ai-topic"
                     type="text"
                     placeholder="Ej. Dativo, Acusativo, Números, La Familia..."
                     value={tema}
                     onChange={(e) => setTema(e.target.value)}
                     onFocus={scrollInputIntoView}
                     onKeyDown={(e) => { if (e.key === 'Enter') handleStartQuiz(); }}
-                    className="flex-1 px-4 py-2.5 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 font-medium text-slate-800 text-sm shadow-sm"
+                    className="flex-1 px-4 py-2.5 bg-white border border-purple-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 font-medium text-slate-800 placeholder:text-slate-500 text-sm shadow-sm"
                   />
                 </div>
                 <div className="overflow-x-auto whitespace-nowrap flex gap-1.5 pb-1 custom-scrollbar">
@@ -606,8 +607,8 @@ const DynamicQuiz = ({
             )}
 
             {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl w-full max-w-xl text-center flex items-center justify-center gap-2">
-                <XCircle size={18} /> {error}
+              <div role="alert" aria-live="assertive" className="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 text-sm rounded-xl w-full max-w-xl text-center flex items-center justify-center gap-2">
+                <XCircle size={18} aria-hidden="true" /> {error}
               </div>
             )}
 
@@ -668,7 +669,7 @@ const DynamicQuiz = ({
                   {currentQuestion.type === 'bimodal_es_de' && '🔄 Producción (ES ➔ DE)'}
                   {currentQuestion.type === 'bimodal_de_es' && '🔄 Reconocimiento (DE ➔ ES)'}
                   {currentQuestion.type === 'srs_error' && '🧠 Corrección de Repaso Inteligente'}
-                  {currentQuestion.type === 'ai_prompt' && '🤖 Examinador IA Goethe'}
+                  {currentQuestion.type === 'ai_prompt' && '🤖 Práctica asistida por IA'}
                 </span>
               </div>
 
@@ -701,14 +702,15 @@ const DynamicQuiz = ({
                 <button
                   type="button"
                   onClick={handlePlayQuestionAudio}
+                  aria-label="Escuchar pronunciación en alemán"
                   className={`absolute top-3 right-3 p-2.5 rounded-xl transition-all shadow-sm cursor-pointer ${
                     isPlayingAudio 
                       ? 'bg-blue-600 text-white animate-pulse shadow-blue-500/30' 
-                      : 'bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 hover:border-blue-300'
+                      : 'bg-white hover:bg-blue-50 text-blue-700 border border-slate-200 hover:border-blue-300'
                   }`}
                   title="Escuchar pronunciación en alemán"
                 >
-                  <Volume2 size={20} />
+                  <Volume2 size={20} aria-hidden="true" />
                 </button>
               )}
 
@@ -770,11 +772,11 @@ const DynamicQuiz = ({
                   btnClass = "bg-slate-100 border-slate-200 text-slate-300 line-through opacity-30 cursor-not-allowed";
                 } else if (selectedOption !== null) {
                   if (isCorrectAnswer) {
-                    btnClass = "bg-emerald-600 border-emerald-600 text-white font-black shadow-md shadow-emerald-600/30 scale-[1.01]";
+                    btnClass = "bg-emerald-700 border-emerald-700 text-white font-black shadow-md shadow-emerald-700/30 scale-[1.01]";
                   } else if (isSelected) {
-                    btnClass = "bg-rose-600 border-rose-600 text-white font-black shadow-md shadow-rose-600/30";
+                    btnClass = "bg-rose-700 border-rose-700 text-white font-black shadow-md shadow-rose-700/30";
                   } else {
-                    btnClass = "bg-slate-50 border-slate-100 text-slate-300 opacity-40 cursor-not-allowed";
+                    btnClass = "bg-slate-50 border-slate-200 text-slate-500 opacity-60 cursor-not-allowed";
                   }
                 }
 
@@ -850,16 +852,16 @@ const DynamicQuiz = ({
             if (isSurvival) {
               return { 
                 grade: `Supervivencia: ${score} Aciertos`, 
-                color: "text-orange-600 border-orange-200", 
+                color: "text-orange-800 border-orange-200", 
                 bg: "bg-orange-50", 
                 icon: "🔥", 
                 msg: `Racha heroica de ${score} respuestas correctas con 3 vidas.` 
               };
             }
-            if (percentage >= 90) return { grade: "Sehr Gut (Sobresaliente)", color: "text-emerald-600 border-emerald-200", bg: "bg-emerald-50", icon: "🏆", msg: "¡Dominio total! Tienes nivel sobresaliente en este bloque." };
-            if (percentage >= 70) return { grade: "Gut (Notable)", color: "text-blue-600 border-blue-200", bg: "bg-blue-50", icon: "🎯", msg: "¡Gran trabajo! Tienes las estructuras clave consolidadas." };
-            if (percentage >= 60) return { grade: "Ausreichend (Suficiente)", color: "text-amber-600 border-amber-200", bg: "bg-amber-50", icon: "⚠️", msg: "Aprobado. Te recomendamos repasar los términos fallados." };
-            return { grade: "Nicht bestanden (Reprobado)", color: "text-rose-600 border-rose-200", bg: "bg-rose-50", icon: "❌", msg: "Hubo varios tropiezos. ¡Aprovecha la función Smart Review para dominarlas!" };
+            if (percentage >= 90) return { grade: "Sehr Gut (Sobresaliente)", color: "text-emerald-800 border-emerald-200", bg: "bg-emerald-50", icon: "🏆", msg: "¡Dominio total! Tienes nivel sobresaliente en este bloque." };
+            if (percentage >= 70) return { grade: "Gut (Notable)", color: "text-blue-700 border-blue-200", bg: "bg-blue-50", icon: "🎯", msg: "¡Gran trabajo! Tienes las estructuras clave consolidadas." };
+            if (percentage >= 60) return { grade: "Ausreichend (Suficiente)", color: "text-amber-800 border-amber-200", bg: "bg-amber-50", icon: "⚠️", msg: "Aprobado. Te recomendamos repasar los términos fallados." };
+            return { grade: "Nicht bestanden (Reprobado)", color: "text-rose-700 border-rose-200", bg: "bg-rose-50", icon: "❌", msg: "Hubo varios tropiezos. ¡Aprovecha la función Smart Review para dominarlas!" };
           };
 
           const feedback = getFeedback();
@@ -870,8 +872,8 @@ const DynamicQuiz = ({
               <h3 className="text-2xl sm:text-3xl font-black text-slate-800 text-center mb-1">
                 Boletín Pedagógico de Resultados
               </h3>
-              <p className="text-slate-500 text-xs sm:text-sm mb-6">
-                Evaluación completada con estándar Goethe A1
+              <p className="text-slate-600 text-xs sm:text-sm mb-6 text-center">
+                {scope === 'ai' ? 'Preguntas generadas con IA · ' : ''}Evaluación orientativa de práctica (sin validez oficial)
               </p>
 
               {/* TARJETA DE PUNTUACIÓN */}
@@ -916,7 +918,7 @@ const DynamicQuiz = ({
                           <p className="font-bold text-slate-800 truncate">
                             {fq.questionText}
                           </p>
-                          <p className="text-emerald-600 font-semibold truncate">
+                          <p className="text-emerald-700 font-semibold truncate">
                             ✓ Respuesta: {fq.correctAnswer}
                           </p>
                         </div>
@@ -924,10 +926,11 @@ const DynamicQuiz = ({
                           <button
                             type="button"
                             onClick={() => playGermanAudio(fq.audioText, { voice: 'Charon', type: fq.audioType || 'vocab' })}
-                            className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-600 rounded-lg transition shrink-0 cursor-pointer"
+                            aria-label="Escuchar pronunciación en alemán"
+                            className="p-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition shrink-0 cursor-pointer"
                             title="Escuchar pronunciación"
                           >
-                            <Volume2 size={16} />
+                            <Volume2 size={16} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -971,7 +974,7 @@ const DynamicQuiz = ({
                   stopCurrentAudio();
                   onExit();
                 }}
-                className="text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-600 transition underline mt-2 cursor-pointer"
+                className="text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-800 transition underline mt-2 cursor-pointer"
               >
                 Volver a las Flashcards
               </button>

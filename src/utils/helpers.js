@@ -2142,6 +2142,58 @@ export const resetLocalUserCaches = async () => {
   });
 };
 
+const NAMED_LOCALFORAGE_STORES = [
+  { name: 'DeutschMeisterReadlePRO', storeName: 'readle_library_state' },
+  { name: 'DeutschMeisterSerializedBooks', storeName: 'serialized_books_state' },
+  { name: 'DeutschMeisterAudioCache', storeName: 'german_tts_cache' },
+  { name: 'DeutschMeisterAudioCache', storeName: 'audio_alias_index' },
+  { name: 'DeutschMeisterMediaCache', storeName: 'offline_visual_blobs' },
+  { name: 'DeutschMeisterContentPacks', storeName: 'podcast_packs' },
+  { name: 'DeutschMeisterContentPacks', storeName: 'phrase_packs' },
+];
+
+/**
+ * Purga íntegra de todo almacenamiento local del dispositivo/navegador al eliminar cuenta (DSGVO Art. 17).
+ */
+export const purgeAllLocalUserData = async () => {
+  await resetLocalUserCaches();
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const toDelete = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith('dm_') || key.startsWith('deutschmeister_') || key === 'global_regen_reset_v3')) {
+          toDelete.push(key);
+        }
+      }
+      toDelete.forEach((k) => localStorage.removeItem(k));
+    }
+  } catch {
+    // Ignorar error de localStorage
+  }
+
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.clear();
+    }
+  } catch {
+    // Ignorar error de sessionStorage
+  }
+
+  try {
+    await localforage.clear();
+  } catch {
+    // Ignorar error en store por defecto
+  }
+
+  await Promise.all(
+    NAMED_LOCALFORAGE_STORES.map(({ name, storeName }) =>
+      localforage.createInstance({ name, storeName }).clear().catch(() => {})
+    )
+  );
+};
+
 /**
  * Purga y reinicializa limpiamente las métricas contaminadas de QA con lápida v2.
  * Estrictamente deshabilitado fuera de `import.meta.env.DEV`.

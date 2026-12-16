@@ -290,10 +290,10 @@ const GoetheSprechenExam = ({ onComplete }) => {
           </div>
           <div>
             <h3 className="font-black text-base sm:text-lg leading-tight">
-              {examTrack === 'A1' ? 'Goethe-Zertifikat A1: Sprechen (Simulador Oral)' : 'Puente A2 / DTZ: Interacción Oral y Planificación'}
+              {examTrack === 'A1' ? 'Práctica Oral estilo A1: Sprechen (Simulador independiente)' : 'Puente A2 / DTZ: Interacción Oral y Planificación'}
             </h3>
             <p className="text-blue-200 text-xs">
-              Voz modelo en alemán + Práctica de micrófono ({practicedUniqueCards}/{totalCardsCount} bloques practicados · {trackPrefix === 't' ? `${proportionalScore}/15 Pts est.` : 'A2/DTZ'})
+              Voz sintética modelo + Práctica orientativa de micrófono ({practicedUniqueCards}/{totalCardsCount} bloques practicados · {trackPrefix === 't' ? `${proportionalScore}/15 Pts est.` : 'A2/DTZ'})
             </p>
           </div>
         </div>
@@ -301,7 +301,7 @@ const GoetheSprechenExam = ({ onComplete }) => {
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label="Nivel de examen Sprechen" className="flex items-center gap-1 bg-blue-900/90 p-1 rounded-xl border border-blue-700/60">
             {[
-              { id: 'A1', label: 'A1 Oficial' },
+              { id: 'A1', label: 'Nivel A1' },
               { id: 'DTZ', label: 'Puente A2/DTZ' },
             ].map((t) => (
               <button
@@ -622,6 +622,9 @@ const GoetheSprechenExam = ({ onComplete }) => {
 
       </div>
 
+        <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
+          Práctica oral independiente con reconocimiento de voz del dispositivo/navegador (solo durante el ejercicio) y audio sintético IA. Sin afiliación con Goethe-Institut, telc ni BAMF; puntuación orientativa sin validez oficial.
+        </p>
     </div>
   );
 };

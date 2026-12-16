@@ -153,7 +153,7 @@ export default function SerializedBookReader({
   const generateNextEpisodeForBook = async (targetBook) => {
     if (!targetBook || isGenerating) return;
     if (!functions) {
-      setGenError('Firebase Functions no está disponible sin conexión.');
+      setGenError('Sin conexión a internet: necesitas red para generar un nuevo episodio.');
       return;
     }
     const nextEpNum = (targetBook.episodes?.length || 0) + 1;
@@ -351,7 +351,7 @@ export default function SerializedBookReader({
               Lectura E3–E5 · Libros Serializados en Alemán
             </h2>
             <p className="text-xs sm:text-sm text-slate-600">
-              Lee series continuas por episodios guardadas en tu dispositivo. Toca cualquier palabra para guardarla para repasar.
+              Episodios y audio sintético generados con inteligencia artificial para practicar lectura. Toca cualquier palabra para guardarla para repasar.
             </p>
           </div>
 

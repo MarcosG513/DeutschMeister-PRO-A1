@@ -88,17 +88,17 @@ const SVGClock = ({ deWord }) => {
 
   return (
     <div className="w-full h-full flex items-center justify-center bg-slate-50 p-2 select-none relative">
-      <svg width="100%" height="100%" viewBox="0 0 200 200" className="max-w-[120px] drop-shadow-md">
+      <svg width="100%" height="100%" viewBox="0 0 200 200" role="img" aria-label={`Reloj analógico mostrando ${deWord}`} className="max-w-[120px] drop-shadow-md">
         <circle cx="100" cy="100" r="92" fill="#e2e8f0" />
         <circle cx="100" cy="100" r="90" fill={faceBg} stroke="#cbd5e1" strokeWidth="2" />
         
         {highlightArc}
         {markers}
 
-        <text x="100" y="38" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">12</text>
-        <text x="162" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">3</text>
-        <text x="100" y="162" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">6</text>
-        <text x="38" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">9</text>
+        <text aria-hidden="true" x="100" y="38" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">12</text>
+        <text aria-hidden="true" x="162" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">3</text>
+        <text aria-hidden="true" x="100" y="162" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">6</text>
+        <text aria-hidden="true" x="38" y="100" textAnchor="middle" dominantBaseline="central" fontSize="13" fontWeight="bold" fill="#475569" fontFamily="sans-serif">9</text>
 
         {config.isQuestion ? (
           <g>
@@ -517,21 +517,24 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
             <div className="flex items-center gap-1.5 absolute top-3 right-3 z-30">
               {/* Botón Imagen con Nano Banana 2 Lite (gemini-3.1-flash-lite-image) */}
               <button
+                type="button"
                 onClick={(e) => handleRegenerateMedia(wordObj, "image", e)}
                 disabled={isRegenerating}
+                aria-label={isDev ? "Regenerar imagen con IA" : "Generar o regenerar imagen con IA"}
                 title={isDev ? "Regenerar imagen (Modo Dev)" : "Generar/Regenerar imagen con IA"}
-                className="p-1.5 rounded-lg bg-white/90 shadow hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 transition disabled:opacity-50"
+                className="p-1.5 rounded-lg bg-white/90 shadow hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 transition disabled:opacity-50"
               >
-                <Sparkles className={isRegenerating && regenType === 'image' ? "animate-spin text-indigo-600" : ""} size={16}/>
+                <Sparkles className={isRegenerating && regenType === 'image' ? "animate-spin text-indigo-700" : ""} size={16} aria-hidden="true"/>
               </button>
 
               {/* Botón Video con Gemini Omni Flash (Exclusivo Verbos de Movimiento/Kinestésicos) */}
               {canShowVideoButton && (
                 <button
+                  type="button"
                   onClick={(e) => handleRegenerateMedia(wordObj, "video", e)}
                   disabled={isRegenerating}
                   title={isDev ? "Regenerar video cinético (Modo Dev)" : "Generar/Regenerar video cinético"}
-                  className="p-1.5 rounded-lg bg-amber-500 text-white shadow hover:bg-amber-600 transition flex items-center gap-1 text-[11px] font-bold px-2 disabled:opacity-50"
+                  className="p-1.5 rounded-lg bg-amber-500 text-slate-950 shadow hover:bg-amber-400 transition flex items-center gap-1 text-[11px] font-bold px-2 disabled:opacity-50"
                 >
                   <Film className={isRegenerating && regenType === 'video' ? "animate-pulse" : ""} size={14}/>
                   <span>{isRegenerating && regenType === 'video' ? 'Creando...' : 'Video'}</span>
@@ -570,19 +573,25 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                    className="w-44 h-44 max-h-full max-w-full object-contain rounded-2xl drop-shadow-md mx-auto"
                  />
                ) : (
-                 <img
-                   src={cardImage || activeMediaUrl || "/placeholder-card.png"}
-                   alt={wordObj.de}
-                   onError={() => setImgLoadFailed(true)}
-                   className="w-44 h-44 max-h-full max-w-full object-contain rounded-2xl drop-shadow-md mx-auto mix-blend-multiply cursor-zoom-in hover:scale-105 transition-transform"
+                 <button
+                   type="button"
                    onClick={(e) => {
                      e.stopPropagation();
                      const resolvedZoomUrl = activeMediaUrl || cardImage || wordObj.imageUrl;
                      if (typeof setFullscreenImage === 'function' && resolvedZoomUrl) {
-                       setFullscreenImage(resolvedZoomUrl);
+                       setFullscreenImage({ url: resolvedZoomUrl, alt: wordObj.de });
                      }
                    }}
-                 />
+                   aria-label={`Ampliar imagen de ${wordObj.de}`}
+                   className="w-full h-full flex items-center justify-center cursor-zoom-in focus-visible:ring-2 focus-visible:ring-indigo-600 rounded-xl"
+                 >
+                   <img
+                     src={cardImage || activeMediaUrl || "/placeholder-card.png"}
+                     alt={wordObj.de}
+                     onError={() => setImgLoadFailed(true)}
+                     className="w-44 h-44 max-h-full max-w-full object-contain rounded-2xl drop-shadow-md mx-auto mix-blend-multiply hover:scale-105 transition-transform"
+                   />
+                 </button>
                )}
             </div>
           ) : (
@@ -615,7 +624,7 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                   <div></div> {/* Pilar invisible izquierdo para equilibrar */}
  
                   <div className="flex items-center justify-center gap-1 min-w-0 w-full overflow-hidden">
-                    <h3 className={`font-bold leading-tight text-center break-words min-w-0 w-full px-1 shrink-0 overflow-hidden whitespace-pre-line ${
+                    <h3 lang="de" className={`font-bold leading-tight text-center break-words min-w-0 w-full px-1 shrink-0 overflow-hidden whitespace-pre-line ${
                       (deMainTitle?.length || 0) > 20
                         ? 'text-xs md:text-sm'
                         : (deMainTitle?.length || 0) > 12
@@ -623,32 +632,34 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                           : 'text-base md:text-lg'
                     } ${
                       effectivePronunciationStatus?.startsWith('success') 
-                        ? 'text-emerald-500' 
+                        ? 'text-emerald-700' 
                         : effectivePronunciationStatus === 'error' 
-                          ? 'text-rose-500' 
+                          ? 'text-rose-700' 
                           : 'text-slate-800'
                     }`}>
                       <span className="block leading-tight">{deMainTitle}</span>
                       {deTitleCode && (
-                        <span className="block text-xs md:text-sm font-normal text-slate-500 mt-0.5 tracking-normal">
+                        <span className="block text-xs md:text-sm font-normal text-slate-600 mt-0.5 tracking-normal">
                           {deTitleCode}
                         </span>
                       )}
                     </h3>
-                    {effectivePronunciationStatus === 'success-singular' && <Check size={16} className="text-emerald-500 animate-bounce shrink-0" />}
+                    {effectivePronunciationStatus === 'success-singular' && <Check size={16} className="text-emerald-700 animate-bounce shrink-0" aria-hidden="true" />}
                   </div>
  
                   <div className="flex justify-center items-center">
                     <button
+                      type="button"
                       onClick={handleSpeakWord}
-                      className={`p-1.5 rounded-full transition-all duration-300 flex items-center justify-center ${
+                      aria-label={`Escuchar ${deMainTitle}`}
+                      className={`p-1.5 rounded-full transition-all duration-300 flex items-center justify-center cursor-pointer ${
                         isPlayingAudio
-                          ? 'bg-indigo-100 text-indigo-600 scale-110 shadow-sm animate-pulse'
-                          : 'text-slate-400 hover:bg-slate-100 hover:text-indigo-500 active:scale-95'
+                          ? 'bg-indigo-100 text-indigo-700 scale-110 shadow-sm animate-pulse'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-indigo-700 active:scale-95'
                       }`}
                       title="Escuchar pronunciación"
                     >
-                      <Volume2 size={16} />
+                      <Volume2 size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -689,7 +700,10 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                 )}
                 
                 {wordObj.plural && wordObj.plural !== "-" && (
-                  <div 
+                  <button
+                    type="button"
+                    lang="de"
+                    aria-label={`Escuchar plural ${wordObj.plural}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       isPlayingThisCardRef.current = true;
@@ -709,44 +723,54 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                     }}
                     className="mt-1 flex flex-col items-center bg-slate-50/80 hover:bg-slate-100/90 active:scale-95 cursor-pointer px-4 py-2 rounded-xl border border-slate-200 w-[95%] max-w-[240px] md:max-w-[280px] shadow-sm shrink-0 transition"
                     title="Escuchar plural en alemán"
-                    role="button"
-                    tabIndex={0}
                   >
                     <div className="flex items-center justify-center gap-1 min-w-0 w-full">
                       <span className={`text-sm md:text-base font-semibold leading-tight text-center break-words transition-colors truncate ${
-                        effectivePronunciationStatus === 'success-plural' ? 'text-emerald-600 font-bold' : 'text-slate-700'
+                        effectivePronunciationStatus === 'success-plural' ? 'text-emerald-700 font-bold' : 'text-slate-800'
                       }`}>
                         Pl: {wordObj.plural}
                       </span>
-                      {effectivePronunciationStatus === 'success-plural' && <Check size={14} className="text-emerald-600 animate-bounce shrink-0" />}
+                      {effectivePronunciationStatus === 'success-plural' && <Check size={14} className="text-emerald-700 animate-bounce shrink-0" aria-hidden="true" />}
                     </div>
                     {wordObj.pluralPron && (
-                      <span className="text-xs md:text-sm text-slate-400 font-medium leading-tight mt-1 text-center break-words w-full">
+                      <span className="text-xs md:text-sm text-slate-600 font-medium leading-tight mt-1 text-center break-words w-full">
                         [{wordObj.pluralPron}]
                       </span>
                     )}
-                  </div>
+                  </button>
                 )}
               </div>
               
               <div className="absolute left-2 bottom-2 flex gap-1 z-30">
-                 <button onClick={(e) => { e.stopPropagation(); if(openAiTutor) openAiTutor(wordObj, e); }} className="text-slate-400 hover:text-blue-500 p-1 rounded-full transition-colors" title="Preguntar a IA" aria-label="Preguntar a tutor de Inteligencia Artificial">
-                    <Bot size={16} />
+                 <button type="button" onClick={(e) => { e.stopPropagation(); if(openAiTutor) openAiTutor(wordObj, e); }} className="text-slate-600 hover:text-blue-700 p-1.5 rounded-full transition-colors cursor-pointer" title="Preguntar a IA" aria-label="Preguntar a tutor de Inteligencia Artificial">
+                    <Bot size={16} aria-hidden="true" />
                  </button>
+              </div>
+
+              <div className="absolute inset-x-0 bottom-2 flex justify-center z-30 pointer-events-none">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); setFlipped((prev) => !prev); }}
+                  aria-label={`Voltear tarjeta de ${deMainTitle} para ver traducción`}
+                  className="pointer-events-auto text-[11px] font-bold text-slate-600 hover:text-indigo-700 hover:bg-slate-100 px-2.5 py-0.5 rounded-full transition cursor-pointer"
+                >
+                  Ver traducción
+                </button>
               </div>
  
               <div className="absolute right-2 bottom-2 flex gap-1 z-30">
-                <button 
+                <button
+                  type="button"
                   onClick={handlePronunciation} 
-                  className={`p-1.5 rounded-full transition-colors ${
+                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                     effectivePronunciationStatus === 'listening' 
                       ? 'bg-rose-600 text-white animate-pulse ring-2 ring-rose-300 shadow-sm' 
-                      : 'text-slate-400 hover:text-green-500 hover:bg-slate-100'
+                      : 'text-slate-600 hover:text-emerald-700 hover:bg-slate-100'
                   }`} 
-                  title={effectivePronunciationStatus === 'listening' ? 'Escuchando… Toca para evaluar' : 'Practicar pronunciación'} 
+                  title={effectivePronunciationStatus === 'listening' ? 'Escuchando… Toca para evaluar' : 'Practicar pronunciación (usa micrófono)'} 
                   aria-label={effectivePronunciationStatus === 'listening' ? 'Escuchando en alemán, toca para evaluar' : 'Practicar pronunciación por micrófono'}
                 >
-                  <Mic size={16} />
+                  <Mic size={16} aria-hidden="true" />
                 </button>
               </div>
              </div>
@@ -756,14 +780,14 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
         <div className={`absolute inset-0 backface-hidden rotate-y-180 bg-[#1e3a8a] border-2 border-[#1e3a8a] text-white rounded-xl shadow-md flex flex-col w-full h-full justify-between items-center p-3 pb-7 text-center overflow-hidden ${flipped ? 'pointer-events-auto' : 'pointer-events-none'}`}>
           
           <div className="flex-1 flex flex-col items-center justify-center w-full h-auto py-1.5 min-h-0">
-            <span className="text-[9px] font-semibold text-blue-300/80 mb-0.5 tracking-wider uppercase">{wordObj.type}</span>
+            <span className="text-[9px] font-semibold text-blue-100 mb-0.5 tracking-wider uppercase">{wordObj.type}</span>
             {(() => {
               const { main: esMain, sub: esSub } = splitParentheticalText(wordObj.es);
               return (
                 <div className="font-bold text-sm md:text-base text-yellow-400 leading-tight text-center break-words w-full px-2 shrink-0 whitespace-pre-line">
                   <span className="block">{esMain}</span>
                   {esSub && (
-                    <span className="block text-xs font-normal text-blue-200 mt-0.5 tracking-normal">
+                    <span className="block text-xs font-normal text-blue-100 mt-0.5 tracking-normal">
                       {esSub}
                     </span>
                   )}
@@ -783,14 +807,17 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                     : "text-sm md:text-base leading-snug font-bold text-white";
                 
                 const esTextClass = deLength > 60 
-                  ? "text-[9px] md:text-[10px] leading-tight font-medium text-blue-200/70" 
+                  ? "text-[9px] md:text-[10px] leading-tight font-medium text-blue-100" 
                   : deLength > 40 
-                    ? "text-[10px] md:text-xs leading-snug font-medium text-blue-200/70" 
-                    : "text-xs md:text-sm leading-snug font-medium text-blue-200/70";
+                    ? "text-[10px] md:text-xs leading-snug font-medium text-blue-100" 
+                    : "text-xs md:text-sm leading-snug font-medium text-blue-100";
                 
                 return (
-                  <div 
-                    className="mt-1.5 w-full px-2.5 py-1.5 bg-white/10 rounded-xl cursor-pointer hover:bg-white/20 transition-all active:scale-95 flex flex-col gap-0.5 shadow-sm border border-white/5 relative z-50 min-h-0"
+                  <button
+                    type="button"
+                    lang="de"
+                    aria-label={`Escuchar ejemplo: ${oracionDe}`}
+                    className="mt-1.5 w-full px-2.5 py-1.5 bg-white/10 rounded-xl cursor-pointer hover:bg-white/20 transition-all active:scale-95 flex flex-col items-center gap-0.5 shadow-sm border border-white/10 relative z-50 min-h-0"
                     onClick={handleSpeakSentence}
                     onPointerDown={(e) => e.stopPropagation()}
                     title="Escuchar oración en alemán"
@@ -800,24 +827,35 @@ const PresentationVocabCard = ({ wordObj, cardImages, generateCardImage, isImage
                     </p>
                     
                     {wordObj.exampleSentenceEs && (
-                      <p className={`italic pointer-events-none ${esTextClass}`}>
+                      <p lang="es" className={`italic pointer-events-none ${esTextClass}`}>
                         {wordObj.exampleSentenceEs}
                       </p>
                     )}
-                  </div>
+                  </button>
                 );
               })()
             )}
           </div>
 
           <div className="absolute left-2 bottom-2 flex gap-1 z-50">
-            <button onClick={(e) => { e.stopPropagation(); if (openAiTutor) openAiTutor(wordObj, e); }} className="text-blue-300 hover:text-white p-1 rounded-full transition-colors" title="Preguntar a IA" aria-label="Preguntar a tutor de Inteligencia Artificial">
-               <Bot size={16} />
+            <button type="button" onClick={(e) => { e.stopPropagation(); if (openAiTutor) openAiTutor(wordObj, e); }} className="text-blue-200 hover:text-white p-1.5 rounded-full transition-colors cursor-pointer" title="Preguntar a IA" aria-label="Preguntar a tutor de Inteligencia Artificial">
+               <Bot size={16} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="absolute inset-x-0 bottom-2 flex justify-center z-50 pointer-events-none">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setFlipped((prev) => !prev); }}
+              aria-label={`Voltear tarjeta de ${deMainTitle} al frente`}
+              className="pointer-events-auto text-[11px] font-bold text-blue-100 hover:text-white hover:bg-white/10 px-2.5 py-0.5 rounded-full transition cursor-pointer"
+            >
+              Ver frente
             </button>
           </div>
 
           <div className="absolute right-2 bottom-2 flex gap-1 z-50">
-             <button onClick={handleSpeakWord} className="text-blue-300 hover:text-white hover:bg-white/10 p-1 rounded-full transition-colors" title="Escuchar" aria-label="Escuchar palabra en alemán">
+             <button type="button" onClick={handleSpeakWord} className="text-blue-200 hover:text-white hover:bg-white/10 p-1.5 rounded-full transition-colors cursor-pointer" title="Escuchar" aria-label="Escuchar palabra en alemán">
                <Volume2 size={16} />
              </button>
           </div>

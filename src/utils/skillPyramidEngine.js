@@ -19,7 +19,7 @@ export const SKILL_MAX_LEVELS = Object.freeze({
 export const TECHNICAL_SPECIALTIES = Object.freeze([
   {
     id: 'elektro_solar',
-    label: 'Electricidad e Instalaciones Indoor (Enpal)',
+    label: 'Electricidad e Instalaciones Indoor (Solar)',
     shortLabel: 'Elektro / Solar Indoor',
     description: 'Inversores, baterías, cuadros eléctricos, wallbox y cableado técnico interior.',
     chapterIds: [18, 20],

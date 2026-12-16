@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { WELCOME_TOUR_STEPS } from '../data/helpGuidesContent';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 const STEP_ICONS = {
   choose_path: Compass,
@@ -24,18 +25,10 @@ export default function WelcomeTourModal({
 }) {
   const titleId = useId();
   const [stepIndex, setStepIndex] = useState(0);
+  const dialogRef = useRef(null);
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onSkip?.();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onSkip]);
+  // Delega tecla Escape, captura/restauración de foco y trampa Tab al hook accesible
+  useAccessibleModal(isOpen, onSkip, dialogRef);
 
   if (!isOpen) return null;
 
@@ -52,11 +45,13 @@ export default function WelcomeTourModal({
       onClick={() => onSkip?.()}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[92dvh] bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden overflow-x-hidden"
+        className="w-full sm:max-w-lg max-h-[92dvh] bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden overflow-x-hidden focus:outline-none"
       >
         {/* Cabecera Tour */}
         <div className="bg-slate-900 text-white px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] space-y-3">
@@ -82,7 +77,7 @@ export default function WelcomeTourModal({
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-300">
               <span>Tour rápido DeutschMeister PRO</span>
               <span>
                 {safeIndex + 1} / {totalSteps}
@@ -134,7 +129,7 @@ export default function WelcomeTourModal({
             <button
               type="button"
               onClick={() => onSkip?.()}
-              className="min-h-[44px] px-3 py-2 rounded-xl text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-bold transition cursor-pointer"
             >
               Omitir tour
             </button>

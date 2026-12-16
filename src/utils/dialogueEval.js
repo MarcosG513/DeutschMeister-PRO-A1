@@ -79,7 +79,7 @@ export function evaluatePhraseAttempt(attemptDe, drill) {
     feedbackEs:
       missingTokens.length > 0
         ? `Revisa si falta algún elemento clave (${missingTokens.slice(0, 3).join(', ')}).`
-        : 'Compara tu frase con el modelo oficial alemán y vuelve a intentarlo.',
+        : 'Compara tu frase con el modelo alemán sugerido y vuelve a intentarlo.',
     missingTokens,
   };
 }

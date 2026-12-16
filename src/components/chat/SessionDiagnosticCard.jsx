@@ -279,6 +279,10 @@ export default function SessionDiagnosticCard({
                 </div>
               )}
 
+              <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 leading-relaxed">
+                Diagnóstico automático generado por IA con fines orientativos de práctica; puede contener imprecisiones y no equivale a una calificación oficial.
+              </p>
+
               {/* Checklist de misiones si existen */}
               {missions.length > 0 && (
                 <div className="space-y-2">

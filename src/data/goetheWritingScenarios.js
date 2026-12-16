@@ -91,10 +91,10 @@ export const FORM_SCENARIOS = [
     tabTitle: '2. Sprachschule',
     badge: 'Szenario 2',
     title: '🇩🇪 Sprachschule Anmeldung',
-    subTitle: 'Goethe-Institut München',
+    subTitle: 'Sprachschule München',
     situation:
-      'Carlos Gómez (24 Jahre alt), ein Student aus Kolumbien, wohnt zurzeit in München. Er möchte sich am Goethe-Institut für einen Intensivkurs Deutsch A1 anmelden. Er bevorzugt Unterricht am Vormittag (9:00 bis 12:30 Uhr). Die Kursgebühr von 380 Euro bezahlt er mit Kreditkarte.',
-    formTitle: 'KURS-ANMELDUNG - GOETHE-INSTITUT MÜNCHEN',
+      'Carlos Gómez (24 Jahre alt), ein Student aus Kolumbien, wohnt zurzeit in München. Er möchte sich an einer Sprachschule für einen Intensivkurs Deutsch A1 anmelden. Er bevorzugt Unterricht am Vormittag (9:00 bis 12:30 Uhr). Die Kursgebühr von 380 Euro bezahlt er mit Kreditkarte.',
+    formTitle: 'KURS-ANMELDUNG - SPRACHSCHULE MÜNCHEN',
     prefilled: [
       { label: 'Familienname:', value: 'Gómez' },
       { label: 'Alter:', value: '24 Jahre' },

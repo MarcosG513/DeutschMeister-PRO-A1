@@ -234,10 +234,10 @@ function HomeDashboard({
       const mod = goetheModules.find((g) => g.id === lastActivity.id);
       if (!mod) return null;
       return {
-        categoryLabel: 'Preparación Oficial Goethe / DTZ',
+        categoryLabel: 'Simulacros estilo Goethe / DTZ',
         emoji: '🏛️',
         title: mod.title,
-        subtitle: mod.desc || 'Entrenamiento oficial con simulador integrado',
+        subtitle: mod.desc || 'Práctica independiente con simulador integrado',
         ctaLabel: 'Retomar módulo Goethe',
         onLaunch: () => onOpenGoetheModule?.(mod.id),
       };
@@ -563,7 +563,7 @@ function HomeDashboard({
                 }`}
               >
                 <GraduationCap size={16} aria-hidden="true" />
-                <span>Plan Oficial A1–B1</span>
+                <span>Plan Estructurado A1–B1</span>
               </button>
               <button
                 type="button"
@@ -654,7 +654,7 @@ function HomeDashboard({
           <button
             type="button"
             onClick={() => onOpenSpecialView?.('call')}
-            className="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
+            className="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
           >
             <PhoneCall size={15} aria-hidden="true" />
             <span>Llamada en vivo (10 min)</span>
@@ -845,7 +845,7 @@ function HomeDashboard({
                 <button
                   type="button"
                   onClick={() => onOpenChapter?.(22, 'flashcards')}
-                  className="min-h-[44px] w-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer"
+                  className="min-h-[44px] w-full bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer"
                 >
                   Abrir Kapitel 22: Redemittel
                 </button>
@@ -855,10 +855,10 @@ function HomeDashboard({
                 <div className="space-y-2">
                   <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
                     <Trophy size={17} className="text-purple-600 shrink-0" aria-hidden="true" />
-                    <span>Examen Oficial Goethe &amp; DTZ</span>
+                    <span>Simulacros estilo Goethe &amp; DTZ</span>
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Las 4 pruebas oficiales con su guía PDF y pestañas Puente A2/DTZ integradas.
+                    Las 4 pruebas de práctica con su guía PDF y pestañas Puente A2/DTZ integradas.
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {goetheModules.map((mod) => (
@@ -964,7 +964,7 @@ function HomeDashboard({
                           ? 'bg-amber-400 border-amber-500 text-slate-950'
                           : wd.isToday
                             ? 'bg-amber-50 border-amber-300 text-amber-800'
-                            : 'bg-slate-100 border-slate-200 text-slate-400'
+                            : 'bg-slate-100 border-slate-200 text-slate-600'
                       }`}
                     >
                       {wd.key}
@@ -1088,7 +1088,7 @@ function HomeDashboard({
                 >
                   <div className="flex items-center justify-between gap-1 w-full">
                     <MessageCircle size={18} className="text-sky-700 shrink-0" aria-hidden="true" />
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-600 text-white truncate">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-700 text-white truncate">
                       Frase + Diálogo
                     </span>
                   </div>
@@ -1476,10 +1476,10 @@ function HomeDashboard({
                       )}
                     </div>
                     <div className="text-xs text-slate-600 leading-relaxed [text-wrap:pretty]">
-                      {pres.desc || `${pres.slides?.length || 0} diapositivas de entrenamiento oficial`}
+                      {pres.desc || `${pres.slides?.length || 0} diapositivas de práctica guiada`}
                     </div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 pt-0.5">
-                      <span>Iniciar entrenamiento oficial</span>
+                      <span>Iniciar práctica guiada</span>
                       <ArrowRight size={13} aria-hidden="true" />
                     </span>
                   </div>
