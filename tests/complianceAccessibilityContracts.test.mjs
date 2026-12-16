@@ -65,8 +65,8 @@ test('Static public legal pages and LegalDocumentModal expose real DDG § 5 / GD
     ['src/components/LegalDocumentModal.jsx', legalModal],
   ]) {
     assert.ok(
-      docText.includes('Marcos Guillermo Mogollón Ortega'),
-      `${docName} missing owner full name`
+      docText.includes('Marcos Mogollón'),
+      `${docName} missing owner name`
     );
     assert.ok(
       docText.includes('Am Dornbusch 4, 31303 Burgdorf'),
@@ -102,7 +102,7 @@ test('Static public legal pages and LegalDocumentModal expose real DDG § 5 / GD
   }
 
   const forbiddenPlaceholderPattern =
-    /\[NOMBRE COMPLETO|\[DIRECCIÓN POSTAL|\[CORREO DE CONTACTO|\[TELÉFONO O FORMULARIO/i;
+    /\[NOMBRE COMPLETO|\[DIRECCIÓN POSTAL|\[CORREO DE CONTACTO|\[TELÉFONO O FORMULARIO|Guillermo\s+Mogollón\s+Ortega/i;
   for (const filePath of [...collectTextFiles('public'), ...collectTextFiles('src')]) {
     const content = fs.readFileSync(filePath, 'utf8');
     assert.doesNotMatch(

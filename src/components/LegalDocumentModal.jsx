@@ -177,7 +177,7 @@ const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
               </p>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm space-y-1">
                 <p className="font-bold text-slate-900">Responsable del tratamiento (Art. 13 RGPD):</p>
-                <p><strong>Nombre / Titular:</strong> Marcos Guillermo Mogollón Ortega</p>
+                <p><strong>Nombre / Titular:</strong> Marcos Mogollón</p>
                 <p><strong>Dirección postal emplazable:</strong> Am Dornbusch 4, 31303 Burgdorf, Alemania</p>
                 <p>
                   <strong>Contacto:</strong>{' '}
@@ -263,7 +263,7 @@ const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
                 </a>
               </div>
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <p><strong>Nombre / Titular:</strong> Marcos Guillermo Mogollón Ortega</p>
+                <p><strong>Nombre / Titular:</strong> Marcos Mogollón</p>
                 <p><strong>Dirección postal emplazable:</strong> Am Dornbusch 4, 31303 Burgdorf, Alemania</p>
                 <p>
                   <strong>Correo electrónico:</strong>{' '}
