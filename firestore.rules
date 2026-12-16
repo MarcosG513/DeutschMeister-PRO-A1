@@ -217,7 +217,8 @@ service cloud.firestore {
         && hasOnlyAllowedFields([
           'uid', 'email', 'displayName', 'photoURL',
           'status', 'role', 'approvedBy', 'revokedBy',
-          'requestedAt', 'updatedAt'
+          'requestedAt', 'updatedAt',
+          'consentVersion', 'consentAcceptedAt'
         ])
         && hasRequiredFields(['uid', 'email', 'status', 'role'])
         && data.uid is string
@@ -240,7 +241,9 @@ service cloud.firestore {
         && isValidOptionalString('approvedBy', 0, 320)
         && isValidOptionalString('revokedBy', 0, 320)
         && (!('requestedAt' in data) || data.requestedAt is timestamp)
-        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
+        && isValidOptionalString('consentVersion', 0, 64)
+        && (!('consentAcceptedAt' in data) || data.consentAcceptedAt is timestamp);
     }
 
     function isValidAuthorizedEmailDoc(emailId) {

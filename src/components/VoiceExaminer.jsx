@@ -124,6 +124,9 @@ const VoiceExaminer = ({
             <p className="text-xs text-indigo-300 font-medium text-center">
               {isListening ? 'Escuchando… Toca para evaluar' : 'Toca el micrófono para hablar'}
             </p>
+            <p className="text-[11px] text-indigo-200/90 text-center leading-snug max-w-xs">
+              Tu voz se procesa solo durante el ejercicio mediante el reconocimiento de voz de tu dispositivo o navegador.
+            </p>
           </div>
 
           <div className="w-full pt-2">

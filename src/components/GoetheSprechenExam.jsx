@@ -622,9 +622,9 @@ const GoetheSprechenExam = ({ onComplete }) => {
 
       </div>
 
-      <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
-        Práctica oral independiente con reconocimiento de voz y audio sintético IA. Sin afiliación con Goethe-Institut, telc ni BAMF; puntuación orientativa sin validez oficial.
-      </p>
+        <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
+          Práctica oral independiente con reconocimiento de voz del dispositivo/navegador (solo durante el ejercicio) y audio sintético IA. Sin afiliación con Goethe-Institut, telc ni BAMF; puntuación orientativa sin validez oficial.
+        </p>
     </div>
   );
 };

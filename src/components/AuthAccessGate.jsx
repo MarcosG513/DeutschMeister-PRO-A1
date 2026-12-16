@@ -15,10 +15,12 @@ import {
   User,
   Eye,
   EyeOff,
-  Download
+  Download,
+  Trash2
 } from 'lucide-react';
 import InstallInstructionsModal from './InstallInstructionsModal';
 import LegalDocumentModal, { LEGAL_CONSENT_VERSION } from './LegalDocumentModal';
+import DeleteAccountDialog from './DeleteAccountDialog';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { scrollInputIntoView } from '../utils/helpers';
 import {
@@ -70,6 +72,10 @@ const AuthAccessGate = ({
   const [showPassword, setShowPassword] = useState(false);
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const isDeleteRequested =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('action') === 'delete-account';
 
   const {
     showWebInstallCard,
@@ -89,6 +95,12 @@ const AuthAccessGate = ({
       clearPresentationPdfCache().catch(() => {});
     }
   }, [isRevoked]);
+
+  useEffect(() => {
+    if (isDeleteRequested && !isChecking && !isUnauthenticated) {
+      setIsDeleteDialogOpen(true);
+    }
+  }, [isDeleteRequested, isChecking, isUnauthenticated]);
 
   const combinedError = localError || verificationError;
 
@@ -289,6 +301,11 @@ const AuthAccessGate = ({
           ) : isUnauthenticated ? (
             /* ESTADO A: NO AUTENTICADO */
             <div className="flex flex-col items-center text-center">
+              {isDeleteRequested && (
+                <div role="status" className="w-full mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold text-left">
+                  Inicia sesión con tu cuenta abajo para verificar tu identidad y eliminar tus datos permanentemente.
+                </div>
+              )}
               <h2 className="text-xl font-extrabold text-slate-900">
                 Acceso Autorizado Requerido
               </h2>
@@ -618,10 +635,20 @@ const AuthAccessGate = ({
                   type="button"
                   onClick={handleSwitchAccount}
                   disabled={isBusy}
-                  className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
                 >
-                  <LogOut size={16} />
+                  <LogOut size={16} aria-hidden="true" />
                   <span>Cambiar de cuenta / Cerrar sesión</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteDialogOpen(true)}
+                  disabled={isBusy}
+                  className="w-full min-h-[44px] bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 size={15} aria-hidden="true" />
+                  <span>Eliminar mi cuenta y solicitud</span>
                 </button>
               </div>
             </div>
@@ -677,6 +704,13 @@ const AuthAccessGate = ({
         isOpen={legalModalTab !== null}
         initialTab={legalModalTab || 'privacy'}
         onClose={() => setLegalModalTab(null)}
+      />
+      <DeleteAccountDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        user={user}
+        auth={auth}
+        onDeleted={() => setLocalSuccess('Tu cuenta y tus datos han sido eliminados permanentemente.')}
       />
     </div>
   );

@@ -643,6 +643,9 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                   {speechError}
                 </p>
               )}
+              <p className="text-[11px] text-slate-600">
+                El dictado por micrófono se procesa solo durante el ejercicio mediante el reconocimiento de voz de tu dispositivo o navegador.
+              </p>
             </div>
 
             {/* Botones de acción */}
@@ -924,6 +927,9 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                   {speechError}
                 </p>
               )}
+              <p className="text-[11px] text-slate-600">
+                El dictado por micrófono se procesa solo durante el ejercicio mediante el reconocimiento de voz de tu dispositivo o navegador.
+              </p>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button

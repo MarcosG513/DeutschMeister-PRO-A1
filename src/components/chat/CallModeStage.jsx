@@ -639,6 +639,12 @@ export default function CallModeStage({
             </div>
           </div>
 
+          <p className="text-[11px] text-zinc-300 bg-zinc-900/90 border border-zinc-800 rounded-xl px-3 py-2 leading-relaxed">
+            {platformMode === 'ios_pwa_mediarecorder'
+              ? 'Privacidad del micrófono: tu audio grabado se envía temporalmente al servicio de IA para transcribir tu respuesta en alemán y nunca se guarda en tu cuenta.'
+              : 'Privacidad del micrófono: tu voz se usa solo para evaluar tu práctica oral mediante el reconocimiento de voz de tu dispositivo o navegador.'}
+          </p>
+
           <button
             type="button"
             onClick={handleStartCall}

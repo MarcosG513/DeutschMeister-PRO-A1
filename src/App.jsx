@@ -8,7 +8,7 @@ import localforage from 'localforage';
 import PresentationVocabCard from './components/PresentationVocabCard';
 import AuthAccessGate from './components/AuthAccessGate';
 import { auth, db, functions, appId } from './config/firebase';
-import { getCachedAccessDecision, setCachedAccessDecision, isOfflineOrTransientNetworkError, signOutUnified, processAuthRedirectResult } from './services/authService';
+import { getCachedAccessDecision, setCachedAccessDecision, isOfflineOrTransientNetworkError, signOutUnified, processAuthRedirectResult, getPendingLegalConsentVersion } from './services/authService';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { chapters, goetheModules, studyPlanModules } from './data/chapters';
 import {
@@ -1005,7 +1005,8 @@ export default function App() {
 
     try {
       const verifyFn = httpsCallable(functions, 'verifyOrRequestAccess');
-      const res = await verifyFn({});
+      const consentVersion = getPendingLegalConsentVersion();
+      const res = await verifyFn(consentVersion ? { consentVersion } : {});
       if (seq !== authCheckSeqRef.current) return;
 
       const data = res?.data || {};
@@ -1150,7 +1151,8 @@ export default function App() {
             const hasApprovedClaim = tokenRes?.claims?.approved === true;
             const hasMatchingAdminClaim = Boolean(tokenRes?.claims?.admin) === (nextRole === 'admin');
             if ((!hasApprovedClaim || !hasMatchingAdminClaim) && functions) {
-              await httpsCallable(functions, 'verifyOrRequestAccess')({}).catch(() => {});
+              const consentVersion = getPendingLegalConsentVersion();
+              await httpsCallable(functions, 'verifyOrRequestAccess')(consentVersion ? { consentVersion } : {}).catch(() => {});
               await user.getIdToken(true).catch(() => {});
             } else if (!hasApprovedClaim || !hasMatchingAdminClaim) {
               await user.getIdToken(true).catch(() => {});
@@ -1177,6 +1179,25 @@ export default function App() {
     );
     return () => unsubscribe();
   }, [user]);
+
+  // Soporte de enlace directo /?action=delete-account desde /delete-account.html
+  useEffect(() => {
+    if (!user || user.isAnonymous || accessStatus !== 'approved') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('action') === 'delete-account') {
+        setProfileInitialSection('delete-account');
+        setViewMode('profile');
+        setIsHomeOpen(false);
+        params.delete('action');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // Ignorar URL inválida
+    }
+  }, [user, accessStatus]);
 
   // Revalidación silenciosa al recuperar conectividad tras modo avión / túneles
   useEffect(() => {
@@ -1979,6 +2000,19 @@ export default function App() {
     } finally {
       isChatLoadingRef.current = false;
       setIsChatLoading(false);
+    }
+  };
+  const handleClearChatHistory = async () => {
+    const welcomeMsg = [{
+      role: "model",
+      parts: [{
+        text: "¡Hallo! Soy tu tutor de alemán (IA). Empecemos una nueva conversación. ¿Qué quieres practicar hoy? 🇩🇪"
+      }]
+    }];
+    setChatMessages(welcomeMsg);
+    if (user && !user.isAnonymous && db) {
+      const chatDocRef = doc(db, 'artifacts', appId, 'users', user.uid, 'chat', 'history');
+      await setDoc(chatDocRef, { messages: [] }, { merge: true }).catch(() => {});
     }
   };
   const openAiTutor = async (word, e) => {
@@ -3358,6 +3392,7 @@ export default function App() {
           chatEndRef={chatEndRef}
           user={user}
           externalNotice={tutorNotice}
+          onClearChat={handleClearChatHistory}
         />
       </Suspense>
     )}

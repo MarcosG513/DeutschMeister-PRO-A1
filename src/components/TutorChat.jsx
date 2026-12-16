@@ -1,7 +1,7 @@
 // src/components/TutorChat.jsx
 import { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { Bot, Camera, ClipboardCheck, Maximize, Minimize, Sparkles, X } from 'lucide-react';
+import { Bot, Camera, ClipboardCheck, Maximize, Minimize, Sparkles, Trash2, X } from 'lucide-react';
 import MarkdownMessage from './MarkdownMessage';
 import ConversationThread from './chat/ConversationThread';
 import ComposerBar from './chat/ComposerBar';
@@ -77,6 +77,7 @@ const TutorChatPanel = ({
   user,
   externalNotice = null,
   initialMode = 'tutor',
+  onClearChat,
 }) => {
   const [activeSubMode, setActiveSubMode] = useState(
     initialMode === 'photo' ? 'photo' : 'tutor'
@@ -321,6 +322,22 @@ const TutorChatPanel = ({
                 <span className="hidden sm:inline">Diagnóstico</span>
               </button>
             )}
+            {typeof onClearChat === 'function' && chatMessages.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClearChat();
+                  setSessionTurnCount(0);
+                  setDiagnosticData(null);
+                  setIsDiagnosticOpen(false);
+                }}
+                className="text-slate-300 hover:text-white transition bg-slate-800 hover:bg-slate-700 rounded-lg p-2 cursor-pointer"
+                title="Limpiar historial de chat"
+                aria-label="Limpiar historial de chat"
+              >
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsFullscreen(!isFullscreen)}
@@ -395,6 +412,9 @@ const TutorChatPanel = ({
           <PhotoPracticePanel />
         ) : (
           <>
+            <p className="px-4 py-1.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 shrink-0">
+              Asistente con inteligencia artificial para practicar. Sus respuestas son orientativas y no sustituyen a un profesor ni a una evaluación oficial.
+            </p>
             <ConversationThread
               messages={chatMessages}
               theme="blue"

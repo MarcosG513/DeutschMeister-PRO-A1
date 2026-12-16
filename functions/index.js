@@ -2719,8 +2719,6 @@ export const generateReadingTest = onCall({
       await db.collection("global_stories").doc(storyData.id).set(
         {
           ...storyData,
-          createdBy: request.auth?.uid || null,
-          topicQuery: String(tema).slice(0, 200),
           createdAt: admin.firestore.FieldValue.serverTimestamp()
         },
         { merge: true }
@@ -3140,7 +3138,7 @@ export const synthesizeGermanSpeech = onCall(
     for (const keyItem of googleKeys) {
       try {
         audioResult = await synthesizeWithGoogleDirect(cleanText, voice, keyItem.key, TTS_MODELS[0]);
-        console.log(`[TTS Engine] Generado exitosamente vía Google AI Studio Direct (${keyItem.id} / ${audioResult.provider}) (${cleanText.substring(0, 30)}...)`);
+        console.log(`[TTS Engine] Generado exitosamente vía Google AI Studio Direct (${keyItem.id} / ${audioResult.provider}) [sha256Id=${sha256Id}, len=${cleanText.length}]`);
         break;
       } catch (err) {
         lastGoogleError = err;
@@ -3158,7 +3156,7 @@ export const synthesizeGermanSpeech = onCall(
       if (falKeyValue) {
         try {
           audioResult = await synthesizeWithFalFallback(cleanText, voice, falKeyValue, styleInstructions);
-          console.log(`[TTS Engine] Generado exitosamente vía Fal.ai (${cleanText.substring(0, 30)}...)`);
+          console.log(`[TTS Engine] Generado exitosamente vía Fal.ai [sha256Id=${sha256Id}, len=${cleanText.length}]`);
         } catch (falError) {
           console.error("[TTS Critical Error] Fallaron todos los proveedores de síntesis:", falError.message);
           throw new HttpsError("internal", "No se pudo sintetizar el audio: " + (lastGoogleError?.message || falError.message));
@@ -3170,7 +3168,7 @@ export const synthesizeGermanSpeech = onCall(
 
     // ── MODO EFÍMERO (Modo Llamada / Chat): CERO escrituras en Cloud Storage ni global_audio_pronunciations ──
     if (isEphemeral) {
-      console.log(`[TTS Ephemeral] Retornando audio Charon inline sin persistir [${cleanText.substring(0, 32)}...]`);
+      console.log(`[TTS Ephemeral] Retornando audio Charon inline sin persistir [sha256Id=${sha256Id}, len=${cleanText.length}]`);
       return {
         success: true,
         ephemeral: true,
@@ -3868,6 +3866,18 @@ export const verifyOrRequestAccess = onCall(
     const nowTs = admin.firestore.FieldValue.serverTimestamp();
     const displayName = userRecord.displayName || authUser.token?.name || existingData?.displayName || "";
     const photoURL = userRecord.photoURL || authUser.token?.picture || existingData?.photoURL || "";
+    const rawConsentVersion = typeof request.data?.consentVersion === "string"
+      ? request.data.consentVersion.trim().slice(0, 64)
+      : "";
+    const consentFields = rawConsentVersion
+      ? {
+          consentVersion: rawConsentVersion,
+          consentAcceptedAt:
+            existingData?.consentVersion === rawConsentVersion && existingData?.consentAcceptedAt
+              ? existingData.consentAcceptedAt
+              : nowTs
+        }
+      : {};
 
     await accessRef.set(
       {
@@ -3879,7 +3889,8 @@ export const verifyOrRequestAccess = onCall(
         role,
         approvedBy,
         requestedAt: existingData?.requestedAt || nowTs,
-        updatedAt: nowTs
+        updatedAt: nowTs,
+        ...consentFields
       },
       { merge: true }
     );
@@ -4554,5 +4565,150 @@ ${transcriptText}`;
         "No se pudo completar la evaluación de llamada en este momento. Se mostrará el resumen local."
       );
     }
+  }
+);
+
+// =========================================================================
+// 14. ELIMINACIÓN INTEGRAL DE CUENTA Y DATOS (DSGVO Art. 17 + Play Policy)
+// =========================================================================
+export const deleteUserAccount = onCall(
+  {
+    cors: true,
+    maxInstances: 10,
+    timeoutSeconds: 120
+  },
+  async (request) => {
+    const authUser = await verifyRequestAuth(request);
+    const uid = authUser.uid;
+    const signInProvider = authUser.token?.firebase?.sign_in_provider;
+
+    if (!signInProvider || signInProvider === "anonymous") {
+      throw new HttpsError("permission-denied", "Sesión anónima no válida para esta operación.");
+    }
+
+    const authTimeSec = Number(authUser.token?.auth_time || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!authTimeSec || nowSec - authTimeSec > 300) {
+      throw new HttpsError(
+        "failed-precondition",
+        "REQUIRES_RECENT_LOGIN"
+      );
+    }
+
+    const userRecord = await admin.auth().getUser(uid).catch(() => null);
+    const accessRef = db.collection("access_control").doc(uid);
+    const accessSnap = await accessRef.get().catch(() => null);
+    const emailLower = normalizeEmailAddress(
+      userRecord?.email || authUser.token?.email || accessSnap?.data()?.email
+    );
+    const superAdmins = getSuperAdminEmailSet();
+
+    const artifactDocs = await db.collection("artifacts").listDocuments().catch(() => []);
+    const artifactIds = new Set([
+      "default-app-id",
+      "deutschmeister-pro",
+      ...artifactDocs.map((d) => d.id)
+    ]);
+
+    for (const artifactId of artifactIds) {
+      const userRootRef = db.collection("artifacts").doc(artifactId).collection("users").doc(uid);
+      await db.recursiveDelete(userRootRef);
+    }
+
+    await accessRef.delete().catch(() => {});
+
+    if (emailLower && !emailLower.includes("/") && !superAdmins.has(emailLower)) {
+      await db.collection("authorized_emails").doc(emailLower).delete().catch(() => {});
+    }
+
+    const storySnap = await db.collection("global_stories").where("createdBy", "==", uid).get().catch(() => null);
+    if (storySnap && !storySnap.empty) {
+      const batch = db.batch();
+      storySnap.docs.forEach((docSnap) => {
+        batch.update(docSnap.ref, {
+          createdBy: null,
+          topicQuery: admin.firestore.FieldValue.delete()
+        });
+      });
+      await batch.commit().catch(() => {});
+    }
+
+    await admin.auth().revokeRefreshTokens(uid).catch(() => {});
+    if (userRecord) {
+      await admin.auth().deleteUser(uid);
+    }
+
+    return {
+      deleted: true,
+      uid
+    };
+  }
+);
+
+// =========================================================================
+// 15. PORTABILIDAD Y EXPORTACIÓN DE DATOS PERSONALES (DSGVO Art. 15 / 20)
+// =========================================================================
+export const exportUserData = onCall(
+  {
+    cors: true,
+    maxInstances: 10,
+    timeoutSeconds: 60
+  },
+  async (request) => {
+    const authUser = await verifyRequestAuth(request);
+    const uid = authUser.uid;
+    const signInProvider = authUser.token?.firebase?.sign_in_provider;
+
+    if (!signInProvider || signInProvider === "anonymous") {
+      throw new HttpsError("permission-denied", "Sesión anónima no válida.");
+    }
+
+    const accessSnap = await db.collection("access_control").doc(uid).get().catch(() => null);
+    const accessControl = accessSnap?.exists ? accessSnap.data() : null;
+
+    const artifactDocs = await db.collection("artifacts").listDocuments().catch(() => []);
+    const artifactIds = new Set([
+      "default-app-id",
+      "deutschmeister-pro",
+      ...artifactDocs.map((d) => d.id)
+    ]);
+
+    const artifacts = {};
+    for (const artifactId of artifactIds) {
+      const userRef = db.collection("artifacts").doc(artifactId).collection("users").doc(uid);
+      const [pedagogySnap, chatSnap, usageSnap, srsSnap, unlockedSnap] = await Promise.all([
+        userRef.collection("pedagogy").doc("progress").get().catch(() => null),
+        userRef.collection("chat").doc("history").get().catch(() => null),
+        userRef.collection("usage").doc("today").get().catch(() => null),
+        userRef.collection("srsCards").get().catch(() => null),
+        userRef.collection("unlockedCards").get().catch(() => null)
+      ]);
+
+      const entry = {
+        pedagogyProgress: pedagogySnap?.exists ? pedagogySnap.data() : null,
+        chatHistory: chatSnap?.exists ? chatSnap.data() : null,
+        usageToday: usageSnap?.exists ? usageSnap.data() : null,
+        srsCards: srsSnap && !srsSnap.empty ? srsSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [],
+        unlockedCards: unlockedSnap && !unlockedSnap.empty ? unlockedSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : []
+      };
+
+      if (
+        entry.pedagogyProgress ||
+        entry.chatHistory ||
+        entry.usageToday ||
+        entry.srsCards.length > 0 ||
+        entry.unlockedCards.length > 0
+      ) {
+        artifacts[artifactId] = entry;
+      }
+    }
+
+    return {
+      exportedAt: new Date().toISOString(),
+      uid,
+      email: authUser.token?.email || accessControl?.email || null,
+      accessControl,
+      artifacts
+    };
   }
 );

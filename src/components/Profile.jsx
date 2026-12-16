@@ -10,6 +10,8 @@ import {
 import AdminAccessPanel from './AdminAccessPanel';
 import InstallInstructionsModal from './InstallInstructionsModal';
 import LegalDocumentModal from './LegalDocumentModal';
+import DeleteAccountDialog from './DeleteAccountDialog';
+import localforage from 'localforage';
 import { APP_VERSION } from '../config/appVersion';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import {
@@ -37,12 +39,11 @@ import {
 import { getSrsStats, getSrsStatsSync } from '../services/srsBridgeService';
 import { syncCloudMediaToLocal, getOfflineSyncStats } from '../services/syncMediaService';
 import { getSavedPlaybackSpeed, setSavedPlaybackSpeed, playGermanAudio, stopCurrentAudio } from '../services/aiAudioService';
-import { signInWithGoogleUnified, signOutUnified } from '../services/authService';
+import { signInWithGoogleUnified, signOutUnified, exportUserDataUnified } from '../services/authService';
 import {
   EmailAuthProvider,
   linkWithCredential,
-  signInWithEmailAndPassword,
-  deleteUser
+  signInWithEmailAndPassword
 } from 'firebase/auth';
 
 const AVATARS = ['🦊', '🦉', '🐼', '🦁', '🐯', '🐸', '🦄', '🦖', '🚀', '👑', '⚡', '🎓'];
@@ -65,6 +66,14 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     return countUniqueVocabularyCards(chapters);
   }, [totalCardsCount]);
   const [legalModalTab, setLegalModalTab] = useState(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isExportingData, setIsExportingData] = useState(false);
+
+  useEffect(() => {
+    if (initialSection === 'delete-account') {
+      setIsDeleteDialogOpen(true);
+    }
+  }, [initialSection]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoginMode, setIsLoginMode] = useState(false);
@@ -311,7 +320,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
         await signInWithEmailAndPassword(targetAuth, email, password);
         setMessage("¡Sesión iniciada con éxito! Tu progreso ha sido restaurado.");
       } catch (err) {
-        console.warn("Error iniciando sesión:", err);
+        console.warn("Error iniciando sesión:", err?.code || err?.message);
         if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
           setError("Correo o contraseña incorrectos. Por favor verifica tus credenciales.");
         } else {
@@ -332,7 +341,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
           setMessage("¡Sesión iniciada con éxito!");
         }
       } catch (err) {
-        console.warn("Error vinculando credencial:", err);
+        console.warn("Error vinculando credencial:", err?.code || err?.message);
         if ((err.code === 'auth/credential-already-in-use' || err.code === 'auth/email-already-in-use') && targetAuth) {
           try {
             await signInWithEmailAndPassword(targetAuth, email, password);
@@ -383,27 +392,57 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     }
   };
 
-  const handleDeleteUser = async () => {
+  const handleDeleteUser = () => {
     const targetAuth = auth || (user && user.auth);
     const currentUser = targetAuth?.currentUser || user;
     if (!currentUser) return;
-    
-    const confirmDelete = window.confirm("¿Estás seguro de que deseas eliminar permanentemente tu cuenta? Esta acción borrará todo tu progreso de forma irreversible.");
-    if (!confirmDelete) return;
+    setIsDeleteDialogOpen(true);
+  };
 
-    setIsLoading(true);
+  const handleExportUserData = async () => {
+    setIsExportingData(true);
     setError(null);
+    setMessage(null);
     try {
-      await deleteUser(currentUser);
-      setMessage("Cuenta eliminada correctamente.");
-    } catch (err) {
-      if (err.code === 'auth/requires-recent-login') {
-        setError("Por seguridad, debes volver a iniciar sesión antes de eliminar tu cuenta.");
-      } else {
-        setError("Error al eliminar la cuenta. Inténtalo de nuevo.");
+      const cloudData = await exportUserDataUnified();
+      let missionNotes = null;
+      try {
+        const rawNotes = localStorage.getItem('dm_mission_notes_v1');
+        missionNotes = rawNotes ? JSON.parse(rawNotes) : null;
+      } catch {
+        missionNotes = null;
       }
+      const readleStore = localforage.createInstance({ name: 'DeutschMeisterReadlePRO', storeName: 'readle_library_state' });
+      const booksStore = localforage.createInstance({ name: 'DeutschMeisterSerializedBooks', storeName: 'serialized_books_state' });
+      const [customStories, savedWords, serializedBooks] = await Promise.all([
+        readleStore.getItem('dm_custom_readle_stories').catch(() => null),
+        readleStore.getItem('dm_saved_story_words').catch(() => null),
+        booksStore.getItem('dm_serialized_books_v1').catch(() => null),
+      ]);
+
+      const exportBundle = {
+        ...cloudData,
+        localPersonalData: {
+          missionNotes,
+          customStories,
+          savedWords,
+          serializedBooks,
+        },
+      };
+      const blob = new Blob([JSON.stringify(exportBundle, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `deutschmeister-mis-datos-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMessage('Copia de tus datos descargada en formato JSON.');
+    } catch (err) {
+      setError(err?.message || 'No se pudo exportar tus datos en este momento.');
     } finally {
-      setIsLoading(false);
+      setIsExportingData(false);
     }
   };
 
@@ -631,14 +670,30 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                 </div>
               )}
 
-              {/* Acción de eliminación de cuenta */}
-              <button 
-                onClick={handleDeleteUser}
-                disabled={isLoading}
-                className="text-rose-600 hover:text-rose-700 text-xs font-semibold hover:underline transition flex items-center gap-1 cursor-pointer disabled:opacity-50"
-              >
-                <Trash2 size={14} /> Eliminar cuenta permanentemente
-              </button>
+              {/* Portabilidad (RGPD Art. 20) y Eliminación Permanente (RGPD Art. 17) */}
+              <div id="delete-account-section" className="w-full max-w-md flex flex-col items-center gap-3 pt-1">
+                {isRegistered && (
+                  <button
+                    type="button"
+                    onClick={handleExportUserData}
+                    disabled={isLoading || isExportingData}
+                    className="w-full min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+                  >
+                    {isExportingData ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+                    <span>{isExportingData ? 'Preparando archivo JSON...' : 'Descargar mis datos (JSON)'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleDeleteUser}
+                  disabled={isLoading}
+                  className="min-h-[44px] px-3 py-2 text-rose-700 hover:text-rose-800 text-xs font-bold hover:underline transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                  <span>Eliminar cuenta permanentemente</span>
+                </button>
+              </div>
             </section>
 
             {/* Zero-Trust Verified Full Access Card */}
@@ -1341,6 +1396,13 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
         isOpen={legalModalTab !== null}
         initialTab={legalModalTab || 'privacy'}
         onClose={() => setLegalModalTab(null)}
+      />
+      <DeleteAccountDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        user={user}
+        auth={auth}
+        onDeleted={() => setMessage('Tu cuenta y tus datos han sido eliminados permanentemente.')}
       /> 
       />
     </div>

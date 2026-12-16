@@ -502,6 +502,9 @@ export default function ShadowingTrainer({
                 )}
                 <span>{isListening ? 'Escuchando… Toca para evaluar' : 'Leer en voz alta'}</span>
               </button>
+              <span className="text-[11px] text-slate-600">
+                El micrófono usa el reconocimiento de voz de tu dispositivo/navegador solo durante este ejercicio.
+              </span>
 
               <button
                 type="button"
