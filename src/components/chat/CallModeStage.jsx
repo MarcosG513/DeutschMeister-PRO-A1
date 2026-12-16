@@ -575,7 +575,7 @@ export default function CallModeStage({
           <h2 className="text-2xl sm:text-3xl font-black text-white">{scenario.title}</h2>
           <p className="text-xs sm:text-sm text-emerald-300 font-bold">{scenario.aiPersona || 'Interlocutor alemán A1–A2'}</p>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-            {scenario.desc} Voz natural en alemán con bloqueo anti-eco e interrupción directa tocando el avatar.
+            {scenario.desc} Llamada simulada con inteligencia artificial (voz sintética en alemán), bloqueo anti-eco e interrupción directa tocando el avatar.
           </p>
 
           {callPhase === 'offline' && (
@@ -711,7 +711,7 @@ export default function CallModeStage({
           onClick={handleAvatarTap}
           aria-label={
             callPhase === 'ai_speaking'
-              ? 'Interrumpir al profesor y hablar ahora'
+              ? 'Interrumpir al tutor IA y hablar ahora'
               : 'Enviar turno de voz ahora'
           }
           className="relative flex items-center justify-center w-40 h-40 rounded-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400"
@@ -735,7 +735,7 @@ export default function CallModeStage({
         <div className="text-center space-y-1">
           <div className="text-sm font-black uppercase tracking-wider text-emerald-300">
             {callPhase === 'connecting' && 'Conectando llamada...'}
-            {callPhase === 'ai_speaking' && 'Profesor hablando · Toca el avatar para interrumpir'}
+            {callPhase === 'ai_speaking' && 'Tutor IA hablando · Toca el avatar para interrumpir'}
             {callPhase === 'listening' &&
               (isCapturing ? 'Tu turno · Habla en alemán' : 'Preparando micrófono...')}
             {callPhase === 'processing' && 'Analizando tu respuesta...'}

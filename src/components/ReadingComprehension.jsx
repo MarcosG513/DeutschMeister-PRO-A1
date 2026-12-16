@@ -95,7 +95,7 @@ const PRONOUN_ROWS = [
 
 const CATEGORY_THEMES = {
   enpal: {
-    label: '⚡ Enpal Interior',
+    label: '⚡ Elektro / Solar (Interior)',
     heroLight: 'bg-gradient-to-br from-amber-50 via-orange-50/75 to-stone-50 border-amber-200/90',
     heroDark: 'bg-gradient-to-br from-amber-950/50 via-slate-900 to-slate-950 border-amber-500/30',
     badgeLight: 'bg-amber-100 text-amber-800 border-amber-300',
@@ -935,10 +935,10 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
     setGenLoading(true);
     setGenError('');
     const steps = [
-      'Conectando con el motor Gemini 3.8 Flash...',
-      'Redactando historia inmersiva A1/A2 y traducción interlineal...',
+      'Conectando con el motor de lectura con IA...',
+      'Redactando lectura inmersiva A1/A2 y traducción interlineal...',
       'Construyendo tablas verbales y examen Cloze...',
-      'Guardando en global_stories y biblioteca local...'
+      'Preparando lectura y texto generado con IA...'
     ];
     let stepIdx = 0;
     setGenLoadingStep(steps[0]);
@@ -1146,7 +1146,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
           <div className="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto pb-1">
             {[
               { id: 'all', label: `Todas (${allStories.length})` },
-              { id: 'enpal', label: '⚡ Enpal (Interior)' },
+              { id: 'enpal', label: '⚡ Elektro / Solar (Interior)' },
               { id: 'behoerden', label: '🏛️ Trámites & Behörden' },
               { id: 'familie', label: '👨‍👩‍👧‍👦 Familia & Hogar' },
               { id: 'favorites', label: `❤️ Favoritas (${favoriteIds.length})` },
@@ -1316,7 +1316,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                 <div className="flex items-center gap-2.5">
                   <Sparkles className={isDarkMode ? 'text-teal-400' : 'text-amber-600'} size={20} />
                   <h2 className={`font-black text-lg ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
-                    Generar Historia Readle con IA
+                    Generar Lectura con IA
                   </h2>
                 </div>
                 <button
@@ -1358,7 +1358,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                       : 'bg-amber-50 border-amber-200 text-amber-900'
                   }`}
                 >
-                  ⚡ Regla Enpal activa: las historias generadas tratan solo trabajo eléctrico interior (Keller, Zählerschrank, Wechselrichter, Speicher, Wallbox, VDE), sin montaje en tejado.
+                  ⚡ Regla técnica activa: las lecturas generadas tratan solo trabajo eléctrico interior (Keller, Zählerschrank, Wechselrichter, Speicher, Wallbox, VDE), sin montaje en tejado.
                 </p>
               )}
 
@@ -1466,7 +1466,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                 }`}
               >
                 {genLoading ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-                {genLoading ? 'Creando estudio Readle...' : 'Generar y Abrir Historia'}
+                {genLoading ? 'Creando lectura...' : 'Generar y Abrir Lectura'}
               </button>
             </div>
           </div>
@@ -1806,7 +1806,14 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                 isDarkMode ? 'text-slate-400' : 'text-slate-500'
               }`}
             >
-              <span>Toca cualquier palabra alemana para traducirla, guardarla o conjugarla.</span>
+              <span>
+                Toca cualquier palabra alemana para traducirla, guardarla o conjugarla.
+                {activeStory?.isAiGenerated && (
+                  <span className={`ml-2 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${isDarkMode ? 'bg-teal-500/20 text-teal-200 border-teal-400/40' : 'bg-indigo-50 text-indigo-800 border-indigo-200'}`}>
+                    Texto y voz generados con IA
+                  </span>
+                )}
+              </span>
               <span className={`hidden sm:inline font-semibold ${isDarkMode ? 'text-teal-400' : 'text-amber-700'}`}>
                 {activeStory.readTime}
               </span>
@@ -2127,7 +2134,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                   >
                     <div>
                       <p className={`text-sm font-black ${isDarkMode ? 'text-teal-300' : 'text-emerald-800'}`}>
-                        Resultado registrado en Goethe Score:{' '}
+                        Resultado guardado en tu progreso de lectura:{' '}
                         {examQuestions.reduce(
                           (acc, q, idx) => acc + (currentStoryAnswers[idx] === q.correctIndex ? 1 : 0),
                           0

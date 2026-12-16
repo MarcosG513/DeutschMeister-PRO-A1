@@ -199,7 +199,7 @@ export default function PhotoPracticePanel() {
           <span>Modo Foto Multimodal · Describe lo que ves en alemán</span>
         </div>
         <p className="leading-relaxed">
-          La foto se comprime en tu dispositivo (&lt;=768px JPEG) y se analiza en memoria sin guardarse nunca en la nube.
+          La foto se comprime en tu dispositivo (&lt;=768px JPEG) y se envía temporalmente al servicio de IA para su análisis sin guardarse nunca en tu cuenta ni en la nube. No fotografíes documentos de identidad ni rostros de terceros.
         </p>
       </div>
 
@@ -351,7 +351,7 @@ export default function PhotoPracticePanel() {
             {isAnalyzing ? (
               <>
                 <Loader2 size={17} className="animate-spin" aria-hidden="true" />
-                <span>Analizando escena con Gemini Vision...</span>
+                <span>Analizando tu foto con inteligencia artificial...</span>
               </>
             ) : (
               <>
@@ -375,7 +375,7 @@ export default function PhotoPracticePanel() {
         <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-4 shadow-xs" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <span className="text-sm font-black text-slate-900">
-              Puntuación visual A1: <span className="text-amber-600">{analysis.overallScore}/100</span>
+              Puntuación orientativa IA (A1): <span className="text-amber-700">{analysis.overallScore}/100</span>
             </span>
             <span
               className={`text-[11px] font-black px-2.5 py-1 rounded-full ${

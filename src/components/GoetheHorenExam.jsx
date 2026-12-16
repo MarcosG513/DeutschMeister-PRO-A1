@@ -227,10 +227,10 @@ const GoetheHorenExam = ({ onComplete }) => {
           </div>
           <div>
             <h3 className="font-black text-base sm:text-lg leading-tight">
-              {examTrack === 'A1' ? 'Goethe-Zertifikat A1: Hören (Simulacro Oficial)' : 'Puente A2 / DTZ: Hören con Distractores'}
+              {examTrack === 'A1' ? 'Práctica estilo A1: Hören (Simulacro independiente)' : 'Puente A2 / DTZ: Hören con Distractores'}
             </h3>
             <p className="text-blue-200 text-xs">
-              Voz natural en alemán • Ponderación oficial: 15 Puntos
+              Voz sintética en alemán • Ponderación orientativa: 15 Puntos (sin validez oficial)
             </p>
           </div>
         </div>
@@ -238,7 +238,7 @@ const GoetheHorenExam = ({ onComplete }) => {
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label="Nivel de examen Hören" className="flex items-center gap-1 bg-blue-950/90 p-1 rounded-xl border border-blue-700/60">
             {[
-              { id: 'A1', label: 'A1 Oficial' },
+              { id: 'A1', label: 'Nivel A1' },
               { id: 'DTZ', label: 'Puente A2/DTZ' },
             ].map((t) => (
               <button
@@ -455,8 +455,8 @@ const GoetheHorenExam = ({ onComplete }) => {
           <h3 className="text-2xl font-black text-slate-900 mb-1">
             Resultado del Módulo Hören A1
           </h3>
-          <p className="text-xs sm:text-sm text-slate-500 mb-6">
-            Evaluación oficial ponderada sobre el estándar Start Deutsch 1
+          <p className="text-xs sm:text-sm text-slate-600 mb-6">
+            Autoevaluación orientativa de práctica basada en el formato A1 (sin validez oficial)
           </p>
 
           <div className="max-w-sm mx-auto bg-blue-50 border border-blue-200 rounded-2xl p-6 mb-6">
@@ -489,6 +489,9 @@ const GoetheHorenExam = ({ onComplete }) => {
         </div>
       )}
 
+      <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
+        Simulacro independiente de práctica (audios sintetizados con IA). Sin afiliación ni aval del Goethe-Institut, telc ni BAMF; los puntos son orientativos y no otorgan certificación.
+      </p>
     </div>
   );
 };

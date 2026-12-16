@@ -243,8 +243,8 @@ export default function StoryModal({
               <Sparkles className="text-indigo-500 shrink-0" size={20} />
               <span className="truncate">{storyState.titulo || 'Cuentos IA del Capítulo'}</span>
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5 truncate">
-              {resolvedChapterTitle} • {(storyState.stories || []).length} / 3 cuentos guardados
+            <p className="text-xs text-slate-600 mt-0.5 truncate">
+              {resolvedChapterTitle} • {(storyState.stories || []).length} / 3 cuentos guardados · Cuento y voz generados con IA
             </p>
           </div>
           <button
@@ -299,7 +299,7 @@ export default function StoryModal({
           {(storyState.stories || []).length >= 3 ? (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-[11px] font-bold text-emerald-800 flex items-center justify-center gap-1.5 text-center">
               <CheckCircle size={14} className="text-emerald-600 shrink-0" />
-              <span>✓ 3/3 Cuentos en Base de Datos — Reproducción Instantánea</span>
+              <span>✓ 3/3 Cuentos guardados — Reproducción instantánea</span>
             </div>
           ) : (
             !storyState.loading &&

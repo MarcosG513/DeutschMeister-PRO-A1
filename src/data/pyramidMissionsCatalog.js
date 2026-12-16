@@ -113,7 +113,7 @@ export const REAL_WORLD_MISSIONS = Object.freeze([
     category: 'specialty',
     specialtyId: 'elektro_solar',
     difficulty: 3,
-    titleEs: 'Llamada de cierre técnico con soporte indoor (Enpal)',
+    titleEs: 'Llamada de cierre técnico con soporte indoor (Solar)',
     contextEs: 'Reporta por teléfono a coordinación que las mediciones interiores con Multimeter y Smart Meter están OK.',
     goalDe: 'Hallo, hier ist das Elektroteam vor Ort. Die Messung am Zählerschrank ist sauber und der Speicher läuft.',
     suggestedRoleplayMode: 'call',

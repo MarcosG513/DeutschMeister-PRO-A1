@@ -671,12 +671,12 @@ const RoleplaySimulator = ({
             <Sparkles size={32} aria-hidden="true" />
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-800">
-            {initialMode === 'call' ? 'Llamada en alemán (manos libres) A1–B1' : 'Simulador de Rol A1–B1'}
+            {initialMode === 'call' ? 'Llamada simulada con IA (A1–B1)' : 'Simulador de Rol con IA (A1–B1)'}
           </h2>
-          <p className="text-slate-500 text-sm sm:text-base mt-2">
+          <p className="text-slate-600 text-sm sm:text-base mt-2">
             {initialMode === 'call'
-              ? 'Elige una situación real para hablar 10 minutos al día con 3 objetivos claros y evaluación al colgar.'
-              : 'Practica situaciones reales de relocalización en Alemania y trabajo técnico con 3 objetivos y diagnóstico.'}
+              ? 'Elige una situación real para practicar con voz sintética e inteligencia artificial y recibir diagnóstico orientativo.'
+              : 'Practica situaciones reales en Alemania con interlocutor IA, objetivos claros y diagnóstico orientativo.'}
           </p>
         </div>
 

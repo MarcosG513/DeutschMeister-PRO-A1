@@ -2263,7 +2263,7 @@ export default function App() {
                   </div>
                   <div className="min-w-0">
                     <h1 className="text-base sm:text-xl font-black tracking-wide leading-tight truncate">DeutschMeister <span className="text-yellow-400">PRO A1–B1</span></h1>
-                    <p className="text-[11px] sm:text-xs text-slate-400 truncate">Alemán Integral A1–B1 &amp; Preparación Oficial Goethe / DTZ</p>
+                    <p className="text-[11px] sm:text-xs text-slate-400 truncate">Alemán Integral A1–B1 · Práctica estilo Goethe / DTZ</p>
                   </div>
                 </button>
                 {/* HELP + HAMBURGER + PROFILE ON MOBILE */}
@@ -2438,7 +2438,7 @@ export default function App() {
                                   : 'text-slate-400 hover:text-white'
                               }`}
                             >
-                              Plan Oficial A1–B1
+                              Plan Estructurado A1–B1
                             </button>
                             <button
                               type="button"
@@ -2746,7 +2746,7 @@ export default function App() {
                     >
                       <span className="flex items-center gap-2">
                         <Trophy size={15} className="text-purple-400 shrink-0" />
-                        <span>Exámenes Oficiales</span>
+                        <span>Simulacros de Examen</span>
                       </span>
                       <div className="flex items-center gap-1.5">
                         <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-400/30 normal-case">

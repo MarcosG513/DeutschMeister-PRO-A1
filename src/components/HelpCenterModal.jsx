@@ -293,10 +293,10 @@ export default function HelpCenterModal({
                 </div>
               </div>
 
-              {/* Leyenda oficial de 4 colores */}
+              {/* Código de 4 colores */}
               <div className="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-xs">
                 <h4 className="text-sm font-black text-slate-900">
-                  Leyenda oficial de colores (género y plural)
+                  Código de colores (género y plural)
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {START_GUIDE.colorLegend.map((entry) => (

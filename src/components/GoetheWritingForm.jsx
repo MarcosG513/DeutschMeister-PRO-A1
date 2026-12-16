@@ -132,8 +132,8 @@ const GoetheWritingForm = ({ onComplete }) => {
       <div className="p-4 sm:p-5 bg-emerald-50/90 border-l-4 border-emerald-500 rounded-r-2xl shadow-xs space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
-            <Edit3 size={16} className="text-emerald-700" />
-            Goethe-Zertifikat A1: Schreiben Teil 1
+            <Edit3 size={16} className="text-emerald-700" aria-hidden="true" />
+            Práctica de Formulario estilo A1: Schreiben Teil 1
           </span>
           <div className="flex items-center gap-2">
             <span className="text-[11px] bg-emerald-100 text-emerald-800 font-extrabold px-2.5 py-0.5 rounded-full border border-emerald-200/60">
@@ -322,6 +322,10 @@ const GoetheWritingForm = ({ onComplete }) => {
           </div>
         </div>
       </div>
+
+      <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
+        Formulario de práctica independiente (sin afiliación ni aval del Goethe-Institut, telc ni BAMF; puntuación orientativa).
+      </p>
     </div>
   );
 };

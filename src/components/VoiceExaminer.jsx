@@ -9,10 +9,10 @@ import { isValidGermanSpokenInput } from '../utils/realTelemetryEngine';
 const STOPWORDS = new Set(['ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'der', 'die', 'das', 'den', 'dem', 'ein', 'eine', 'einen', 'und', 'ist', 'sind', 'bin', 'bitte']);
 
 const VoiceExaminer = ({
-  question = "Repite o responde con un comando oficial: 'Sprechen Sie bitte langsam!'",
+  question = "Repite o responde con una expresión formal: 'Sprechen Sie bitte langsam!'",
   expectedKeywords = ["sprechen", "kommen", "nehmen", "langsam", "herein", "platz", "sei", "seid", "seien"],
-  note = "Tip Examen Goethe / DTZ: El imperativo formal invierte el orden: 'Kommen Sie bitte!'",
-  examBadge = "Examinador Goethe A1–B1",
+  note = "Tip Práctica Goethe / DTZ: El imperativo formal invierte el orden: 'Kommen Sie bitte!'",
+  examBadge = "Práctica oral guiada (A1–B1)",
   scenarios,
   onComplete
 }) => {
@@ -128,7 +128,7 @@ const VoiceExaminer = ({
 
           <div className="w-full pt-2">
             <p className="text-[11px] text-indigo-400 font-bold uppercase tracking-wider mb-2 text-center flex items-center justify-center gap-1">
-              <Hand size={12} /> O escucha un modelo oficial en alemán:
+              <Hand size={12} aria-hidden="true" /> O escucha una frase modelo (voz sintética):
             </p>
             <div className="flex flex-col gap-1.5">
               {activeOptions.map((opt, idx) => {

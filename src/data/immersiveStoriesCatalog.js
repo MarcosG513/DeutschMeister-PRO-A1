@@ -5,8 +5,8 @@
 export const STORY_CATEGORIES = [
   {
     id: "enpal",
-    label: "Enpal (Interior)",
-    badge: "⚡ Enpal (Interior)",
+    label: "Elektro / Solar (Interior)",
+    badge: "⚡ Elektro / Solar (Interior)",
     description: "Trabajo eléctrico interior: Keller, Zählerschrank, Wechselrichter, Speicher, Wallbox y normas VDE.",
     suggestedTopics: [
       "Fehlersuche am Wechselrichter im Keller",
@@ -860,8 +860,8 @@ export const immersiveStoriesCatalog = [
 
   {
     id: "enpal_smart_03",
-    titleDe: "Wallbox, Smart Meter und die Enpal-App erklären",
-    titleEs: "Explicar la Wallbox, el Smart Meter y la App de Enpal",
+    titleDe: "Wallbox, Smart Meter und die Energie-App erklären",
+    titleEs: "Explicar la Wallbox, el Smart Meter y la App de Energía",
     level: "A2",
     levelLabel: "A2",
     category: "enpal",
@@ -881,8 +881,8 @@ export const immersiveStoriesCatalog = [
         es: "Una conexión Wi-Fi estable es muy importante para el control de la instalación."
       },
       {
-        de: "Dann zeige ich dem Kunden die Enpal-App direkt auf seinem Smartphone.",
-        es: "Luego muestro al cliente la aplicación Enpal directamente en su teléfono inteligente."
+        de: "Dann zeige ich dem Kunden die Energie-App direkt auf seinem Smartphone.",
+        es: "Luego muestro al cliente la aplicación de energía directamente en su teléfono inteligente."
       },
       {
         de: "Er sieht sofort auf dem Bildschirm, wie viel Energie der Speicher heute sammelt.",
@@ -915,7 +915,7 @@ export const immersiveStoriesCatalog = [
       steuerung: { lemma: "die Steuerung", translationEs: "el control / gestión", pos: "Nomen", level: "B1", isVerb: false },
       anlage: { lemma: "die Anlage", translationEs: "la instalación", pos: "Nomen", level: "A2", isVerb: false },
       zeige: { lemma: "zeigen", translationEs: "muestro / enseño", pos: "Verb", level: "A1", isVerb: true, conjugationKey: "zeigen" },
-      "enpal-app": { lemma: "die Enpal-App", translationEs: "la aplicación de Enpal", pos: "Nomen", level: "A1", isVerb: false },
+      "energie-app": { lemma: "die Energie-App", translationEs: "la aplicación de energía", pos: "Nomen", level: "A1", isVerb: false },
       direkt: { lemma: "direkt", translationEs: "directamente", pos: "Adv.", level: "A1", isVerb: false },
       smartphone: { lemma: "das Smartphone", translationEs: "el teléfono inteligente", pos: "Nomen", level: "A1", isVerb: false },
       sieht: { lemma: "sehen", translationEs: "ve (él/ella)", pos: "Verb", level: "A1", isVerb: true, conjugationKey: "sehen" },
@@ -971,7 +971,7 @@ export const immersiveStoriesCatalog = [
       },
       {
         type: "cloze",
-        prompt: "Dann zeige ich ___ Kunden die Enpal-App direkt auf seinem Smartphone.",
+        prompt: "Dann zeige ich ___ Kunden die Energie-App direkt auf seinem Smartphone.",
         options: ["dem", "der", "den"],
         correctIndex: 0,
         explanationEs: "'zeigen' lleva persona en Dativo (¿a quién muestro?): 'der Kunde' (declinación N) pasa en Dativo singular a 'dem Kunden'."
@@ -982,7 +982,7 @@ export const immersiveStoriesCatalog = [
       { de: "die Wallbox", es: "el cargador de coche eléctrico", pos: "Nomen", level: "A2", exampleDe: "Die Wallbox hängt in der Garage.", exampleEs: "La Wallbox está colgada en el garaje." },
       { de: "die WLAN-Verbindung", es: "la conexión Wi-Fi", pos: "Nomen", level: "A2", exampleDe: "Die WLAN-Verbindung im Keller ist stabil.", exampleEs: "La conexión Wi-Fi en el sótano es estable." },
       { de: "verbinden mit", es: "conectar con", pos: "Verb", level: "A2", exampleDe: "Ich verbinde die Wallbox mit dem Netzwerk.", exampleEs: "Conecto la Wallbox a la red." },
-      { de: "die Enpal-App", es: "la aplicación de Enpal", pos: "Nomen", level: "A1", exampleDe: "Die Enpal-App zeigt die Batterieladung.", exampleEs: "La Enpal-App muestra la carga de la batería." },
+      { de: "die Energie-App", es: "la aplicación de energía", pos: "Nomen", level: "A1", exampleDe: "Die Energie-App zeigt die Batterieladung.", exampleEs: "La aplicación de energía muestra la carga de la batería." },
       { de: "erklären", es: "explicar", pos: "Verb", level: "A1", exampleDe: "Ich erkläre dem Kunden die Funktionen.", exampleEs: "Explico al cliente las funciones." },
       { de: "unterschreiben", es: "firmar", pos: "Verb", level: "A2", exampleDe: "Bitte unterschreiben Sie hier.", exampleEs: "Por favor firme aquí." },
       { de: "das Abnahmeprotokoll", es: "el acta de aceptación / entrega", pos: "Nomen", level: "B1", exampleDe: "Das Abnahmeprotokoll ist digital fertig.", exampleEs: "El acta de entrega ya está lista digitalmente." }
@@ -990,14 +990,14 @@ export const immersiveStoriesCatalog = [
     grammarCards: [
       {
         title: "Verben mit Dativ und Akkusativ (zeigen, erklären, geben)",
-        exampleDe: "Dann zeige ich dem Kunden die Enpal-App.",
-        highlightedPart: "dem Kunden (Dat.) / die Enpal-App (Akk.)",
-        exampleEs: "Luego muestro al cliente la App de Enpal.",
+        exampleDe: "Dann zeige ich dem Kunden die Energie-App.",
+        highlightedPart: "dem Kunden (Dat.) / die Energie-App (Akk.)",
+        exampleEs: "Luego muestro al cliente la aplicación de energía.",
         descriptionEs: "Con verbos de transferencia o explicación, la persona que recibe la información va en Dativo y el objeto que se muestra va en Acusativo.",
         table: {
           headers: ["Verbo", "Persona (Dativ - Wem?)", "Objeto (Akkusativ - Was?)"],
           rows: [
-            ["zeigen", "dem Kunden", "die neue Enpal-App"],
+            ["zeigen", "dem Kunden", "die neue Energie-App"],
             ["erklären", "der Kundin", "die Lademodi"],
             ["geben", "ihm", "praktische Tipps"]
           ]
@@ -1803,11 +1803,11 @@ export const immersiveStoriesCatalog = [
       { de: "der Termin beim Hausarzt", es: "la cita con el médico de cabecera", pos: "Ausdruck", level: "A1", exampleDe: "Ich habe um zehn Uhr einen Termin beim Hausarzt.", exampleEs: "Tengo cita a las diez con el médico." },
       { de: "die Krankschreibung", es: "la baja médica", pos: "Nomen", level: "A2", exampleDe: "Der Arzt schickt die Krankschreibung digital.", exampleEs: "El médico envía la baja de forma digital." },
       { de: "die IBAN", es: "código bancario IBAN", pos: "Nomen", level: "A2", exampleDe: "Hier ist meine neue IBAN.", exampleEs: "Aquí está mi nuevo IBAN." },
-      { de: "der Arbeitgeber", es: "el empleador", pos: "Nomen", level: "A2", exampleDe: "Enpal ist mein neuer Arbeitgeber.", exampleEs: "Enpal es mi nuevo empleador." }
+      { de: "der Arbeitgeber", es: "el empleador", pos: "Nomen", level: "A2", exampleDe: "Die Solarfirma ist mein neuer Arbeitgeber.", exampleEs: "La empresa solar es mi nuevo empleador." }
     ],
     grammarCards: [
       {
-        title: "Präposition 'bei' mit Personen (beim Hausarzt, bei Enpal)",
+        title: "Präposition 'bei' mit Personen (beim Hausarzt, bei der Firma)",
         exampleDe: "Ich buche online einen Termin beim Hausarzt.",
         highlightedPart: "beim (bei dem) Hausarzt",
         exampleEs: "Reservo en línea una cita con el médico de cabecera.",
@@ -2430,7 +2430,7 @@ export const immersiveStoriesCatalog = [
         options: [
           "Mit dem Expresszug vom Bahnsteig.",
           "Mit fünf Fahrrädern.",
-          "Mit dem Lieferwagen von Enpal."
+          "Mit dem Lieferwagen der Firma."
         ],
         correctIndex: 0,
         explanationEs: "La lectura dice: 'gehen wir später zusammen zum Bahnsteig und nehmen den Expresszug nach Hause'."

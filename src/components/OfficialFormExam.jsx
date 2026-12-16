@@ -24,10 +24,10 @@ const SCENARIOS = [
   },
   {
     id: 'course',
-    title: '🏫 Caso 2: Goethe-Institut Sprachkurs',
+    title: '🏫 Caso 2: Sprachschule Deutschkurs',
     subtitle: 'Inscripción a curso de alemán para Carlos Gómez',
-    situation: "Ihr Kollege, Carlos Gómez (28) aus Kolumbien, lebt in Frankfurt. Er möchte im Juli einen Intensivkurs (Niveau A1) am Goethe-Institut besuchen. Er kann nur abends lernen und bezahlt den Kurs bar vor Ort.",
-    formTitle: 'ANMELDUNG - GOETHE-INSTITUT FRANKFURT',
+    situation: "Ihr Kollege, Carlos Gómez (28) aus Kolumbien, lebt in Frankfurt. Er möchte im Juli einen Intensivkurs (Niveau A1) an einer Sprachschule besuchen. Er kann nur abends lernen und bezahlt den Kurs bar vor Ort.",
+    formTitle: 'ANMELDUNG - SPRACHSCHULE FRANKFURT',
     prefilled: {
       Name: 'Gómez',
       Vorname: 'Carlos',
@@ -93,7 +93,7 @@ const OfficialFormExam = () => {
       <div className="p-4 bg-amber-50/90 dark:bg-amber-950/40 border-l-4 border-amber-500 rounded-r-2xl shadow-xs space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-            📝 Goethe-Zertifikat A1: Schreiben Teil 1 (Situation)
+            📝 Práctica de Formulario A1: Schreiben Teil 1 (Situation)
           </span>
           <span className="text-[10px] bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full">
             5 Punkte

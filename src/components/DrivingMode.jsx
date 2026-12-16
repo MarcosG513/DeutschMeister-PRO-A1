@@ -138,7 +138,7 @@ export default function DrivingMode({
     }
     switch (selectedRoute) {
       case "enpal":
-        return "Enpal / Baustelle (Kap. 20)";
+        return "Elektro / Solar Indoor (Kap. 20)";
       case "stvo":
         return "Señales StVO (Kap. 21)";
       case "redemittel":
@@ -800,7 +800,7 @@ export default function DrivingMode({
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                   {[
-                    { id: "enpal", label: "⚡ Enpal / Baustelle (Kap. 20)", icon: <Wrench className="w-5 h-5 text-amber-400" /> },
+                    { id: "enpal", label: "⚡ Elektro / Solar Indoor (Kap. 20)", icon: <Wrench className="w-5 h-5 text-amber-400" /> },
                     { id: "stvo", label: "🛑 Señales StVO (Kap. 21)", icon: <ShieldAlert className="w-5 h-5 text-red-400" /> },
                     { id: "redemittel", label: "💬 Redemittel & Alltag (Kap. 22)", icon: <MessageCircle className="w-5 h-5 text-indigo-400" /> },
                     { id: "srs", label: `🧠 Repaso Inteligente Pendiente (${dueSrsCards.length})`, icon: <Zap className="w-5 h-5 text-emerald-400" /> },
@@ -1131,7 +1131,7 @@ export default function DrivingMode({
 
             {!Capacitor.isNativePlatform() && (
               <p className="text-[11px] sm:text-xs text-zinc-400/90 max-w-md px-3 pt-1 leading-snug">
-                🎧 Conectado por Bluetooth / CarPlay / Android Auto: usa los botones de pista del volante para avanzar o repetir bloques.
+                🎧 Conectado por Bluetooth / Android Auto: usa los botones de pista del volante para avanzar o repetir bloques.
               </p>
             )}
           </div>

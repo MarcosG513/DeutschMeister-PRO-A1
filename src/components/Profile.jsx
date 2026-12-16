@@ -762,7 +762,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'official_cefr', label: 'Plan Oficial A1–B1' },
+                      { id: 'official_cefr', label: 'Plan Estructurado A1–B1' },
                       { id: 'skill_pyramid', label: 'Pirámide 5 Habilidades' },
                     ].map((opt) => {
                       const active = learningMethod === opt.id;

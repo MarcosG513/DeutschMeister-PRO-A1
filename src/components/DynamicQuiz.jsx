@@ -82,7 +82,7 @@ const DynamicQuiz = ({
 
   // --- ESTADOS DEL FLUJO DEL JUEGO ---
   const [quizState, setQuizState] = useState('config'); // 'config' | 'loading' | 'playing' | 'results'
-  const [loadingMessage, setLoadingMessage] = useState("🧠 Iniciando enlace neuronal con el Goethe-Institut...");
+  const [loadingMessage, setLoadingMessage] = useState("🧠 Preparando tus preguntas de práctica A1...");
   const [quizQuestions, setQuizQuestions] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
@@ -119,7 +119,7 @@ const DynamicQuiz = ({
   useEffect(() => {
     if (quizState !== 'loading') return undefined;
     const messages = [
-      "🧠 Iniciando enlace neuronal con el Goethe-Institut...",
+      "🧠 Preparando tus preguntas de práctica A1...",
       "📚 Escaneando los archivos de gramática A1...",
       "⚙️ Forjando oraciones y trampas sintácticas...",
       "🔍 Ocultando las pistas en el texto alemán...",
@@ -160,7 +160,7 @@ const DynamicQuiz = ({
   // --- INICIAR QUIZ ---
   const handleStartQuiz = async (customAiTopic = null) => {
     setError(null);
-    setLoadingMessage("🧠 Iniciando enlace neuronal con el Goethe-Institut...");
+    setLoadingMessage("🧠 Preparando tus preguntas de práctica A1...");
     setSelectedOption(null);
     setIsCorrect(null);
     setEliminatedOptions([]);
@@ -532,7 +532,7 @@ const DynamicQuiz = ({
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-lg">🤖</span>
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
-                      Gemini IA
+                      Con IA
                     </span>
                   </div>
                   <span className="font-bold text-sm">Tema con IA</span>
@@ -668,7 +668,7 @@ const DynamicQuiz = ({
                   {currentQuestion.type === 'bimodal_es_de' && '🔄 Producción (ES ➔ DE)'}
                   {currentQuestion.type === 'bimodal_de_es' && '🔄 Reconocimiento (DE ➔ ES)'}
                   {currentQuestion.type === 'srs_error' && '🧠 Corrección de Repaso Inteligente'}
-                  {currentQuestion.type === 'ai_prompt' && '🤖 Examinador IA Goethe'}
+                  {currentQuestion.type === 'ai_prompt' && '🤖 Práctica asistida por IA'}
                 </span>
               </div>
 
@@ -870,8 +870,8 @@ const DynamicQuiz = ({
               <h3 className="text-2xl sm:text-3xl font-black text-slate-800 text-center mb-1">
                 Boletín Pedagógico de Resultados
               </h3>
-              <p className="text-slate-500 text-xs sm:text-sm mb-6">
-                Evaluación completada con estándar Goethe A1
+              <p className="text-slate-600 text-xs sm:text-sm mb-6 text-center">
+                {scope === 'ai' ? 'Preguntas generadas con IA · ' : ''}Evaluación orientativa de práctica (sin validez oficial)
               </p>
 
               {/* TARJETA DE PUNTUACIÓN */}

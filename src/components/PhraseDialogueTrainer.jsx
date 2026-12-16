@@ -706,7 +706,7 @@ export default function PhraseDialogueTrainer({ onExit, initialTab = 'phrase' })
                     <span>{phraseResult.feedbackEs}</span>
                   </div>
                   <p className="text-xs sm:text-sm font-bold text-slate-800">
-                    Modelo oficial: <span className="text-slate-950">{activeDrill.targetDe}</span>
+                    Modelo sugerido: <span className="text-slate-950">{activeDrill.targetDe}</span>
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button

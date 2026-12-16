@@ -43,7 +43,7 @@ const LEVEL_OPTIONS = [
 const GOAL_OPTIONS = [
   { id: 'complete', label: 'Dominio completo A1→B1', desc: 'Avanzar ordenadamente por todo el currículo.', icon: Layers },
   { id: 'work_daily', label: 'Trabajo y día a día en Alemania', desc: 'Priorizar trámites DTZ, citas y vocabulario técnico indoor.', icon: Briefcase },
-  { id: 'exam', label: 'Aprobar examen Goethe / DTZ', desc: 'Enfoque directo en simulacros oficiales Hören/Lesen/Schreiben/Sprechen.', icon: Trophy },
+  { id: 'exam', label: 'Aprobar examen Goethe / DTZ', desc: 'Enfoque directo en simulacros de práctica Hören/Lesen/Schreiben/Sprechen.', icon: Trophy },
   { id: 'handsfree', label: 'Estudio al volante (Fahrmodus)', desc: 'Sesiones auditivas 100 % sin internet con Android Auto y repaso.', icon: Car },
 ];
 
@@ -223,7 +223,7 @@ export default function OnboardingModal({
                   {[
                     {
                       id: 'official_cefr',
-                      label: 'Plan Oficial A1–B1',
+                      label: 'Plan Estructurado A1–B1',
                       desc: 'Mapa progresivo clásico por etapas y examen Goethe/DTZ.',
                     },
                     {

@@ -72,15 +72,15 @@ export const START_GUIDE = Object.freeze({
   paths: [
     {
       id: 'official_cefr',
-      title: 'Plan Oficial A1–B1',
+      title: 'Plan Estructurado A1–B1',
       audience: 'Ideal si buscas progresión estructurada de gramática, vocabulario y examen Goethe/DTZ.',
       highlights: [
         '20 Clases Magistrales paso a paso (A1 → Puente A2/DTZ → B1).',
         '22 Capítulos de vocabulario con 2,687 entradas únicas y tablas maestras.',
-        'Acceso directo a los 4 Módulos Goethe con simuladores oficiales.',
+        'Acceso directo a los 4 Módulos de Examen con simulacros de práctica.',
       ],
       actionId: HELP_ACTION_IDS.SWITCH_OFFICIAL_CEFR,
-      actionLabel: 'Usar Plan Oficial A1–B1',
+      actionLabel: 'Usar Plan Estructurado A1–B1',
     },
     {
       id: 'pyramid',
@@ -184,9 +184,9 @@ export const PRESENTATIONS_GUIDE = Object.freeze({
     {
       id: 'goethe',
       cefr: 'Goethe / DTZ',
-      title: '4 Guías Oficiales de Examen',
+      title: '4 Guías de Práctica de Examen',
       count: 4,
-      detail: 'Hören, Lesen, Schreiben y Sprechen con estrategias visuales y criterios oficiales.',
+      detail: 'Hören, Lesen, Schreiben y Sprechen con estrategias visuales y formato de examen.',
     },
   ],
   steps: [
@@ -340,9 +340,9 @@ export const TOOLS_ATLAS = Object.freeze([
     title: 'Módulos Goethe / DTZ + 4 PDFs + Evaluador de Correos IA',
     badge: '4 PDFs · Simulacros',
     whatIs:
-      'Preparación integral para las 4 destrezas oficiales (Hören, Lesen, Schreiben, Sprechen), cada una con su PDF privado de 16 láminas, más el simulador y corrector de correos.',
+      'Práctica integral para las 4 destrezas (Hören, Lesen, Schreiben, Sprechen), cada una con su PDF privado de 16 láminas, más el simulador y corrector de correos con IA.',
     whenToUse:
-      'Cuando quieras familiarizarte con el formato oficial de examen o evaluar tus redacciones formales/informales con corrección instantánea.',
+      'Cuando quieras familiarizarte con el formato real de examen o evaluar tus redacciones formales/informales con corrección orientativa instantánea.',
     proTip:
       'Combina Goethe Schreiben y su PDF guía con el Evaluador de Correos IA para pulir encabezados, conectores y cierre formal.',
     keywords: ['goethe', 'dtz', 'horen', 'lesen', 'schreiben', 'sprechen', 'correos', 'email', 'examen', '4 pdfs'],
@@ -371,9 +371,9 @@ export const TOOLS_ATLAS = Object.freeze([
 export const FAQ_ITEMS = Object.freeze([
   {
     id: 'faq_path_choice',
-    question: '¿Cómo elijo entre Plan Oficial A1–B1 y Pirámide de 5 Habilidades?',
+    question: '¿Cómo elijo entre Plan Estructurado A1–B1 y Pirámide de 5 Habilidades?',
     answer:
-      'Puedes cambiar de método en cualquier momento sin perder progreso. El Plan Oficial A1–B1 ordena el temario en 20 clases magistrales (Cap. 1–20), 22 capítulos de vocabulario y los 4 módulos Goethe. La Pirámide organiza tu entrenamiento diario por 5 habilidades prácticas con retos medibles y especialidad técnica.',
+      'Puedes cambiar de método en cualquier momento sin perder progreso. El Plan Estructurado A1–B1 ordena el temario en 20 clases magistrales (Cap. 1–20), 22 capítulos de vocabulario y los 4 módulos de examen. La Pirámide organiza tu entrenamiento diario por 5 habilidades prácticas con retos medibles y especialidad técnica.',
   },
   {
     id: 'faq_offline_travel',
@@ -397,7 +397,7 @@ export const FAQ_ITEMS = Object.freeze([
     id: 'faq_install_app',
     question: '¿Cómo instalo DeutschMeister PRO como aplicación en iPhone o Android?',
     answer:
-      'En iPhone (Safari) abre Compartir y elige «Añadir a pantalla de inicio». En Android Chrome pulsa «Instalar App» en el menú lateral (Zona 5) o instala el archivo APK oficial firmado si prefieres la versión Android con compatibilidad para Android Auto.',
+      'En iPhone (Safari) abre Compartir y elige «Añadir a pantalla de inicio». En Android Chrome pulsa «Instalar App» en el menú lateral (Zona 5) o instala el archivo APK firmado si prefieres la versión Android con compatibilidad para Android Auto.',
   },
 ]);
 
@@ -413,7 +413,7 @@ export const WELCOME_TOUR_STEPS = Object.freeze([
     badge: 'Paso 1 de 3 · Tu Ruta',
     title: 'Elige tu camino sin candados',
     description:
-      'Alterna cuando quieras entre el Plan Oficial A1–B1 (gramática y examen Goethe/DTZ) y la Pirámide de 5 Habilidades (práctica real y especialidad técnica).',
+      'Alterna cuando quieras entre el Plan Estructurado A1–B1 (gramática y examen Goethe/DTZ) y la Pirámide de 5 Habilidades (práctica real y especialidad técnica).',
     bullets: [
       'Retoma exactamente donde lo dejaste desde «Continuar».',
       'Accede al Menú Lateral organizado en 5 zonas claras.',

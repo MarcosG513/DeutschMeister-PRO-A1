@@ -305,8 +305,8 @@ const TutorChatPanel = ({
           <div className="flex items-center gap-2 min-w-0">
             <Bot className="text-yellow-400 shrink-0" />
             <div className="min-w-0">
-              <h3 className="font-bold text-base sm:text-lg leading-tight truncate">Tutor Alemán</h3>
-              <p className="text-[11px] text-slate-400 truncate">Socrático A1 · Sugerencias y Repaso</p>
+              <h3 className="font-bold text-base sm:text-lg leading-tight truncate">Tutor de Alemán (IA)</h3>
+              <p className="text-[11px] text-slate-300 truncate">Asistente IA orientativo · No sustituye evaluación oficial</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">

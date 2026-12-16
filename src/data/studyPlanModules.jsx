@@ -89,9 +89,9 @@ export const studyPlanModules = [
         content: `En alemán no existen reglas intuitivas para el género basadas en el sexo o en la terminación en -o / -a como en español. Cada sustantivo posee un género gramatical inherente que determina toda la declinación de la frase:\n\n* 🔵 **Masculino (der / ein):** Color Azul (Equipo Sol)\n* 🔴 **Femenino (die / eine):** Color Rojo (Equipo Luna)\n* 🟢 **Neutro (das / ein):** Color Verde (Equipo Estrella)\n\n🚫 **El Choque Hispanohablante:**\nNo intentes traducir el género desde tu lengua materna:\n* El sol en español es masculino, pero en alemán es femenino: **die Sonne**.\n* La luna en español es femenina, pero en alemán es masculino: **der Mond**.\n* La niña y la señorita son seres femeninos biológicos, pero son gramaticalmente neutros por su sufijo diminutivo: **das Mädchen**, **das Fräulein**.\n\n💡 **Regla de Estudio:** Nunca memorices una palabra aislada como \`Tisch\`. Memorízala como una sola unidad fonética: **der Tisch**.`
       },
       {
-        title: "Sufijos Morfológicos Infalibles de Género",
-        subtitle: "Marcadores morfológicos que garantizan el género sin margen de duda",
-        content: `Cuando no conozcas una palabra, busca su sufijo final. Estos patrones son 100% confiables en el examen Goethe A1:\n\n🔴 **100% Femeninos (die):**\n* **-ung:** *die Wohnung* (vivienda), *die Rechnung* (factura), *die Einladung* (invitación).\n* **-heit / -keit:** *die Gesundheit* (salud), *die Möglichkeit* (posibilidad), *die Pünktlichkeit* (puntualidad).\n* **-schaft:** *die Landschaft* (paisaje), *die Mannschaft* (equipo).\n* **-tät:** *die Universität* (universidad), *die Qualität* (calidad).\n* **-in (profesiones femeninas):** *die Ärztin* (médica), *die Lehrerin* (profesora).\n\n🟢 **100% Neutros (das):**\n* **-chen / -lein (diminutivos):** *das Brötchen* (panecillo), *das Mädchen* (niña).\n* **Sustantivación de verbos en infinitivo:** *das Essen* (la comida), *das Trinken* (la bebida), *das Leben* (la vida).\n\n🔵 **100% Masculinos (der):**\n* **Días de la semana, meses y estaciones:** *der Montag, der Januar, der Sommer, der Herbst*.\n* **Puntos cardinales y fenómenos meteorológicos:** *der Norden, der Regen, der Schnee*.\n* **Sufijos:** *-ismus* (*der Tourismus*), *-ling* (*der Lehrling*).`
+        title: "Sufijos Morfológicos Clave de Género",
+        subtitle: "Marcadores morfológicos de muy alta fiabilidad para identificar el artículo",
+        content: `Cuando no conozcas una palabra, busca su sufijo final. Estos patrones tienen muy alta fiabilidad para el nivel A1 (con contadas excepciones):\n\n🔴 **Femeninos habituales (die):**\n* **-ung:** *die Wohnung* (vivienda), *die Rechnung* (factura), *die Einladung* (invitación).\n* **-heit / -keit:** *die Gesundheit* (salud), *die Möglichkeit* (posibilidad), *die Pünktlichkeit* (puntualidad).\n* **-schaft:** *die Landschaft* (paisaje), *die Mannschaft* (equipo).\n* **-tät:** *die Universität* (universidad), *die Qualität* (calidad).\n* **-in (profesiones femeninas):** *die Ärztin* (médica), *die Lehrerin* (profesora).\n\n🟢 **Neutros habituales (das):**\n* **-chen / -lein (diminutivos):** *das Brötchen* (panecillo), *das Mädchen* (niña).\n* **Sustantivación de verbos en infinitivo:** *das Essen* (la comida), *das Trinken* (la bebida), *das Leben* (la vida).\n\n🔵 **Masculinos habituales (der):**\n* **Días de la semana, meses y estaciones:** *der Montag, der Januar, der Sommer, der Herbst*.\n* **Puntos cardinales y fenómenos meteorológicos:** *der Norden, der Regen, der Schnee*.\n* **Sufijos:** *-ismus* (*der Tourismus*), *-ling* (*der Lehrling*).`
       },
       {
         title: "La Matriz de Clones de 'ein' (Pronombres Posesivos)",
@@ -319,9 +319,9 @@ export const studyPlanModules = [
     theme: 'notebook',
     slides: [
       {
-        title: "El Reloj Formal (24 Horas): Precisión Oficial Goethe Hören",
+        title: "El Reloj Formal (24 Horas): Formato Estándar Hören A1",
         subtitle: "El sistema estándar de estaciones, aeropuertos, citas médicas y noticias",
-        content: `En el examen Goethe A1 (especialmente en *Hören Teil 1 y Teil 2*), los anuncios por megafonía y secretarias telefónicas utilizan el reloj oficial de 24 horas. Se lee en estricto orden secuencial:\n\n\`[Hora 0-24] + Uhr + [Minutos 0-59]\`\n\n* **14:30 ➔** *vierzehn Uhr dreißig*\n* **08:15 ➔** *acht Uhr fünfzehn*\n* **18:45 ➔** *achtzehn Uhr fünfundvierzig*\n* **20:00 ➔** *zwanzig Uhr*\n\n💡 **Regla de Oído:** En cuanto escuches la palabra **Uhr** en medio de dos cifras, estás ante la hora formal oficial. ¡Anótala exactamente como suena en el formulario de examen!`
+        content: `En pruebas de escucha A1 (como *Hören Teil 1 y Teil 2*), los anuncios por megafonía y secretarias telefónicas utilizan el reloj formal de 24 horas. Se lee en estricto orden secuencial:\n\n\`[Hora 0-24] + Uhr + [Minutos 0-59]\`\n\n* **14:30 ➔** *vierzehn Uhr dreißig*\n* **08:15 ➔** *acht Uhr fünfzehn*\n* **18:45 ➔** *achtzehn Uhr fünfundvierzig*\n* **20:00 ➔** *zwanzig Uhr*\n\n💡 **Regla de Oído:** En cuanto escuches la palabra **Uhr** en medio de dos cifras, estás ante la hora formal estándar. ¡Anótala exactamente como suena en tu ejercicio!`
       },
       {
         title: "El Reloj Informal Cotidiano: halb y viertel",
@@ -862,22 +862,22 @@ export const studyPlanModules = [
     prerequisites: ['sp_11'],
     recommendedChapters: [16, 22],
     skillsFocused: ['speaking', 'writing'],
-    title: 'Capítulo 12: Fórmulas de Cortesía (Konjunktiv II), Redemittel y Burocracia Oficial',
+    title: 'Capítulo 12: Fórmulas de Cortesía (Konjunktiv II), Redemittel y Trámites Formales',
     presentationStoragePath: 'presentations/sp_12.pdf',
     theme: 'blueprint',
     slides: [
       {
-        title: "El Sándwich de Cortesía Oficial (Konjunktiv II en A1)",
+        title: "El Sándwich de Cortesía Formal (Konjunktiv II en A1)",
         subtitle: "Cómo formular peticiones elegantes sin sonar autoritario ante examinadores",
         content: `En la prueba oral (*Sprechen Teil 3*) y escrita (*Schreiben Teil 2*), usar imperativos directos (*"Gib mir das!"*) resulta rudo. Los examinadores del Goethe premian las estructuras de **Konjunktiv II**:\n\n1. **Könnten Sie bitte... + [Akkusativ] + ...geben / wiederholen?**\n   * *"**Könnten Sie** das bitte **wiederholen**?"* (¿Podría por favor repetir eso? - Frase salvavidas en el examen oral).\n   * *"**Könnten Sie mir** bitte einen Stift **geben**?"*\n\n2. **Würden Sie bitte... + [Infinitivo]?**\n   * *"**Würden Sie** bitte das Fenster **schließen**?"* (¿Sería tan amable de cerrar la ventana?).\n\n3. **Ich hätte gern... + [Akkusativ]:**\n   * *"Ich **hätte gern** ein Glas Wasser."* (Desearía / Me gustaría tener... - en restaurantes y hoteles).\n   * *"Ich **hätte gern** einen Termin am Dienstag."*\n\n4. **Ich möchte... + [Infinitivo]:**\n   * *"Ich **möchte** mich für den Kurs **anmelden**."* (Quisiera inscribirme en el curso).`
       },
       {
         title: "Kit Maestro de Redacción de Correos (Schreiben Teil 2)",
-        subtitle: "Estructura oficial para redactar los 3 Leitpunkte cubriendo de 25 a 45 palabras",
+        subtitle: "Estructura recomendada para redactar los 3 Leitpunkte cubriendo de 25 a 45 palabras",
         content: () => (
           <div className="space-y-3.5 my-2">
             <p className="text-slate-800 text-xs sm:text-sm leading-relaxed">
-              En la prueba escrita (<em>Schreiben Teil 2</em>), debes redactar un mensaje cubriendo los 3 puntos solicitados. Sigue esta plantilla oficial:
+              En la prueba escrita (<em>Schreiben Teil 2</em>), debes redactar un mensaje cubriendo los 3 puntos solicitados. Sigue esta estructura práctica:
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
@@ -897,7 +897,7 @@ export const studyPlanModules = [
                 </p>
               </div>
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                <span className="font-bold text-slate-900 block text-xs border-b pb-1 border-slate-200">3. Despedida Oficial</span>
+                <span className="font-bold text-slate-900 block text-xs border-b pb-1 border-slate-200">3. Despedida Estándar</span>
                 <p className="text-slate-600"><strong>Informal:</strong></p>
                 <p className="font-mono text-indigo-700">Viele Grüße / Liebe Grüße</p>
                 <p className="text-slate-600 pt-1"><strong>Formal:</strong></p>
@@ -916,21 +916,21 @@ export const studyPlanModules = [
         )
       },
       {
-        title: "Redemittel de Burocracia Alemana y Servicios Oficiales",
+        title: "Redemittel de Burocracia Alemana y Trámites",
         subtitle: "Frases indispensables para el Bürgeramt, citas médicas y la estación",
         content: `Frases fijas para las pruebas de situación cotidiana en el Goethe A1:\n\n🏢 **En el Bürgeramt (Oficina de Empadronamiento / Registro):**\n* *"Ich möchte meinen Wohnsitz **anmelden**."* (Quiero registrar mi residencia).\n* *"Hier sind mein **Reisepass** und die **Wohnungsgeberbestätigung**."*\n* *"Wo muss ich **unterschreiben**?"* (¿Dónde debo firmar?).\n\n🏥 **En la Consulta Médica (Beim Arzt):**\n* *"Ich habe starke **Kopfschmerzen** und **Fieber**."* (Tengo dolor de cabeza y fiebre).\n* *"Ich brauche eine **Krankmeldung** für meinen Arbeitgeber."* (Baja médica para el trabajo).\n* *"Wie oft muss ich die Tabletten **nehmen**?"*\n\n🚆 **En la Estación de Trenes (Am Bahnhof):**\n* *"Fährt dieser Zug direkt nach Frankfurt?"* (¿Va este tren directo a Fráncfort?).\n* *"Von welchem **Gleis** fährt der Zug ab?"* (¿De qué andén sale el tren?).\n* *"Hat der Zug **Verspätung**?"* (¿Tiene retraso el tren?).`
       },
       {
-        title: "Simulador de Voz: Peticiones y Redemittel Oficiales",
-        subtitle: "Escucha y practica las fórmulas de cortesía y preguntas clave del Goethe A1",
+        title: "Simulador de Voz: Peticiones y Redemittel de Cortesía",
+        subtitle: "Escucha y practica las fórmulas de cortesía y preguntas clave del nivel A1",
         content: props => (
           <VoiceExaminer 
             autoStart={false} 
             isInteractive={true} 
             mode="courtesy_formulas" 
-            question="Formula la petición cortés oficial para el Goethe A1:"
+            question="Formula una petición cortés en alemán nivel A1:"
             expectedKeywords={["könnten", "können", "würden", "hätte", "bitte", "wiederholen", "termin", "pass", "wasser"]}
-            note="Tip Examen Goethe A1: En la parte 3 de Sprechen, usa 'Könnten Sie bitte...?' para obtener la máxima puntuación."
+            note="Tip Práctica A1: En peticiones orales, usa 'Könnten Sie bitte...?' para sonar educado y claro."
             scenarios={[
               {
                 context: "🗣️ En el Examen Oral (Frase Salvavidas)",
@@ -1059,11 +1059,11 @@ export const studyPlanModules = [
       {
         title: 'KIT DTZ / Vida Real: Empadronamiento, Salud y Vivienda',
         subtitle: 'Redemittel imprescindibles para gestionar citas, plazos y reclamaciones por escrito',
-        content: `En el salto de A1 a A2/DTZ pasas de frases aisladas a resolver gestiones reales en Alemania:\n\n* **Bürgeramt / Wohnung:** *die Wohnungsgeberbestätigung*, *sich ummelden*, *die Kaution*, *der Mietvertrag*, *die Nebenkosten*.\n* **Gesundheit / Arbeit:** *die Arbeitsunfähigkeitsbescheinigung (AU)*, *sich krankmelden*, *der Hausarzt*.\n* **Técnico indoor (Enpal / taller):** *Im Keller prüfen wir zuerst den Zählerschrank, bevor wir den Speicher und den Wechselrichter testen.*\n\n💡 **Conectores semiformales A2:**\n* *Hiermit möchte ich meinen Termin verschieben, weil...*\n* *Könnten Sie mir bitte bestätigen, ob...*`
+        content: `En el salto de A1 a A2/DTZ pasas de frases aisladas a resolver gestiones reales en Alemania:\n\n* **Bürgeramt / Wohnung:** *die Wohnungsgeberbestätigung*, *sich ummelden*, *die Kaution*, *der Mietvertrag*, *die Nebenkosten*.\n* **Gesundheit / Arbeit:** *die Arbeitsunfähigkeitsbescheinigung (AU)*, *sich krankmelden*, *der Hausarzt*.\n* **Técnico indoor (Solar / taller):** *Im Keller prüfen wir zuerst den Zählerschrank, bevor wir den Speicher und den Wechselrichter testen.*\n\n💡 **Conectores semiformales A2:**\n* *Hiermit möchte ich meinen Termin verschieben, weil...*\n* *Könnten Sie mir bitte bestätigen, ob...*`
       },
       {
         title: 'Práctica Guiada de Voz y Frases Semiformales A2',
-        subtitle: 'Escucha el modelo Charon o practica pronunciando la petición oficial',
+        subtitle: 'Escucha el modelo con voz sintética o practica pronunciando tu petición',
         content: props => (
           <VoiceExaminer
             examBadge="Puente A2 / DTZ"
@@ -1240,7 +1240,7 @@ export const studyPlanModules = [
               </table>
             </div>
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-950">
-              🎯 <strong>Conector Doble Estelar B1 (zwar ... aber):</strong> <em>&ldquo;Das Gerät ist <strong>zwar</strong> teuer, <strong>aber</strong> es spart viel Strom.&rdquo;</em> (Concede una ventaja/desventaja antes de contrastarla — puntaje seguro en <em>Schreiben B1</em>).
+              🎯 <strong>Conector Doble Estelar B1 (zwar ... aber):</strong> <em>&ldquo;Das Gerät ist <strong>zwar</strong> teuer, <strong>aber</strong> es spart viel Strom.&rdquo;</em> (Concede una ventaja/desventaja antes de contrastarla — recurso muy valorado en <em>Schreiben B1</em>).
             </div>
           </div>
         )
@@ -1407,10 +1407,10 @@ export const studyPlanModules = [
               </ul>
             </GrammarAccordion>
             <VoiceExaminer
-              examBadge="Examinador Oficial Goethe B1 / DTZ"
+              examBadge="Práctica oral estilo B1 / DTZ"
               question="Formula una opinión argumentada de nivel B1 usando conectores:"
               expectedKeywords={["meiner meinung", "weil", "obwohl", "deshalb", "vorteil", "wird", "hätte"]}
-              note="Tip B1/DTZ: Combina 'Meiner Meinung nach...' + una subordinada con 'weil' o 'dass' para asegurar la nota máxima."
+              note="Tip B1/DTZ: Combina 'Meiner Meinung nach...' + una subordinada con 'weil' o 'dass' para dar fluidez y coherencia."
               scenarios={[
                 {
                   context: "💼 Debate Laboral B1",
@@ -1420,7 +1420,7 @@ export const studyPlanModules = [
                   tip: "Opinión + subordinada causal 'weil' con verbo al final."
                 },
                 {
-                  context: "⚡ Pasiva Técnica (Enpal / Werkstatt)",
+                  context: "⚡ Pasiva Técnica (Taller / Interior)",
                   instruction: "Describe el proceso en pasado:",
                   german: "Der Zählerschrank wurde gestern im Technikraum geprüft.",
                   translation: "(El armario de contadores fue revisado ayer en la sala técnica.)",

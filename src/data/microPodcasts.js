@@ -415,7 +415,7 @@ export const microPodcastsCatalog = [
     subtitleEs: 'Puesta en marcha de la sala técnica: conexión AC/DC interior, batería y cargador Wallbox.',
     durationLabel: '0:56',
     canonicalDurationMs: 56000,
-    grammarFocusEs: 'Conectores weil / dann, voz pasiva simple y léxico técnico de componentes Enpal.',
+    grammarFocusEs: 'Conectores weil / dann, voz pasiva simple y léxico técnico de instalaciones solares e inversores.',
     segments: [
       {
         id: 'inv_1',

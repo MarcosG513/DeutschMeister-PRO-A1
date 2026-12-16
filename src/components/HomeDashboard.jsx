@@ -234,10 +234,10 @@ function HomeDashboard({
       const mod = goetheModules.find((g) => g.id === lastActivity.id);
       if (!mod) return null;
       return {
-        categoryLabel: 'Preparación Oficial Goethe / DTZ',
+        categoryLabel: 'Simulacros estilo Goethe / DTZ',
         emoji: '🏛️',
         title: mod.title,
-        subtitle: mod.desc || 'Entrenamiento oficial con simulador integrado',
+        subtitle: mod.desc || 'Práctica independiente con simulador integrado',
         ctaLabel: 'Retomar módulo Goethe',
         onLaunch: () => onOpenGoetheModule?.(mod.id),
       };
@@ -563,7 +563,7 @@ function HomeDashboard({
                 }`}
               >
                 <GraduationCap size={16} aria-hidden="true" />
-                <span>Plan Oficial A1–B1</span>
+                <span>Plan Estructurado A1–B1</span>
               </button>
               <button
                 type="button"
@@ -855,10 +855,10 @@ function HomeDashboard({
                 <div className="space-y-2">
                   <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
                     <Trophy size={17} className="text-purple-600 shrink-0" aria-hidden="true" />
-                    <span>Examen Oficial Goethe &amp; DTZ</span>
+                    <span>Simulacros estilo Goethe &amp; DTZ</span>
                   </h3>
                   <p className="text-xs text-slate-600">
-                    Las 4 pruebas oficiales con su guía PDF y pestañas Puente A2/DTZ integradas.
+                    Las 4 pruebas de práctica con su guía PDF y pestañas Puente A2/DTZ integradas.
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {goetheModules.map((mod) => (
@@ -1476,10 +1476,10 @@ function HomeDashboard({
                       )}
                     </div>
                     <div className="text-xs text-slate-600 leading-relaxed [text-wrap:pretty]">
-                      {pres.desc || `${pres.slides?.length || 0} diapositivas de entrenamiento oficial`}
+                      {pres.desc || `${pres.slides?.length || 0} diapositivas de práctica guiada`}
                     </div>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 pt-0.5">
-                      <span>Iniciar entrenamiento oficial</span>
+                      <span>Iniciar práctica guiada</span>
                       <ArrowRight size={13} aria-hidden="true" />
                     </span>
                   </div>

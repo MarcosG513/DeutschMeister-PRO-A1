@@ -95,7 +95,7 @@ const LESEN_TEILS = [
   {
     teilId: 3,
     title: "Teil 3: Schilder und Hinweise",
-    subtitle: "2 letreros públicos oficiales • Responde Richtig o Falsch",
+    subtitle: "2 letreros públicos de práctica • Responde Richtig o Falsch",
     questions: [
       {
         id: "l3_1",
@@ -242,10 +242,10 @@ const GoetheLesenExam = ({ onComplete }) => {
           </div>
           <div>
             <h3 className="font-black text-base sm:text-lg leading-tight">
-              {examTrack === 'A1' ? 'Goethe-Zertifikat A1: Lesen (Simulacro Oficial)' : 'Puente A2 / DTZ: Lesen Funcional'}
+              {examTrack === 'A1' ? 'Práctica estilo A1: Lesen (Simulacro independiente)' : 'Puente A2 / DTZ: Lesen Funcional'}
             </h3>
             <p className="text-amber-200 text-xs">
-              E-Mails, Anzeigen &amp; Hausordnung • Ponderación oficial: 15 Puntos
+              E-Mails, Anzeigen &amp; Hausordnung • Ponderación orientativa: 15 Puntos (sin validez oficial)
             </p>
           </div>
         </div>
@@ -253,7 +253,7 @@ const GoetheLesenExam = ({ onComplete }) => {
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label="Nivel de examen Lesen" className="flex items-center gap-1 bg-amber-900/90 p-1 rounded-xl border border-amber-700/60">
             {[
-              { id: 'A1', label: 'A1 Oficial' },
+              { id: 'A1', label: 'Nivel A1' },
               { id: 'DTZ', label: 'Puente A2/DTZ' },
             ].map((t) => (
               <button
@@ -495,8 +495,8 @@ const GoetheLesenExam = ({ onComplete }) => {
           <h3 className="text-2xl font-black text-slate-900 mb-1">
             {examTrack === 'A1' ? 'Resultado del Módulo Lesen A1' : 'Resultado Puente A2 / DTZ Lesen'}
           </h3>
-          <p className="text-xs sm:text-sm text-slate-500 mb-6">
-            Evaluación oficial sobre textos y normas Start Deutsch 1
+          <p className="text-xs sm:text-sm text-slate-600 mb-6">
+            Autoevaluación orientativa de práctica sobre textos y normas A1 (sin validez oficial)
           </p>
 
           <div className="max-w-sm mx-auto bg-amber-50 border border-amber-200 rounded-2xl p-6 mb-6">
@@ -520,7 +520,7 @@ const GoetheLesenExam = ({ onComplete }) => {
               setShowSummary(false);
               setActiveTeilIdx(0);
             }}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 py-3 rounded-xl transition text-sm inline-flex items-center gap-2 cursor-pointer shadow"
+            className="bg-amber-700 hover:bg-amber-800 text-white font-bold px-6 py-3 rounded-xl transition text-sm inline-flex items-center gap-2 cursor-pointer shadow"
           >
             <RotateCcw size={16} />
             <span>Repetir Simulacro Lesen</span>
@@ -528,6 +528,9 @@ const GoetheLesenExam = ({ onComplete }) => {
         </div>
       )}
 
+      <p className="mt-4 text-center text-[11px] text-slate-600 leading-relaxed">
+        Simulacro independiente de práctica. Sin afiliación ni aval del Goethe-Institut, telc ni BAMF; los resultados son orientativos y no otorgan certificación.
+      </p>
     </div>
   );
 };

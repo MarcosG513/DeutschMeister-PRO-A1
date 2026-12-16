@@ -144,7 +144,7 @@ export const goetheModules = [{
       </div>
     )
   }, {
-    title: "Simulacro Oficial Hören (Start Deutsch 1 & Puente A2/DTZ)",
+    title: "Simulacro de Práctica Hören (estilo A1 & Puente A2/DTZ)",
     subtitle: "Teil 1–3 A1 + pestaña Puente A2/DTZ con voz Charon",
     content: props => (
       <GoetheHorenExam {...props} />
@@ -316,7 +316,7 @@ export const goetheModules = [{
       </div>
     )
   }, {
-    title: "Simulacro Oficial Lesen (Start Deutsch 1 & Puente A2/DTZ)",
+    title: "Simulacro de Práctica Lesen (estilo A1 & Puente A2/DTZ)",
     subtitle: "Teil 1–3 A1 + pestaña Puente A2/DTZ con retroalimentación inmediata",
     content: props => (
       <GoetheLesenExam {...props} />
@@ -480,7 +480,7 @@ export const goetheModules = [{
     subtitle: "Sintaxis alemana para redactar sin errores",
     content: (
       <div className="mt-8 max-w-3xl mx-auto space-y-4 text-slate-700">
-        <p className="text-lg mb-4">Para el Goethe Zertifikat A1, los examinadores evalúan principalmente si respetas el orden estricto de las palabras. Domina estas dos reglas y tu escritura será perfecta.</p>
+        <p className="text-lg mb-4">En los exámenes de nivel A1, se evalúa principalmente si respetas el orden estricto de las palabras. Domina estas dos reglas y tu escritura será mucho más clara y precisa.</p>
         <GrammarAccordion title="1. La Regla de Oro (Posición 2)">
           <p>El verbo conjugado es el REY y siempre ocupa la posición 2 en una oración afirmativa, sin importar con qué palabra inicies.</p>
           <div className="bg-slate-100 p-3 rounded mt-2 border border-slate-200 font-mono text-sm">
@@ -546,7 +546,7 @@ export const goetheModules = [{
     content: (
       <div className="space-y-4 max-w-3xl mx-auto text-left">
         <div className="p-4 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-xl text-emerald-950 text-sm space-y-1.5">
-          <p className="font-bold">📐 Plantilla infalible para Schreiben A2 / DTZ</p>
+          <p className="font-bold">📐 Plantilla práctica para Schreiben A2 / DTZ</p>
           <p><strong>Saludo (con coma):</strong> <em>Sehr geehrte Frau Weber,</em> (y la primera palabra del párrafo empieza en <strong>minúscula</strong>).</p>
           <p><strong>Cuerpo con 1 subordinada:</strong> <em>ich schreibe Ihnen, <strong>weil</strong> ich am Dienstag leider nicht kommen kann.</em></p>
           <p><strong>Despedida (SIN coma):</strong> <em>Mit freundlichen Grüßen</em></p>
@@ -557,17 +557,17 @@ export const goetheModules = [{
       </div>
     )
   }, {
-    title: "Teil 1: Formulario Oficial (A1 & Escenarios 5–6 Puente DTZ)",
+    title: "Teil 1: Formulario de Práctica (A1 & Escenarios 5–6 Puente DTZ)",
     subtitle: "Completa los 5 campos requeridos a partir del texto de la situación",
     content: props => (
       <GoetheWritingForm {...props} />
     )
   }, {
     title: "Teil 2: Redacción de Correo Electrónico (A1 & Puente A2/DTZ)",
-    subtitle: "Simulador oficial con selector A1 / Puente A2/DTZ y modelo auditivo Charon",
+    subtitle: "Simulador con selector A1 / Puente A2/DTZ y modelo auditivo por voz sintética",
     content: <div className="mt-6 max-w-3xl mx-auto">
             <div className="bg-emerald-50 border-l-4 border-emerald-500 p-4 mb-4 rounded-r-lg">
-              <p className="font-bold text-emerald-800">💡 Estrategia Oficial: 25–38 palabras (A1) · ~45 palabras (Puente A2/DTZ)</p>
+              <p className="font-bold text-emerald-800">💡 Estrategia de Redacción: 25–38 palabras (A1) · ~45 palabras (Puente A2/DTZ)</p>
               <p className="text-sm text-emerald-700 mt-1">El examen evalúa el cumplimiento de todos los Leitpunkte, registro (du/Sie) y orden verbal V2 / Nebensatz.</p>
             </div>
 

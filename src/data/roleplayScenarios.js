@@ -276,7 +276,7 @@ export const roleplayScenariosCatalog = [
     axis: 'work',
     level: 'A1',
     icon: '⚡',
-    badge: 'Cap. 18 & 20 • Enpal Indoor',
+    badge: 'Cap. 18 & 20 • Elektro Indoor',
     title: 'Technikraum: Wechselrichter & Speicher',
     desc: 'Montaje eléctrico interior en sótano (Zählerschrank, Stromkreis, Wechselrichter).',
     aiPersona: 'Bauleiter en sala técnica (Keller / Technikraum)',
@@ -297,7 +297,7 @@ export const roleplayScenariosCatalog = [
       { termDe: 'der Batteriespeicher', translationEs: 'batería de almacenamiento', exampleDe: 'Der Batteriespeicher steht trocken im Keller.' },
     ],
     prompt:
-      'Eres el jefe de obra (Bauleiter) en una instalación eléctrica interior Enpal en Alemania (exclusivamente interiores: Keller/Technikraum/Zählerschrank, nunca en tejado). El usuario es técnico nivel A1. Empieza saludando y revisando la seguridad eléctrica: "Guten Morgen! Hast du deinen Helm und die Schutzbrille dabei? Ist der Stromkreis im Zählerschrank sicher freigeschaltet?" Usa oraciones cortas A1. Responde SOLO en alemán.',
+      'Eres el jefe de obra (Bauleiter) en una instalación eléctrica interior en Alemania (exclusivamente interiores: Keller/Technikraum/Zählerschrank, nunca en tejado). El usuario es técnico nivel A1. Empieza saludando y revisando la seguridad eléctrica: "Guten Morgen! Hast du deinen Helm und die Schutzbrille dabei? Ist der Stromkreis im Zählerschrank sicher freigeschaltet?" Usa oraciones cortas A1. Responde SOLO en alemán.',
   },
   {
     id: 'it_helpdesk',

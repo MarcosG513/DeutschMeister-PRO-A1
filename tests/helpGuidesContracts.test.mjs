@@ -147,7 +147,7 @@ test('Phase 1 UI contracts: 5-zone Drawer in App.jsx, Profile admin jump, and si
   assert.match(appText, /Inicio y Mi Ruta/);
   assert.match(appText, /Clases y Vocabulario/);
   assert.match(appText, /Practicar: IA, Audio y Labs/);
-  assert.match(appText, /Exámenes Oficiales/);
+  assert.match(appText, /Simulacros de Examen/);
   assert.match(appText, /Ayuda y Perfil/);
   assert.match(appText, /20 PDFs/);
   assert.match(appText, /4 PDFs/);

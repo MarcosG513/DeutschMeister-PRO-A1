@@ -190,7 +190,7 @@ export function generateLocalQuizQuestions(wordsPool = [], count = 10, globalFal
         id: `q_hoeren_${i}_${Date.now()}`,
         type: 'hoeren',
         questionText: '🎧 Escucha con atención',
-        subText: 'Reproduciendo con voz oficial Charon. ¿Qué palabra escuchas?',
+        subText: 'Reproduciendo con voz sintética en alemán. ¿Qué palabra escuchas?',
         targetWord: word,
         correctAnswer: word.es,
         options: shuffleArray([word.es, ...distractors]),
