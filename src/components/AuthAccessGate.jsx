@@ -241,23 +241,25 @@ const AuthAccessGate = ({
   const userInitial = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-[100dvh] w-full bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100 flex flex-col items-center justify-center px-4 pb-4 sm:px-6 sm:pb-6 pt-[max(0.75rem,env(safe-area-inset-top))] relative overflow-y-auto">
-      {/* Decoración sutil de fondo */}
-      <div className="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-[100dvh] w-full bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-slate-100 flex flex-col items-center justify-center px-4 pb-4 sm:px-6 sm:pb-6 pt-[max(0.75rem,env(safe-area-inset-top))] relative overflow-y-auto overflow-x-hidden">
+      {/* Decoración sutil de fondo contenida para evitar desbordamiento horizontal */}
+      <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl" />
+        <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-amber-400/10 rounded-full blur-3xl" />
+      </div>
 
-      <main className="w-full max-w-md bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden relative z-10 animate-in fade-in zoom-in-95 duration-300">
+      <main id="main-content" className="w-full max-w-md bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden relative z-10 animate-in fade-in zoom-in-95 duration-300">
         {/* Cabecera de marca */}
         <div className="bg-slate-900 text-white px-6 py-5 flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="bg-amber-400 text-slate-950 p-2 rounded-xl shadow-md">
+            <div className="bg-amber-400 text-slate-950 p-2 rounded-xl shadow-md" aria-hidden="true">
               <GraduationCap size={24} />
             </div>
             <div>
               <h1 className="text-lg font-black tracking-wide leading-tight">
                 DeutschMeister <span className="text-amber-400">PRO A1–B1</span>
               </h1>
-              <p className="text-[11px] text-slate-400 font-medium">
+              <p className="text-[11px] text-slate-300 font-medium">
                 Acceso Privado Verificado
               </p>
             </div>
