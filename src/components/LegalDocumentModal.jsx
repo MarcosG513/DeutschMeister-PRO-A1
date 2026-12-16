@@ -172,13 +172,26 @@ const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
                 </a>
               </div>
               <p>
-                <strong>Versión legal:</strong> <code>{LEGAL_CONSENT_VERSION}</code>. No vendemos datos ni mostramos publicidad. La versión actual{' '}
+                <strong>Versión legal:</strong> <code>{LEGAL_CONSENT_VERSION}</code>. No vendemos datos ni mostramos publicidad. La versión actual es gratuita y{' '}
                 <strong>no procesa pagos, suscripciones ni reembolsos</strong>.
               </p>
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm space-y-1">
-                <p className="font-bold">Responsable del tratamiento (Art. 13 RGPD):</p>
-                <p>Titular: [NOMBRE COMPLETO / RAZÓN SOCIAL] · Dirección: [DIRECCIÓN POSTAL EMPLAZABLE EN ALEMANIA/UE]</p>
-                <p>Contacto: [CORREO DE CONTACTO Y PRIVACIDAD] · [TELÉFONO O FORMULARIO DE CONTACTO RÁPIDO]</p>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm space-y-1">
+                <p className="font-bold text-slate-900">Responsable del tratamiento (Art. 13 RGPD):</p>
+                <p><strong>Nombre / Titular:</strong> Marcos Guillermo Mogollón Ortega</p>
+                <p><strong>Dirección postal emplazable:</strong> Am Dornbusch 4, 31303 Burgdorf, Alemania</p>
+                <p>
+                  <strong>Contacto:</strong>{' '}
+                  <a href="mailto:mgmogollon13@gmail.com" className="font-semibold text-indigo-700 underline">
+                    mgmogollon13@gmail.com
+                  </a>{' '}
+                  ·{' '}
+                  <a href="tel:+491759456068" className="font-semibold text-indigo-700 underline">
+                    +49 175 9456068
+                  </a>
+                </p>
+                <p>
+                  <strong>Servicios cubiertos:</strong> Aplicación web/PWA <code>https://deutschmeister-pro.web.app</code> y aplicación Android <code>com.deutschmeister.app</code>.
+                </p>
               </div>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
@@ -217,10 +230,10 @@ const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
               </div>
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>
-                  <strong>Uso educativo independiente:</strong> herramienta personal de práctica de alemán (niveles A1 a B1) mediante cuenta autorizada.
+                  <strong>Uso educativo independiente:</strong> herramienta personal de práctica de alemán (niveles A1 a B1) mediante cuenta autorizada para la Aplicación web/PWA <code>https://deutschmeister-pro.web.app</code> y aplicación Android <code>com.deutschmeister.app</code>.
                 </li>
                 <li>
-                  <strong>Sin cobros ni anuncios:</strong> no existen compras integradas, suscripciones, pagos ni reembolsos en esta versión.
+                  <strong>Aplicación gratuita, sin cobros ni anuncios:</strong> la versión actual es gratuita; no existen compras integradas, suscripciones, pagos ni reembolsos, ni publicidad de terceros.
                 </li>
                 <li>
                   <strong>No afiliación institucional:</strong> DeutschMeister PRO no está afiliada, patrocinada ni avalada por el Goethe-Institut, telc gGmbH, el BAMF ni otras entidades mencionadas en contextos de práctica.
@@ -250,13 +263,26 @@ const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
                 </a>
               </div>
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <p><strong>Nombre / Titular:</strong> <span className="font-semibold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">[NOMBRE COMPLETO / RAZÓN SOCIAL]</span></p>
-                <p><strong>Dirección postal emplazable:</strong> <span className="font-semibold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">[DIRECCIÓN POSTAL EMPLAZABLE EN ALEMANIA/UE]</span></p>
-                <p><strong>Correo de contacto y privacidad:</strong> <span className="font-semibold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">[CORREO DE CONTACTO Y PRIVACIDAD]</span></p>
-                <p><strong>Contacto rápido:</strong> <span className="font-semibold text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">[TELÉFONO O FORMULARIO DE CONTACTO RÁPIDO]</span></p>
+                <p><strong>Nombre / Titular:</strong> Marcos Guillermo Mogollón Ortega</p>
+                <p><strong>Dirección postal emplazable:</strong> Am Dornbusch 4, 31303 Burgdorf, Alemania</p>
+                <p>
+                  <strong>Correo electrónico:</strong>{' '}
+                  <a href="mailto:mgmogollon13@gmail.com" className="font-semibold text-indigo-700 underline">
+                    mgmogollon13@gmail.com
+                  </a>
+                </p>
+                <p>
+                  <strong>Contacto rápido:</strong>{' '}
+                  <a href="tel:+491759456068" className="font-semibold text-indigo-700 underline">
+                    +49 175 9456068
+                  </a>
+                </p>
+                <p>
+                  <strong>Servicios cubiertos:</strong> Aplicación web/PWA <code>https://deutschmeister-pro.web.app</code> y aplicación Android <code>com.deutschmeister.app</code>.
+                </p>
               </div>
               <p className="text-xs text-slate-600">
-                Plataforma: <code>https://deutschmeister-pro.web.app</code> y aplicación Android <code>com.deutschmeister.app</code>.
+                Aplicación educativa independiente y gratuita (sin pagos, suscripciones ni publicidad de terceros).
               </p>
             </div>
           )}

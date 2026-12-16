@@ -27,18 +27,27 @@ function collectJsFiles(relDir) {
   return results;
 }
 
-test('Static public legal pages exist with placeholders, DPF/SCC, and zero-payment disclosures', () => {
-  const requiredPlaceholders = [
-    '[NOMBRE COMPLETO / RAZÓN SOCIAL]',
-    '[DIRECCIÓN POSTAL EMPLAZABLE EN ALEMANIA/UE]',
-    '[CORREO DE CONTACTO Y PRIVACIDAD]',
-    '[TELÉFONO O FORMULARIO DE CONTACTO RÁPIDO]',
-  ];
+function collectTextFiles(relDir) {
+  const results = [];
+  const root = path.join(REPO_ROOT, relDir);
+  if (!fs.existsSync(root)) return results;
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectTextFiles(path.join(relDir, entry.name)));
+    } else if (/\.(?:html|js|jsx|mjs|css|json)$/i.test(entry.name)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
 
+test('Static public legal pages and LegalDocumentModal expose real DDG § 5 / GDPR owner details, DPF/SCC, and zero placeholders', () => {
   const privacy = readRepoFile('public/privacy.html');
   const terms = readRepoFile('public/terms.html');
   const impressum = readRepoFile('public/impressum.html');
   const deleteAccount = readRepoFile('public/delete-account.html');
+  const legalModal = readRepoFile('src/components/LegalDocumentModal.jsx');
 
   for (const docText of [privacy, terms, impressum, deleteAccount]) {
     assert.match(docText, /<html lang="es">/);
@@ -48,14 +57,65 @@ test('Static public legal pages exist with placeholders, DPF/SCC, and zero-payme
     );
   }
 
-  for (const token of requiredPlaceholders) {
-    assert.ok(impressum.includes(token), `impressum.html missing placeholder ${token}`);
-    assert.ok(privacy.includes(token), `privacy.html missing placeholder ${token}`);
+  for (const [docName, docText] of [
+    ['public/impressum.html', impressum],
+    ['public/privacy.html', privacy],
+    ['public/terms.html', terms],
+    ['public/delete-account.html', deleteAccount],
+    ['src/components/LegalDocumentModal.jsx', legalModal],
+  ]) {
+    assert.ok(
+      docText.includes('Marcos Guillermo Mogollón Ortega'),
+      `${docName} missing owner full name`
+    );
+    assert.ok(
+      docText.includes('Am Dornbusch 4, 31303 Burgdorf'),
+      `${docName} missing postal address`
+    );
+    assert.ok(
+      docText.includes('mgmogollon13@gmail.com'),
+      `${docName} missing contact email`
+    );
+    assert.match(
+      docText,
+      /mailto:mgmogollon13@gmail\.com/,
+      `${docName} missing mailto link`
+    );
+    assert.match(
+      docText,
+      /\+49\s*175\s*9456068|\+491759456068/,
+      `${docName} missing rapid contact phone`
+    );
+    assert.match(
+      docText,
+      /tel:\+491759456068/,
+      `${docName} missing tel link`
+    );
+    assert.ok(
+      docText.includes('https://deutschmeister-pro.web.app'),
+      `${docName} missing web/PWA URL`
+    );
+    assert.ok(
+      docText.includes('com.deutschmeister.app'),
+      `${docName} missing Android package ID`
+    );
+  }
+
+  const forbiddenPlaceholderPattern =
+    /\[NOMBRE COMPLETO|\[DIRECCIÓN POSTAL|\[CORREO DE CONTACTO|\[TELÉFONO O FORMULARIO/i;
+  for (const filePath of [...collectTextFiles('public'), ...collectTextFiles('src')]) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    assert.doesNotMatch(
+      content,
+      forbiddenPlaceholderPattern,
+      `Residual legal placeholder found in ${path.relative(REPO_ROOT, filePath)}`
+    );
   }
 
   assert.match(privacy, /EU–U\.S\. Data Privacy Framework|DPF/i);
   assert.match(privacy, /Standard Contractual Clauses|SCC/i);
   assert.match(privacy, /TDDDG|§\s*25/);
+  assert.match(privacy, /gratuita/i);
   assert.match(privacy, /no procesa pagos|sin cobros|no realiza cobros|no ofrece compras/i);
   assert.match(privacy, /cookies publicitarias|no integra Google Analytics/i);
   assert.match(terms, /gratuita|sin pagos|no procesa cobros/i);
