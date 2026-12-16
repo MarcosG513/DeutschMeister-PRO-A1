@@ -13,14 +13,17 @@ const LEGAL_TABS = [
 
 const LegalDocumentModal = ({ isOpen, initialTab = 'privacy', onClose }) => {
   const [activeTab, setActiveTab] = useState(initialTab || 'privacy');
+  const syncKey = `${Boolean(isOpen)}|${initialTab || 'privacy'}`;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
   const dialogRef = useRef(null);
   const titleId = useId();
 
-  useEffect(() => {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
     if (isOpen && initialTab) {
       setActiveTab(initialTab);
     }
-  }, [isOpen, initialTab]);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;

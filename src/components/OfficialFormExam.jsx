@@ -117,8 +117,8 @@ const OfficialFormExam = () => {
         <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/80 dark:border-slate-700">
           {Object.entries(scenario.prefilled).map(([key, val]) => (
             <div key={key} className="flex flex-col">
-              <span className="text-[10px] text-slate-400 uppercase">{key}:</span>
-              <span className="font-bold text-slate-700 dark:text-slate-200">{val}</span>
+              <span className="text-[10px] text-slate-600 dark:text-slate-300 uppercase">{key}:</span>
+              <span className="font-bold text-slate-800 dark:text-slate-100">{val}</span>
             </div>
           ))}
         </div>
@@ -128,6 +128,8 @@ const OfficialFormExam = () => {
           {scenario.fields.map(field => {
             const selected = answers[field.id] || '';
             const isCorrect = selected === field.correct;
+            const selectId = `official-field-${field.id}`;
+            const feedbackId = `official-feedback-${field.id}`;
 
             return (
               <div
@@ -135,19 +137,22 @@ const OfficialFormExam = () => {
                 className="flex flex-col sm:flex-row sm:items-center justify-between p-3 bg-slate-50/80 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 gap-2"
               >
                 <div className="flex items-center gap-2">
-                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white font-extrabold text-xs shrink-0">
+                  <span aria-hidden="true" className="flex items-center justify-center w-6 h-6 rounded-full bg-emerald-700 text-white font-extrabold text-xs shrink-0">
                     {field.number}
                   </span>
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <label htmlFor={selectId} className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {field.label}
-                  </span>
+                  </label>
                 </div>
 
                 <div className="flex flex-col sm:w-1/2">
                   <select
+                    id={selectId}
                     value={selected}
                     onChange={e => handleOptionChange(field.id, e.target.value)}
-                    className={`w-full p-2 text-xs font-mono rounded-lg border transition-all ${
+                    aria-invalid={evaluated ? !isCorrect : undefined}
+                    aria-describedby={evaluated ? feedbackId : undefined}
+                    className={`w-full p-2 text-xs font-mono rounded-lg border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 ${
                       evaluated
                         ? isCorrect
                           ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold'
@@ -165,7 +170,7 @@ const OfficialFormExam = () => {
                   </select>
 
                   {evaluated && (
-                    <span className={`text-[11px] mt-1 font-medium ${isCorrect ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    <span id={feedbackId} role="status" className={`text-[11px] mt-1 font-medium ${isCorrect ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                       {isCorrect ? '✓ Richtig!' : `✗ Falsch: ${field.explanation}`}
                     </span>
                   )}
@@ -186,13 +191,13 @@ const OfficialFormExam = () => {
               setEvaluated(true);
             }}
             disabled={Object.keys(answers).length < 5}
-            className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all"
+            className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
           >
             Überprüfen (Evaluar Examen)
           </button>
 
           {evaluated && (
-            <div className="p-2.5 px-4 rounded-xl bg-slate-900 text-white font-mono text-xs text-center">
+            <div role="status" aria-live="polite" className="p-2.5 px-4 rounded-xl bg-slate-900 text-white font-mono text-xs text-center">
               Ergebnis: <strong className={score >= 4 ? 'text-emerald-400' : 'text-amber-400'}>{score} / 5 Punkte</strong>
               {score === 5 && ' 🎉 Perfekt!'}
             </div>

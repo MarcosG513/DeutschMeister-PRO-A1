@@ -63,6 +63,7 @@ import {
   scrollInputIntoView,
   syncReadleProgressPatch
 } from '../utils/helpers';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 
 const readleStorage = localforage.createInstance({
   name: 'DeutschMeisterReadlePRO',
@@ -236,6 +237,22 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
   const [selectedTokenKey, setSelectedTokenKey] = useState(null);
   const [selectedSentenceIdx, setSelectedSentenceIdx] = useState(null);
   const [conjugationModalVerb, setConjugationModalVerb] = useState(null);
+
+  const generatorDialogRef = useRef(null);
+  const conjugationDialogRef = useRef(null);
+
+  useAccessibleModal(
+    showGeneratorModal,
+    () => {
+      if (!genLoading) setShowGeneratorModal(false);
+    },
+    generatorDialogRef
+  );
+  useAccessibleModal(
+    Boolean(conjugationModalVerb),
+    () => setConjugationModalVerb(null),
+    conjugationDialogRef
+  );
 
   // Estado del reproductor Karaoke (Historia o Frase)
   const [playbackMode, setPlaybackMode] = useState(null); // null | 'story' | 'sentence'
@@ -1172,7 +1189,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
         </div>
 
         {/* STORY CARDS GRID */}
-        <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
+        <div className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
           {filteredStories.length === 0 ? (
             <div
               className={`rounded-2xl border p-10 text-center my-8 ${
@@ -1182,7 +1199,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
               <p className={`font-bold text-base ${isDarkMode ? 'text-slate-300' : 'text-slate-700'}`}>
                 No hay historias en este filtro todavía.
               </p>
-              <p className="text-slate-500 text-sm mt-1">
+              <p className={`text-sm mt-1 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
                 Marca historias con ❤️ o ✓, o genera una nueva historia personalizada con IA.
               </p>
             </div>
@@ -1194,13 +1211,9 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                 const catTheme = getCategoryTheme(story.category);
 
                 return (
-                  <div
+                  <article
                     key={story.id}
-                    onClick={() => handleSelectStory(story)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && handleSelectStory(story)}
-                    className={`group relative overflow-hidden text-left rounded-2xl border p-5 pt-6 transition-all cursor-pointer flex flex-col justify-between gap-4 shadow-sm ${
+                    className={`group relative overflow-hidden text-left rounded-2xl border p-5 pt-6 transition-all flex flex-col justify-between gap-4 shadow-sm ${
                       isDarkMode
                         ? isLearned
                           ? 'bg-slate-900/90 border-emerald-500/30 hover:border-teal-400/60'
@@ -1210,122 +1223,138 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                           : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-md'
                     }`}
                   >
-                    <div className={`absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r ${catTheme.stripe}`} />
+                    <div className={`absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r ${catTheme.stripe}`} aria-hidden="true" />
 
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-3xl leading-none">{story.emoji}</span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${
-                                isDarkMode ? catTheme.badgeDark : catTheme.badgeLight
-                              }`}
-                            >
-                              {story.levelLabel || story.level}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                                isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-stone-100 text-slate-600'
-                              }`}
-                            >
-                              {story.readTime || '3 min'}
-                            </span>
-                          </div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-3xl leading-none" aria-hidden="true">{story.emoji}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold border ${
+                              isDarkMode ? catTheme.badgeDark : catTheme.badgeLight
+                            }`}
+                          >
+                            {story.levelLabel || story.level}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                              isDarkMode ? 'bg-slate-800 text-slate-300' : 'bg-stone-100 text-slate-700'
+                            }`}
+                          >
+                            {story.readTime || '3 min'}
+                          </span>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => toggleFavorite(story.id, e)}
-                          aria-label={isFav ? 'Quitar de favoritas' : 'Marcar como favorita'}
-                          className={`p-1.5 rounded-lg transition cursor-pointer ${
-                            isFav
-                              ? 'text-rose-500 bg-rose-500/10'
-                              : isDarkMode
-                                ? 'text-slate-500 hover:text-rose-400 hover:bg-slate-800'
-                                : 'text-slate-400 hover:text-rose-500 hover:bg-rose-50'
-                          }`}
-                        >
-                          <Heart size={18} className={isFav ? 'fill-current' : ''} />
-                        </button>
                       </div>
 
-                      <p
-                        className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${
-                          isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                      <button
+                        type="button"
+                        onClick={(e) => toggleFavorite(story.id, e)}
+                        aria-pressed={isFav}
+                        aria-label={isFav ? `Quitar "${story.titleEs}" de favoritas` : `Marcar "${story.titleEs}" como favorita`}
+                        className={`relative z-10 p-1.5 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg transition cursor-pointer ${
+                          isFav
+                            ? 'text-rose-500 bg-rose-500/10'
+                            : isDarkMode
+                              ? 'text-slate-300 hover:text-rose-400 hover:bg-slate-800'
+                              : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50'
                         }`}
                       >
-                        {catTheme.label}
-                      </p>
-                      <h2
-                        className={`font-extrabold text-base leading-snug transition ${
-                          isDarkMode
-                            ? 'text-white group-hover:text-teal-300'
-                            : 'text-slate-900 group-hover:text-amber-700'
-                        }`}
-                      >
-                        {story.titleDe}
-                      </h2>
-                      <p className={`text-xs mt-1.5 line-clamp-2 ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
-                        {story.titleEs}
-                      </p>
+                        <Heart size={18} className={isFav ? 'fill-current' : ''} aria-hidden="true" />
+                      </button>
                     </div>
 
-                    <div
-                      className={`pt-3 border-t flex items-center justify-between text-xs ${
-                        isDarkMode ? 'border-slate-800/80' : 'border-slate-100'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectStory(story)}
+                      className="text-left w-full flex-1 flex flex-col justify-between gap-4 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                     >
-                      <span className="text-slate-500 font-medium">
-                        {story.sentences?.length || 7} oraciones • {story.examQuestions?.length || 4} preguntas
-                      </span>
-                      {isLearned ? (
-                        <span
-                          className={`inline-flex items-center gap-1 font-bold ${
-                            isDarkMode ? 'text-emerald-400' : 'text-emerald-700'
+                      <div>
+                        <p
+                          className={`text-[11px] font-bold uppercase tracking-wider mb-1 ${
+                            isDarkMode ? 'text-slate-300' : 'text-slate-600'
                           }`}
                         >
-                          <CheckCircle2 size={14} /> Aprendida
-                        </span>
-                      ) : (
-                        <span
-                          className={`inline-flex items-center gap-1 font-bold group-hover:translate-x-0.5 transition ${
-                            isDarkMode ? 'text-teal-400' : 'text-amber-700'
+                          {catTheme.label}
+                        </p>
+                        <h2
+                          lang="de"
+                          translate="no"
+                          className={`notranslate font-extrabold text-base leading-snug transition ${
+                            isDarkMode
+                              ? 'text-white group-hover:text-teal-300'
+                              : 'text-slate-900 group-hover:text-amber-700'
                           }`}
                         >
-                          Leer <ArrowRight size={14} />
+                          {story.titleDe}
+                        </h2>
+                        <p className={`text-xs mt-1.5 line-clamp-2 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {story.titleEs}
+                        </p>
+                      </div>
+
+                      <div
+                        className={`w-full pt-3 border-t flex items-center justify-between text-xs ${
+                          isDarkMode ? 'border-slate-800/80' : 'border-slate-100'
+                        }`}
+                      >
+                        <span className={`font-medium ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                          {story.sentences?.length || 7} oraciones • {story.examQuestions?.length || 4} preguntas
                         </span>
-                      )}
-                    </div>
-                  </div>
+                        {isLearned ? (
+                          <span
+                            className={`inline-flex items-center gap-1 font-bold ${
+                              isDarkMode ? 'text-emerald-400' : 'text-emerald-700'
+                            }`}
+                          >
+                            <CheckCircle2 size={14} aria-hidden="true" /> Aprendida
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1 font-bold group-hover:translate-x-0.5 transition ${
+                              isDarkMode ? 'text-teal-300' : 'text-amber-800'
+                            }`}
+                          >
+                            Leer <ArrowRight size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  </article>
                 );
               })}
             </div>
           )}
-        </main>
+        </div>
 
         {/* MODAL GENERADOR DE NUEVA HISTORIA IA */}
         {showGeneratorModal && (
           <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div
-              className={`border rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 ${
+              ref={generatorDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reading-ai-gen-title"
+              className={`border rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 focus:outline-none ${
                 isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Sparkles className={isDarkMode ? 'text-teal-400' : 'text-amber-600'} size={20} />
-                  <h2 className={`font-black text-lg ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+                  <Sparkles className={isDarkMode ? 'text-teal-400' : 'text-amber-700'} size={20} aria-hidden="true" />
+                  <h2 id="reading-ai-gen-title" className={`font-black text-lg ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
                     Generar Lectura con IA
                   </h2>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Cerrar generador de lectura"
                   onClick={() => !genLoading && setShowGeneratorModal(false)}
-                  className={`p-1 rounded-lg cursor-pointer ${
-                    isDarkMode ? 'text-slate-400 hover:text-white' : 'text-slate-400 hover:text-slate-800'
+                  className={`p-2 rounded-lg cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center ${
+                    isDarkMode ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <X size={20} />
+                  <X size={20} aria-hidden="true" />
                 </button>
               </div>
 
@@ -1715,23 +1744,28 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
               {/* BARRA DE HERRAMIENTAS BAJO EL TÍTULO */}
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setShowInterlinear((prev) => !prev)}
+                  aria-pressed={showInterlinear}
+                  aria-label="Mostrar u ocultar traducción interlineal"
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
                     showInterlinear
                       ? isDarkMode
                         ? 'bg-teal-500/20 text-teal-300 border-teal-400/50'
                         : 'bg-slate-900 text-white border-slate-900'
                       : isDarkMode
-                        ? 'bg-slate-800 text-slate-400 border-slate-700'
-                        : 'bg-white/90 text-slate-600 border-slate-200'
+                        ? 'bg-slate-800 text-slate-300 border-slate-700'
+                        : 'bg-white/90 text-slate-700 border-slate-200'
                   }`}
                   title="Mostrar/ocultar traducción interlineal"
                 >
-                  <Languages size={14} /> 文A
+                  <Languages size={14} aria-hidden="true" /> 文A
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => setFontScaleIdx((prev) => (prev + 1) % FONT_SIZE_PRESETS.length)}
+                  aria-label={`Cambiar tamaño de fuente (actual: ${fontPreset.label})`}
                   className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
                     isDarkMode
                       ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
@@ -1740,25 +1774,27 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                   title="Cambiar tamaño de fuente"
                 >
                   Aa{' '}
-                  <span className={isDarkMode ? 'text-[10px] text-teal-300' : 'text-[10px] text-amber-700'}>
+                  <span className={isDarkMode ? 'text-[10px] text-teal-300' : 'text-[10px] text-amber-800'}>
                     ({fontPreset.label})
                   </span>
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => toggleFavorite(activeStory.id)}
+                  aria-pressed={isFavActive}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
                     isFavActive
                       ? isDarkMode
                         ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                        : 'bg-rose-50 text-rose-600 border-rose-300'
+                        : 'bg-rose-50 text-rose-700 border-rose-300'
                       : isDarkMode
-                        ? 'bg-slate-800 text-slate-400 border-slate-700 hover:text-rose-300'
-                        : 'bg-white/90 text-slate-500 border-slate-200 hover:text-rose-600'
+                        ? 'bg-slate-800 text-slate-300 border-slate-700 hover:text-rose-300'
+                        : 'bg-white/90 text-slate-600 border-slate-200 hover:text-rose-600'
                   }`}
-                  aria-label="Favorito"
+                  aria-label={isFavActive ? 'Quitar historia de favoritas' : 'Marcar historia como favorita'}
                 >
-                  <Heart size={14} className={isFavActive ? 'fill-current' : ''} />
+                  <Heart size={14} className={isFavActive ? 'fill-current' : ''} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -1797,13 +1833,13 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
       </header>
 
       {/* CONTENIDO PRINCIPAL POR PESTAÑA */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28">
+      <div className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28">
         {/* ==================== PESTAÑA 1: HISTORIA ==================== */}
         {activeTab === 'historia' && (
           <div className="space-y-4">
             <div
               className={`text-xs flex items-center justify-between px-1 ${
-                isDarkMode ? 'text-slate-400' : 'text-slate-500'
+                isDarkMode ? 'text-slate-300' : 'text-slate-600'
               }`}
             >
               <span>
@@ -1849,6 +1885,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                     }`}
                   >
                     <p
+                      lang="de"
                       translate="no"
                       className={`notranslate select-none ${fontPreset.deClass} ${
                         isDarkMode ? 'text-slate-100' : 'text-slate-800'
@@ -1859,14 +1896,16 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                           const isKaraoke = tok.globalWordIdx === activeGlobalWordIndex;
                           const isSelected = tok.tokenKey === selectedTokenKey;
                           return (
-                            <span
+                            <button
                               key={idx}
+                              type="button"
+                              lang="de"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleWordTap(tok);
                               }}
                               style={isKaraoke ? { textShadow: '0 0 0.6px currentColor' } : undefined}
-                              className={`inline-block px-1 mx-[1px] rounded-md font-medium transition-colors duration-150 cursor-pointer ${
+                              className={`inline-block px-1 mx-[1px] rounded-md font-medium transition-colors duration-150 cursor-pointer border-0 bg-transparent text-inherit ${
                                 isKaraoke
                                   ? isDarkMode
                                     ? 'bg-teal-400 text-slate-950'
@@ -1881,7 +1920,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                               }`}
                             >
                               {tok.text}
-                            </span>
+                            </button>
                           );
                         }
                         const isPunct = /^[.,!?:;]+$/.test(tok.text);
@@ -2299,8 +2338,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
 
                 {activeTrainerCard && activeTrainerLex && (
                   <div
-                    onClick={() => setTrainerFlipped((f) => !f)}
-                    className={`rounded-3xl border-2 p-7 sm:p-10 min-h-[250px] flex flex-col items-center justify-center text-center gap-4 cursor-pointer shadow-md select-none ${
+                    className={`rounded-3xl border-2 p-7 sm:p-10 min-h-[250px] flex flex-col items-center justify-center text-center gap-4 shadow-md ${
                       isDarkMode
                         ? 'bg-slate-900 border-teal-500/40'
                         : 'bg-white border-amber-300'
@@ -2308,70 +2346,81 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                   >
                     {!trainerFlipped ? (
                       <>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-2.5 py-0.5 rounded text-xs font-extrabold ${
-                              isDarkMode ? 'bg-teal-500/15 text-teal-300' : 'bg-stone-100 text-slate-700'
-                            }`}
-                          >
-                            {activeTrainerCard.level}
-                          </span>
-                          <span className={`px-2.5 py-0.5 rounded border text-xs font-bold ${activeTrainerLex.badgeClass}`}>
-                            {activeTrainerLex.genderLabel}
-                          </span>
-                        </div>
-                        <h3 translate="no" className={`notranslate text-2xl sm:text-3xl font-black ${activeTrainerLex.wordClass}`}>
-                          {activeTrainerCard.de}
-                        </h3>
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakQuickGerman(activeTrainerCard.de);
-                          }}
+                          type="button"
+                          onClick={() => setTrainerFlipped(true)}
+                          aria-label={`Voltear tarjeta para ver traducción de ${activeTrainerCard.de}`}
+                          className="w-full flex flex-col items-center gap-3 cursor-pointer rounded-2xl p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2.5 py-0.5 rounded text-xs font-extrabold ${
+                                isDarkMode ? 'bg-teal-500/15 text-teal-300' : 'bg-stone-100 text-slate-700'
+                              }`}
+                            >
+                              {activeTrainerCard.level}
+                            </span>
+                            <span className={`px-2.5 py-0.5 rounded border text-xs font-bold ${activeTrainerLex.badgeClass}`}>
+                              {activeTrainerLex.genderLabel}
+                            </span>
+                          </div>
+                          <h3 lang="de" translate="no" className={`notranslate text-2xl sm:text-3xl font-black ${activeTrainerLex.wordClass}`}>
+                            {activeTrainerCard.de}
+                          </h3>
+                          <span className={`text-xs mt-1 ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                            Toca la tarjeta para ver traducción y ejemplo
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakQuickGerman(activeTrainerCard.de)}
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                             isDarkMode
                               ? 'bg-teal-500/20 text-teal-300 border-teal-400/40'
                               : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
-                          <Volume2 size={16} /> Escuchar alemán
+                          <Volume2 size={16} aria-hidden="true" /> Escuchar alemán
                         </button>
-                        <p className={`text-xs mt-2 ${isDarkMode ? 'text-slate-500' : 'text-slate-400'}`}>
-                          Toca la tarjeta para ver traducción y ejemplo
-                        </p>
                       </>
                     ) : (
                       <>
-                        <h3 className={`text-2xl font-black ${isDarkMode ? 'text-teal-300' : 'text-amber-700'}`}>
-                          {activeTrainerCard.es}
-                        </h3>
-                        <div
-                          className={`border rounded-2xl p-4 max-w-md w-full space-y-1.5 ${
-                            isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-stone-50 border-slate-200'
-                          }`}
-                        >
-                          <p
-                            translate="no"
-                            className={`notranslate text-sm font-bold ${isDarkMode ? 'text-white' : 'text-slate-900'}`}
-                          >
-                            {activeTrainerCard.exampleDe}
-                          </p>
-                          <p className={`text-xs ${isDarkMode ? 'text-slate-400' : 'text-slate-600'}`}>
-                            {activeTrainerCard.exampleEs}
-                          </p>
-                        </div>
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakQuickGerman(activeTrainerCard.exampleDe || activeTrainerCard.de);
-                          }}
+                          type="button"
+                          onClick={() => setTrainerFlipped(false)}
+                          aria-label={`Volver al frente de la tarjeta (${activeTrainerCard.de})`}
+                          className="w-full flex flex-col items-center gap-3 cursor-pointer rounded-2xl p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        >
+                          <h3 className={`text-2xl font-black ${isDarkMode ? 'text-teal-300' : 'text-amber-700'}`}>
+                            {activeTrainerCard.es}
+                          </h3>
+                          <div
+                            className={`border rounded-2xl p-4 max-w-md w-full space-y-1.5 ${
+                              isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-stone-50 border-slate-200'
+                            }`}
+                          >
+                            <p
+                              lang="de"
+                              translate="no"
+                              className={`notranslate text-sm font-bold ${isDarkMode ? 'text-white' : 'text-slate-900'}`}
+                            >
+                              {activeTrainerCard.exampleDe}
+                            </p>
+                            <p className={`text-xs ${isDarkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                              {activeTrainerCard.exampleEs}
+                            </p>
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => speakQuickGerman(activeTrainerCard.exampleDe || activeTrainerCard.de)}
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                             isDarkMode
                               ? 'bg-slate-800 text-teal-300 border-slate-700'
                               : 'bg-stone-100 text-slate-700 border-slate-200'
                           }`}
                         >
-                          <Volume2 size={16} /> Escuchar frase
+                          <Volume2 size={16} aria-hidden="true" /> Escuchar frase
                         </button>
                       </>
                     )}
@@ -2380,6 +2429,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
 
                 <div className="flex items-center justify-between gap-3">
                   <button
+                    type="button"
                     disabled={trainerIdx === 0}
                     onClick={() => {
                       setTrainerIdx((i) => Math.max(0, i - 1));
@@ -2394,15 +2444,17 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                     ← Anterior
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleSaveWordToDeck(trainerCards[trainerIdx])}
+                    aria-label="Guardar palabra en mazo"
                     className={`px-4 py-3 rounded-xl border font-bold text-sm cursor-pointer ${
                       isDarkMode
                         ? 'bg-slate-800 hover:bg-slate-700 text-teal-300 border-slate-700'
-                        : 'bg-white hover:bg-stone-50 text-amber-700 border-slate-200'
+                        : 'bg-white hover:bg-stone-50 text-amber-800 border-slate-200'
                     }`}
                     title="Guardar en mazo"
                   >
-                    <Dumbbell size={18} />
+                    <Dumbbell size={18} aria-hidden="true" />
                   </button>
                   <button
                     onClick={() => {
@@ -2574,7 +2626,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
             ))}
           </div>
         )}
-      </main>
+      </div>
 
       {/* REPRODUCTOR FLOTANTE INFERIOR (VISIBLE EN PESTAÑA HISTORIA) */}
       {activeTab === 'historia' && (
@@ -2693,11 +2745,16 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
         </div>
       )}
 
-      {/* MODAL DE CONJUGACIÓN VERBAL ESTILO READLE */}
+      {/* MODAL DE CONJUGACIÓN VERBAL */}
       {conjugationModalVerb && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div
-            className={`border rounded-2xl max-w-xl w-full max-h-[88dvh] overflow-y-auto shadow-2xl ${
+            ref={conjugationDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reading-conjugation-title"
+            className={`border rounded-2xl max-w-xl w-full max-h-[88dvh] overflow-y-auto shadow-2xl focus:outline-none ${
               isDarkMode ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
             }`}
           >
@@ -2708,6 +2765,7 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
             >
               <div className="flex items-center gap-3">
                 <button
+                  type="button"
                   onClick={() => speakQuickGerman(conjugationModalVerb.infinitive)}
                   className={`p-2.5 rounded-xl border cursor-pointer ${
                     isDarkMode
@@ -2716,10 +2774,10 @@ const ReadingComprehension = ({ onExit, onOpenHelp = null }) => {
                   }`}
                   aria-label="Escuchar infinitivo"
                 >
-                  <Volume2 size={18} />
+                  <Volume2 size={18} aria-hidden="true" />
                 </button>
                 <div>
-                  <h3 translate="no" className={`notranslate text-xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
+                  <h3 id="reading-conjugation-title" lang="de" translate="no" className={`notranslate text-xl font-black ${isDarkMode ? 'text-white' : 'text-slate-900'}`}>
                     {conjugationModalVerb.infinitive}
                   </h3>
                   <p className={`text-xs font-semibold ${isDarkMode ? 'text-teal-300' : 'text-amber-700'}`}>

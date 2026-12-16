@@ -66,14 +66,18 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
     return countUniqueVocabularyCards(chapters);
   }, [totalCardsCount]);
   const [legalModalTab, setLegalModalTab] = useState(null);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(
+    () => initialSection === 'delete-account'
+  );
+  const [prevInitialSection, setPrevInitialSection] = useState(initialSection);
   const [isExportingData, setIsExportingData] = useState(false);
 
-  useEffect(() => {
+  if (initialSection !== prevInitialSection) {
+    setPrevInitialSection(initialSection);
     if (initialSection === 'delete-account') {
       setIsDeleteDialogOpen(true);
     }
-  }, [initialSection]);
+  }
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoginMode, setIsLoginMode] = useState(false);
@@ -485,41 +489,41 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               
               {/* Avatar Selector Gamificado */}
               <div className="relative mb-4 flex flex-col items-center">
-                <div 
-                  onClick={() => setIsAvatarPickerOpen(prev => !prev)}
-                  className="w-24 h-24 rounded-full bg-slate-100 border-4 border-white shadow-md flex items-center justify-center text-5xl select-none cursor-pointer hover:bg-slate-200/60 transition active:scale-95 relative"
-                  title="Cambiar avatar"
-                >
-                  <span>{selectedAvatar}</span>
-                  <button 
+                <div className="w-24 h-24 rounded-full bg-slate-100 border-4 border-white shadow-md flex items-center justify-center text-5xl select-none relative">
+                  <span aria-hidden="true">{selectedAvatar}</span>
+                  <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); setIsAvatarPickerOpen(prev => !prev); }}
-                    className="absolute bottom-0 right-0 bg-slate-800 text-white p-2 rounded-full shadow hover:bg-slate-900 transition active:scale-95 cursor-pointer border-2 border-white"
-                    aria-label="Seleccionar avatar"
+                    onClick={() => setIsAvatarPickerOpen(prev => !prev)}
+                    aria-expanded={isAvatarPickerOpen}
+                    aria-label="Cambiar avatar"
+                    title="Cambiar avatar"
+                    className="absolute bottom-0 right-0 bg-slate-800 text-white p-2 rounded-full shadow hover:bg-slate-900 transition active:scale-95 cursor-pointer border-2 border-white min-w-[36px] min-h-[36px] flex items-center justify-center"
                   >
-                    <Edit3 size={14} />
+                    <Edit3 size={14} aria-hidden="true" />
                   </button>
                 </div>
 
                 {/* Dropdown de Avatares Gamificados */}
                 {isAvatarPickerOpen && (
-                  <div className="mt-3 p-3 bg-white rounded-2xl border border-slate-200 shadow-xl animate-in zoom-in-95 duration-200 z-20 max-w-xs">
-                    <p className="text-xs font-bold text-slate-500 mb-2 text-center">Elige tu Avatar Gamificado</p>
+                  <div className="mt-3 p-3 bg-white rounded-2xl border border-slate-200 shadow-xl animate-in zoom-in-95 duration-200 z-20 max-w-xs" role="region" aria-label="Selector de avatar">
+                    <p className="text-xs font-bold text-slate-600 mb-2 text-center">Elige tu Avatar Gamificado</p>
                     <div className="grid grid-cols-4 gap-2">
                       {AVATARS.map((emoji) => (
                         <button
                           key={emoji}
                           type="button"
+                          aria-label={`Seleccionar avatar ${emoji}`}
+                          aria-pressed={selectedAvatar === emoji}
                           onClick={() => {
                             setSelectedAvatar(emoji);
                             localStorage.setItem('dm_user_avatar', emoji);
                             setIsAvatarPickerOpen(false);
                           }}
-                          className={`text-2xl p-2 rounded-xl hover:bg-blue-50 transition active:scale-90 cursor-pointer ${
-                            selectedAvatar === emoji ? 'bg-blue-100 border-2 border-blue-500' : 'bg-slate-50 border border-slate-100'
+                          className={`text-2xl p-2 rounded-xl hover:bg-blue-50 transition active:scale-90 cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center ${
+                            selectedAvatar === emoji ? 'bg-blue-100 border-2 border-blue-600' : 'bg-slate-50 border border-slate-200'
                           }`}
                         >
-                          {emoji}
+                          <span aria-hidden="true">{emoji}</span>
                         </button>
                       ))}
                     </div>
@@ -549,14 +553,14 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
               {/* Mensajes de Alerta */}
               {error && (
-                <div className="w-full max-w-md mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2 text-left">
-                  <AlertCircle size={16} className="shrink-0 text-rose-600" />
+                <div role="alert" aria-live="assertive" className="w-full max-w-md mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2 text-left">
+                  <AlertCircle size={16} className="shrink-0 text-rose-700" aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               )}
               {message && (
-                <div className="w-full max-w-md mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 text-left">
-                  <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                <div role="status" aria-live="polite" className="w-full max-w-md mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2 text-left">
+                  <CheckCircle2 size={16} className="shrink-0 text-emerald-700" aria-hidden="true" />
                   <span>{message}</span>
                 </div>
               )}
@@ -602,28 +606,38 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
 
                   {/* Formulario clásico de Email/Contraseña */}
                   <form onSubmit={handleAuthSubmit} className="space-y-4">
-                    <div className="relative">
-                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="Correo electrónico"
-                        required
-                        className="w-full bg-slate-50 pl-12 pr-4 py-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none text-slate-900 placeholder-slate-400 transition text-sm"
-                      />
+                    <div>
+                      <label htmlFor="profile-auth-email" className="sr-only">Correo electrónico</label>
+                      <div className="relative">
+                        <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} aria-hidden="true" />
+                        <input
+                          id="profile-auth-email"
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="Correo electrónico"
+                          required
+                          className="w-full bg-slate-50 pl-12 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none text-slate-900 placeholder:text-slate-500 transition text-sm"
+                        />
+                      </div>
                     </div>
 
-                    <div className="relative">
-                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Contraseña"
-                        required
-                        className="w-full bg-slate-50 pl-12 pr-4 py-3.5 rounded-xl border border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none text-slate-900 placeholder-slate-400 transition text-sm"
-                      />
+                    <div>
+                      <label htmlFor="profile-auth-password" className="sr-only">Contraseña</label>
+                      <div className="relative">
+                        <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={18} aria-hidden="true" />
+                        <input
+                          id="profile-auth-password"
+                          type="password"
+                          autoComplete={isLoginMode ? 'current-password' : 'new-password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Contraseña"
+                          required
+                          className="w-full bg-slate-50 pl-12 pr-4 py-3.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none text-slate-900 placeholder:text-slate-500 transition text-sm"
+                        />
+                      </div>
                     </div>
 
                     <button
@@ -918,7 +932,7 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
                     }}
                     className={`flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${
                       devPaused
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700'
+                        ? 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-800'
                         : 'bg-white hover:bg-amber-100 text-amber-950 border-amber-300'
                     }`}
                   >
@@ -986,15 +1000,15 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
             {/* Gamification Grid (3 balanced cards) */}
             <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-[0_4px_20px_rgba(0,0,0,0.04)] flex flex-col items-center text-center justify-between min-h-[145px]">
-                <span className="text-3xl mb-1">🔥</span>
+                <span className="text-3xl mb-1" aria-hidden="true">🔥</span>
                 <div>
                   <p className="text-lg font-bold text-slate-900">{streak} {streak === 1 ? 'Día' : 'Días'}</p>
-                  <p className="text-xs font-medium text-slate-500">Racha Diaria</p>
+                  <p className="text-xs font-medium text-slate-600">Racha Diaria</p>
                 </div>
                 <div className="w-full mt-2">
-                  <div className="flex justify-between items-center text-[10px] text-slate-500 font-semibold mb-1.5">
+                  <div className="flex justify-between items-center text-[10px] text-slate-600 font-semibold mb-1.5">
                     <span>Hoy: {streakSummary?.todayActions || 0}/{streakSummary?.dailyTarget || 5}</span>
-                    <span className={streak > 0 ? "text-amber-600 font-bold" : "text-slate-400"}>
+                    <span className={streak > 0 ? "text-amber-700 font-bold" : "text-slate-600"}>
                       {streak > 0 ? "¡Activa!" : "Comienza hoy"}
                     </span>
                   </div>
@@ -1256,20 +1270,20 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
               {/* Contadores de Disponibilidad Offline en Memoria */}
               <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-slate-100">
                 <div className="flex items-center gap-2 p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 text-xs">
-                  <span className="text-base shrink-0">🖼️</span>
+                  <span className="text-base shrink-0" aria-hidden="true">🖼️</span>
                   <div>
                     <span className="font-bold text-slate-700 block">Ilustraciones y Videos:</span>
-                    <span className="text-slate-500 text-[11px] font-medium">
-                      <strong className="text-indigo-600 font-bold">{offlineStats.visualsCached}</strong> en memoria
+                    <span className="text-slate-600 text-[11px] font-medium">
+                      <strong className="text-indigo-700 font-bold">{offlineStats.visualsCached}</strong> en memoria
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 text-xs">
-                  <span className="text-base shrink-0">🎙️</span>
+                  <span className="text-base shrink-0" aria-hidden="true">🎙️</span>
                   <div>
                     <span className="font-bold text-slate-700 block">Audios (Vocab. y Cuentos):</span>
-                    <span className="text-slate-500 text-[11px] font-medium">
-                      <strong className="text-emerald-600 font-bold">{offlineStats.audiosCached}</strong> en memoria
+                    <span className="text-slate-600 text-[11px] font-medium">
+                      <strong className="text-emerald-700 font-bold">{offlineStats.audiosCached}</strong> en memoria
                     </span>
                   </div>
                 </div>
@@ -1403,7 +1417,6 @@ const Profile = ({ onExit, user, auth, accessRole = 'user', isAdmin: passedIsAdm
         user={user}
         auth={auth}
         onDeleted={() => setMessage('Tu cuenta y tus datos han sido eliminados permanentemente.')}
-      /> 
       />
     </div>
   );

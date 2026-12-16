@@ -10,6 +10,7 @@ import AuthAccessGate from './components/AuthAccessGate';
 import { auth, db, functions, appId } from './config/firebase';
 import { getCachedAccessDecision, setCachedAccessDecision, isOfflineOrTransientNetworkError, signOutUnified, processAuthRedirectResult, getPendingLegalConsentVersion } from './services/authService';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { useAccessibleModal } from './hooks/useAccessibleModal';
 import { chapters, goetheModules, studyPlanModules } from './data/chapters';
 import {
   compressImageBase64 as compressImage,
@@ -184,7 +185,7 @@ export default function App() {
   const openHelpCenter = useCallback((tab = 'start', topicId = null) => {
     setIsMenuOpen(false);
     setHelpCenterState({ isOpen: true, tab, topicId });
-  }, []);
+  }, [setHelpCenterState]);
 
   const recordLastActivity = (activity) => {
     if (!activity?.type || activity?.id === undefined || activity?.id === null) return;
@@ -649,6 +650,11 @@ export default function App() {
   const blobUrlsRef = useRef(new Map());
   const fullscreenImageRef = useRef(null);
   const deferredRevokeUrlsRef = useRef(new Set());
+  const drawerRef = useRef(null);
+  const lightboxRef = useRef(null);
+
+  useAccessibleModal(isMenuOpen, drawerRef, () => setIsMenuOpen(false));
+  useAccessibleModal(Boolean(fullscreenImage), lightboxRef, () => setFullscreenImage(null));
 
   useEffect(() => {
     fullscreenImageRef.current = fullscreenImage;
@@ -665,7 +671,11 @@ export default function App() {
     const prevUrl = blobUrlsRef.current.get(key);
     blobUrlsRef.current.set(key, nextUrl);
     if (prevUrl && prevUrl !== nextUrl) {
-      if (prevUrl === fullscreenImageRef.current) {
+      const activeFullscreenUrl =
+        typeof fullscreenImageRef.current === 'string'
+          ? fullscreenImageRef.current
+          : fullscreenImageRef.current?.url;
+      if (prevUrl === activeFullscreenUrl) {
         deferredRevokeUrlsRef.current.add(prevUrl);
       } else {
         queueMicrotask(() => URL.revokeObjectURL(prevUrl));
@@ -1182,21 +1192,25 @@ export default function App() {
 
   // Soporte de enlace directo /?action=delete-account desde /delete-account.html
   useEffect(() => {
-    if (!user || user.isAnonymous || accessStatus !== 'approved') return;
+    if (!user || user.isAnonymous || accessStatus !== 'approved') return undefined;
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('action') === 'delete-account') {
-        setProfileInitialSection('delete-account');
-        setViewMode('profile');
-        setIsHomeOpen(false);
         params.delete('action');
         const nextSearch = params.toString();
         const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
         window.history.replaceState({}, '', nextUrl);
+        const timer = setTimeout(() => {
+          setProfileInitialSection('delete-account');
+          setViewMode('profile');
+          setIsHomeOpen(false);
+        }, 0);
+        return () => clearTimeout(timer);
       }
     } catch {
       // Ignorar URL inválida
     }
+    return undefined;
   }, [user, accessStatus]);
 
   // Revalidación silenciosa al recuperar conectividad tras modo avión / túneles
@@ -1305,7 +1319,7 @@ export default function App() {
   const handleReplayWelcomeTour = useCallback(() => {
     setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
     setIsWelcomeTourOpen(true);
-  }, []);
+  }, [setHelpCenterState]);
 
   useEffect(() => {
     if (accessStatus !== 'approved' || !hasLoadedLearningProfile || !isHomeOpen) return undefined;
@@ -2282,6 +2296,12 @@ export default function App() {
         activeChapterTitle={activeChapter?.title}
         initialScope={quizInitialScope}
       /> : <>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[120] focus:bg-amber-400 focus:text-slate-950 focus:px-4 focus:py-2 focus:rounded-xl focus:font-black focus:shadow-lg"
+          >
+            Saltar al contenido principal
+          </a>
           {/* HEADER NAVBAR */}
           <header className="bg-slate-900 text-white shadow-md sticky top-0 z-30 flex-shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-3 flex flex-col md:flex-row items-center justify-between gap-3">
@@ -2342,7 +2362,7 @@ export default function App() {
               </div>
               
               <div className="relative w-full md:w-1/3">
-                <input type="text" placeholder="Buscar (ej. Motor, essen, Verbo Modal)..." className="w-full py-2 px-4 pl-10 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all" value={searchTerm} onChange={e => {
+                <input type="search" aria-label="Buscar vocabulario en alemán o español" placeholder="Buscar (ej. Motor, essen, Verbo Modal)..." className="w-full py-2 px-4 pl-10 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all" value={searchTerm} onChange={e => {
               const nextSearch = e.target.value;
               setSearchTerm(nextSearch);
               if (nextSearch.trim() !== "") {
@@ -2399,20 +2419,20 @@ export default function App() {
 
           {/* SIDEBAR DRAWER MENÚ DESLIZABLE */}
           {isMenuOpen && <>
-              <div onClick={() => setIsMenuOpen(false)} className="fixed inset-0 bg-slate-950/60 z-40 transition-opacity animate-in fade-in duration-200" />
-              <aside className="fixed inset-y-0 left-0 w-[88vw] sm:w-80 md:w-96 max-w-sm bg-slate-900 text-slate-100 z-50 shadow-2xl flex flex-col transform transition-transform duration-300 animate-in slide-in-from-left">
+              <div onClick={() => setIsMenuOpen(false)} aria-hidden="true" className="fixed inset-0 bg-slate-950/60 z-40 transition-opacity animate-in fade-in duration-200" />
+              <aside ref={drawerRef} role="dialog" aria-modal="true" aria-label="Menú principal de navegación" tabIndex={-1} className="fixed inset-y-0 left-0 w-[88vw] sm:w-80 md:w-96 max-w-sm bg-slate-900 text-slate-100 z-50 shadow-2xl flex flex-col transform transition-transform duration-300 animate-in slide-in-from-left">
                 {/* Cabecera del Menú */}
                 <div className="px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-slate-800 flex justify-between items-center bg-slate-950">
                   <div className="flex items-center gap-2">
-                    <GraduationCap className="text-yellow-400" size={22} />
+                    <GraduationCap className="text-yellow-400" size={22} aria-hidden="true" />
                     <span className="font-bold text-sm text-white tracking-wide">Navegación DM A1–B1</span>
                   </div>
-                  <button onClick={() => setIsMenuOpen(false)} className="text-slate-400 hover:text-white p-1 rounded-lg transition" aria-label="Cerrar menú">
-                    <X size={20} />
+                  <button type="button" onClick={() => setIsMenuOpen(false)} className="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-300 hover:text-white p-1 rounded-lg transition cursor-pointer" aria-label="Cerrar menú">
+                    <X size={20} aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-3">
+                <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-3">
                   {/* ZONA 1: Inicio y Mi Ruta */}
                   <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
                     <button
@@ -2535,6 +2555,7 @@ export default function App() {
                         <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
                           <button
                             type="button"
+                            aria-expanded={isPlanOpen}
                             onClick={() => setIsPlanOpen(!isPlanOpen)}
                             className="w-full min-h-[44px] flex items-center justify-between p-2.5 font-bold text-xs text-slate-300 hover:bg-slate-800/40 transition cursor-pointer"
                           >
@@ -2603,6 +2624,7 @@ export default function App() {
                         <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
                           <button
                             type="button"
+                            aria-expanded={isTablasOpen}
                             onClick={() => setIsTablasOpen(!isTablasOpen)}
                             className="w-full min-h-[44px] flex items-center justify-between p-2.5 font-bold text-xs text-slate-300 hover:bg-slate-800/40 transition cursor-pointer"
                           >
@@ -2877,7 +2899,7 @@ export default function App() {
                               setIsMenuOpen(false);
                               handleInstallApp();
                             }}
-                            className="w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md shadow-emerald-500/20 active:scale-95 cursor-pointer"
+                            className="w-full min-h-[44px] bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-2 rounded-lg font-bold transition flex items-center justify-center gap-2 text-xs shadow-md active:scale-95 cursor-pointer"
                           >
                             <Download size={16} />
                             <span>Instalar App en este Dispositivo</span>
@@ -2896,11 +2918,11 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                </div>
+                </nav>
               </aside>
             </>}
 
-          <main className="flex-1 w-full max-w-7xl mx-auto px-4 py-6 flex flex-col gap-6 relative">
+          <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 py-6 flex flex-col gap-6 relative">
         
         {/* CONTENT AREA */}
         <section className="flex-1 w-full min-w-0 pb-20 relative">
@@ -3140,11 +3162,11 @@ export default function App() {
                     </button>
 
                     <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-                      <button onClick={() => setViewMode("flashcards")} className={`px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 transition cursor-pointer ${viewMode === "flashcards" ? 'bg-white shadow text-blue-700 font-semibold' : 'text-slate-500 hover:text-slate-800'}`}>
-                        <LayoutGrid size={16} /> Flashcards
+                      <button type="button" onClick={() => setViewMode("flashcards")} className={`px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 transition cursor-pointer ${viewMode === "flashcards" ? 'bg-white shadow text-blue-700 font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        <LayoutGrid size={16} aria-hidden="true" /> Flashcards
                       </button>
-                      <button onClick={() => setViewMode("table")} className={`px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 transition cursor-pointer ${viewMode === "table" ? 'bg-white shadow text-blue-700 font-semibold' : 'text-slate-500 hover:text-slate-800'}`}>
-                        <List size={16} /> Tabla
+                      <button type="button" onClick={() => setViewMode("table")} className={`px-4 py-2 rounded-md font-medium text-sm flex items-center gap-2 transition cursor-pointer ${viewMode === "table" ? 'bg-white shadow text-blue-700 font-semibold' : 'text-slate-600 hover:text-slate-900'}`}>
+                        <List size={16} aria-hidden="true" /> Tabla
                       </button>
                     </div>
                     <button
@@ -3162,8 +3184,8 @@ export default function App() {
                 {/* FILTRO POR CATEGORÍA EN PÍLDORAS */}
                 {!searchTerm && !vocabTierFilter && categories.length > 2 && (
                   <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-3 border-t border-slate-100 mt-3 scrollbar-thin">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
-                      <Filter size={12} /> Categoría:
+                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+                      <Filter size={12} aria-hidden="true" /> Categoría:
                     </span>
                     {categories.map(cat => {
                       const isCatActive = selectedCategory === cat;
@@ -3244,22 +3266,27 @@ export default function App() {
                                     const parts = (word.de || "").split(/(\([^)]+\))/g);
                                     return (
                                       <>
-                                        <div className="flex flex-col min-w-0">
+                                        <div className="flex flex-col min-w-0" lang="de">
                                           <span className="font-bold text-slate-800 leading-tight">
                                             {parts.map((part, pIdx) =>
                                               part.startsWith("(") && part.endsWith(")") ? (
-                                                <span key={pIdx} className="text-indigo-600 font-semibold">{part}</span>
+                                                <span key={pIdx} className="text-indigo-700 font-semibold">{part}</span>
                                               ) : (
                                                 part
                                               )
                                             )}
                                           </span>
                                         </div>
-                                        <button onClick={e => {
-                                          e.stopPropagation();
-                                          playGermanAudio(word.audioDe || splitGermanTitle(word.de).main, { type: "vocab", voice: "Charon" });
-                                        }} className="text-blue-500 hover:text-blue-700 p-1 transition-transform hover:scale-110 shrink-0">
-                                          <Volume2 size={16} />
+                                        <button
+                                          type="button"
+                                          aria-label={`Escuchar ${word.audioDe || word.de}`}
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            playGermanAudio(word.audioDe || splitGermanTitle(word.de).main, { type: "vocab", voice: "Charon" });
+                                          }}
+                                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-lg p-1 transition-transform hover:scale-105 shrink-0 cursor-pointer"
+                                        >
+                                          <Volume2 size={16} aria-hidden="true" />
                                         </button>
                                       </>
                                     );
@@ -3267,19 +3294,24 @@ export default function App() {
                                   const { main, code } = splitGermanTitle(word.de);
                                   return (
                                     <>
-                                      <div className="flex flex-col min-w-0">
+                                      <div className="flex flex-col min-w-0" lang="de">
                                         <span className="font-bold text-slate-800 leading-tight">{main}</span>
                                         {code && (
-                                          <span className="text-xs text-slate-500 font-normal mt-0.5 tracking-normal">
+                                          <span className="text-xs text-slate-600 font-normal mt-0.5 tracking-normal">
                                             {code}
                                           </span>
                                         )}
                                       </div>
-                                      <button onClick={e => {
-                                        e.stopPropagation();
-                                        playGermanAudio(word.audioDe || main || word.de, { type: "vocab", voice: "Charon" });
-                                      }} className="text-blue-500 hover:text-blue-700 p-1 transition-transform hover:scale-110 shrink-0">
-                                        <Volume2 size={16} />
+                                      <button
+                                        type="button"
+                                        aria-label={`Escuchar ${main || word.de}`}
+                                        onClick={e => {
+                                          e.stopPropagation();
+                                          playGermanAudio(word.audioDe || main || word.de, { type: "vocab", voice: "Charon" });
+                                        }}
+                                        className="min-h-[44px] min-w-[44px] flex items-center justify-center text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-lg p-1 transition-transform hover:scale-105 shrink-0 cursor-pointer"
+                                      >
+                                        <Volume2 size={16} aria-hidden="true" />
                                       </button>
                                     </>
                                   );
@@ -3304,29 +3336,29 @@ export default function App() {
                                 })()}
                                 <span className={`inline-block px-2.5 py-0.5 mt-1 rounded-full text-xs font-semibold border ${getTypeBadgeClass(word)}`}>{word.type}</span>
                               </td>
-                              <td className="px-4 py-3 text-slate-500 max-w-xs md:max-w-md align-middle">
+                              <td className="px-4 py-3 text-slate-600 max-w-xs md:max-w-md align-middle">
                                 {word.exampleSentenceDe ? <>
-                                    <span className="text-sm text-slate-700 italic block">💬 {word.exampleSentenceDe}</span>
-                                    {word.exampleSentenceEs && <span className="text-xs text-slate-400 block mt-1">{word.exampleSentenceEs}</span>}
-                                  </> : <span className="text-slate-300">---</span>}
+                                    <span lang="de" className="text-sm text-slate-800 italic block">💬 {word.exampleSentenceDe}</span>
+                                    {word.exampleSentenceEs && <span className="text-xs text-slate-600 block mt-1">{word.exampleSentenceEs}</span>}
+                                  </> : <span className="text-slate-600" aria-label="Sin ejemplo">---</span>}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap align-middle text-center">
                                 {(() => {
                               if (word.regimen) {
                                 const reg = word.regimen;
                                 if (reg.includes("Akkusativ")) {
-                                  return <span className="font-bold text-blue-600">{reg}</span>;
+                                  return <span className="font-bold text-blue-700">{reg}</span>;
                                 } else if (reg.includes("Dativo") || reg.includes("⚠️")) {
-                                  return <span className="font-bold text-amber-600">{reg}</span>;
+                                  return <span className="font-bold text-amber-800">{reg}</span>;
                                 } else {
                                   return <span className="font-semibold text-slate-700">{reg}</span>;
                                 }
                               }
                               if (word.plural) {
                                 const pluralClean = word.plural.replace(/Plural:\s*/i, "").trim();
-                                return <span className="font-bold text-slate-800">{pluralClean}</span>;
+                                return <span lang="de" className="font-bold text-slate-800">{pluralClean}</span>;
                               }
-                              return <span className="text-slate-300 font-normal text-xs font-mono">---</span>;
+                              return <span className="text-slate-600 font-normal text-xs font-mono" aria-label="Sin plural ni régimen">---</span>;
                             })()}
                               </td>
                             </tr>;
@@ -3416,28 +3448,49 @@ export default function App() {
     )}
 
     {fullscreenImage && (() => {
-        const resolvedFullscreenSrc =
-          typeof fullscreenImage === "string" &&
-          (fullscreenImage.startsWith("blob:") ||
-            fullscreenImage.startsWith("http") ||
-            fullscreenImage.startsWith("data:") ||
-            fullscreenImage.startsWith("/"))
+        const rawFullscreenVal =
+          typeof fullscreenImage === "string"
             ? fullscreenImage
-            : typeof fullscreenImage === "string"
-              ? `data:image/jpeg;base64,${fullscreenImage}`
+            : fullscreenImage?.url || "";
+        const fullscreenAltText =
+          typeof fullscreenImage === "object" && fullscreenImage?.alt
+            ? `Ilustración ampliada de ${fullscreenImage.alt}`
+            : "Ilustración ampliada de vocabulario";
+        const resolvedFullscreenSrc =
+          typeof rawFullscreenVal === "string" &&
+          (rawFullscreenVal.startsWith("blob:") ||
+            rawFullscreenVal.startsWith("http") ||
+            rawFullscreenVal.startsWith("data:") ||
+            rawFullscreenVal.startsWith("/"))
+            ? rawFullscreenVal
+            : typeof rawFullscreenVal === "string"
+              ? `data:image/jpeg;base64,${rawFullscreenVal}`
               : "";
         const isFullscreenVideo =
           typeof resolvedFullscreenSrc === "string" &&
           (resolvedFullscreenSrc.includes(".mp4") ||
             resolvedFullscreenSrc.startsWith("data:video/"));
         return (
-          <div className="fixed inset-0 z-[100] bg-slate-900/95 flex items-center justify-center p-4" onClick={() => setFullscreenImage(null)}>
+          <div
+            ref={lightboxRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Vista ampliada de imagen"
+            tabIndex={-1}
+            className="fixed inset-0 z-[100] bg-slate-900/95 flex items-center justify-center p-4"
+            onClick={() => setFullscreenImage(null)}
+          >
             <div className="relative max-w-5xl max-h-[100svh] w-full h-full flex flex-col items-center justify-center">
-              <button onClick={e => {
-                e.stopPropagation();
-                setFullscreenImage(null);
-              }} className="absolute top-4 right-4 text-white bg-slate-800 hover:bg-slate-700 p-2 rounded-full transition-colors z-[110]">
-                <X size={24} />
+              <button
+                type="button"
+                aria-label="Cerrar vista ampliada"
+                onClick={e => {
+                  e.stopPropagation();
+                  setFullscreenImage(null);
+                }}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center absolute top-4 right-4 text-white bg-slate-800 hover:bg-slate-700 p-2 rounded-full transition-colors z-[110] cursor-pointer"
+              >
+                <X size={24} aria-hidden="true" />
               </button>
               {isFullscreenVideo ? (
                 <video
@@ -3452,7 +3505,7 @@ export default function App() {
               ) : (
                 <img
                   src={resolvedFullscreenSrc}
-                  alt="Vista Ampliada"
+                  alt={fullscreenAltText}
                   className="max-w-full max-h-[90svh] object-contain rounded-2xl shadow-2xl p-2 cursor-zoom-out bg-white"
                   onClick={e => e.stopPropagation()}
                 />

@@ -19,6 +19,16 @@ const DeleteAccountDialog = ({
   const [needsReauth, setNeedsReauth] = useState(false);
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState(null);
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+
+  if (isOpen !== prevOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setErrorMsg(null);
+      setNeedsReauth(false);
+      setPassword('');
+    }
+  }
 
   const providerIds = (user?.providerData || []).map((p) => p?.providerId).filter(Boolean);
   const usesGoogle = providerIds.includes('google.com');
@@ -28,9 +38,6 @@ const DeleteAccountDialog = ({
     if (!dialog) return;
 
     if (isOpen) {
-      setErrorMsg(null);
-      setNeedsReauth(false);
-      setPassword('');
       if (!dialog.open) {
         if (typeof dialog.showModal === 'function') {
           dialog.showModal();

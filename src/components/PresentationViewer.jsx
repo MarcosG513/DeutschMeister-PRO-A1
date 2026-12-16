@@ -4,6 +4,7 @@ import { goetheModules, studyPlanModules } from '../data/chapters';
 import { recordModuleCompleted, recordSkillEvidence } from '../utils/helpers';
 import { buildStudyPlanMicroQuiz, isStudyPlanModulePassing } from '../utils/realTelemetryEngine';
 import { stopCurrentAudio } from '../services/aiAudioService';
+import { useAccessibleModal } from '../hooks/useAccessibleModal';
 import {
   protectGrammarHyphens,
   tokenizeInlineCodeWithPunctuation,
@@ -34,6 +35,9 @@ const PresentationViewer = ({
   const [quizResult, setQuizResult] = useState(null);
   const [slideCoverageWarning, setSlideCoverageWarning] = useState('');
   const mainRef = useRef(null);
+  const microQuizDialogRef = useRef(null);
+
+  useAccessibleModal(showMicroQuiz, () => setShowMicroQuiz(false), microQuizDialogRef);
 
   if (presentation?.id !== prevPresId) {
     setPrevPresId(presentation?.id);
@@ -541,7 +545,7 @@ const PresentationViewer = ({
               {slide.title}
             </h1>
             {slide.subtitle && (
-              <h2 className={`text-sm sm:text-base md:text-lg ${isBlueprint ? 'text-blue-600 font-semibold' : isMedical ? 'text-emerald-700 font-medium' : 'text-amber-700/80 font-medium'}`}>
+              <h2 className={`text-sm sm:text-base md:text-lg ${isBlueprint ? 'text-blue-700 font-semibold' : isMedical ? 'text-emerald-800 font-medium' : 'text-amber-800 font-medium'}`}>
                 {slide.subtitle}
               </h2>
             )}
@@ -568,6 +572,8 @@ const PresentationViewer = ({
 
       {showMicroQuiz && (
         <div
+          ref={microQuizDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           role="dialog"
           aria-modal="true"
@@ -617,7 +623,7 @@ const PresentationViewer = ({
                             }
                             className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-bold text-left transition cursor-pointer ${
                               isRightOpt
-                                ? 'bg-emerald-600 text-white border-emerald-700'
+                                ? 'bg-emerald-700 text-white border-emerald-800'
                                 : isWrongSelected
                                   ? 'bg-rose-100 text-rose-900 border-rose-300'
                                   : selected
@@ -706,7 +712,7 @@ const PresentationViewer = ({
                       setQuizAnswers({});
                       setQuizResult(null);
                     }}
-                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-black cursor-pointer"
+                    className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs sm:text-sm font-black cursor-pointer"
                   >
                     Intentar de nuevo
                   </button>
@@ -752,7 +758,7 @@ const PresentationViewer = ({
           <button 
             type="button"
             onClick={() => handleRequestFinish('next')} 
-            className="flex flex-col items-center justify-center min-h-[44px] px-2.5 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-500/20 text-center active:scale-95 cursor-pointer shrink-0"
+            className="flex flex-col items-center justify-center min-h-[44px] px-2.5 sm:px-4 py-1.5 rounded-xl font-bold transition bg-emerald-700 text-white hover:bg-emerald-800 shadow-md shadow-emerald-700/20 text-center active:scale-95 cursor-pointer shrink-0"
           >
             <div className="flex items-center gap-0.5 sm:gap-1 text-[11px] sm:text-sm font-bold whitespace-nowrap">
               {isGoetheModule ? 'Siguiente Módulo' : 'Evaluar y Siguiente'} <ChevronRight size={15} />
@@ -771,7 +777,7 @@ const PresentationViewer = ({
                 nextSlide();
               }
             }} 
-            className={`flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-blue-600 text-white hover:bg-blue-700' : isMedical ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-amber-600 text-white hover:bg-amber-700'}`}
+            className={`flex items-center gap-1 sm:gap-1.5 min-h-[44px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition shadow-sm active:scale-95 cursor-pointer shrink-0 ${isBlueprint ? 'bg-blue-600 text-white hover:bg-blue-700' : isMedical ? 'bg-emerald-700 text-white hover:bg-emerald-800' : 'bg-amber-700 text-white hover:bg-amber-800'}`}
           >
             {isLastSlide ? (isGoetheModule ? 'Finalizar' : 'Evaluar y Finalizar') : 'Siguiente'} <ChevronRight size={18} />
           </button>

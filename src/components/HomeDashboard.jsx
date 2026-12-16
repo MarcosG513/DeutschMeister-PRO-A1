@@ -654,7 +654,7 @@ function HomeDashboard({
           <button
             type="button"
             onClick={() => onOpenSpecialView?.('call')}
-            className="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
+            className="min-h-[44px] w-full sm:w-auto px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
           >
             <PhoneCall size={15} aria-hidden="true" />
             <span>Llamada en vivo (10 min)</span>
@@ -845,7 +845,7 @@ function HomeDashboard({
                 <button
                   type="button"
                   onClick={() => onOpenChapter?.(22, 'flashcards')}
-                  className="min-h-[44px] w-full bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer"
+                  className="min-h-[44px] w-full bg-sky-700 hover:bg-sky-800 text-white text-xs font-bold px-3 py-2 rounded-xl transition cursor-pointer"
                 >
                   Abrir Kapitel 22: Redemittel
                 </button>
@@ -964,7 +964,7 @@ function HomeDashboard({
                           ? 'bg-amber-400 border-amber-500 text-slate-950'
                           : wd.isToday
                             ? 'bg-amber-50 border-amber-300 text-amber-800'
-                            : 'bg-slate-100 border-slate-200 text-slate-400'
+                            : 'bg-slate-100 border-slate-200 text-slate-600'
                       }`}
                     >
                       {wd.key}
@@ -1088,7 +1088,7 @@ function HomeDashboard({
                 >
                   <div className="flex items-center justify-between gap-1 w-full">
                     <MessageCircle size={18} className="text-sky-700 shrink-0" aria-hidden="true" />
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-600 text-white truncate">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-sky-700 text-white truncate">
                       Frase + Diálogo
                     </span>
                   </div>
