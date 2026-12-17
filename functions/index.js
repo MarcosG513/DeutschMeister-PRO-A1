@@ -11,7 +11,8 @@ import {
   executeBackendGeminiChatStream,
   filterAvailablePoolKeys,
   isQuotaOrBillingError,
-  recordPoolKeyFailure
+  recordPoolKeyFailure,
+  supportsThinkingConfig
 } from "./services/geminiClient.js";
 
 // Inicializa Firebase Admin
@@ -343,13 +344,80 @@ function getRotatedPaidKeys() {
   return [...paidKeys.slice(startIdx), ...paidKeys.slice(0, startIdx)];
 }
 
+const DAILY_ROLEPLAY_TURN_LIMIT = 120;
+const DAILY_READING_TEST_LIMIT = 15;
+const DAILY_QUIZ_LIMIT = 25;
+const DAILY_EMAIL_EVAL_LIMIT = 20;
+const DAILY_TUTOR_EVAL_LIMIT = 25;
+const DAILY_EPHEMERAL_TTS_LIMIT = 150;
+
 /**
- * Función centralizada de enrutamiento con Pool Resiliente de 3 llaves y Fallback a Claude Haiku 4.5
- * Pool:
- * 1. Clave de Facturación (créditos): gemini-3.8-flash
- * 2. Clave Gratuita 1: gemini-3.5-flash-lite
- * 3. Clave Gratuita 2: gemini-3.5-flash-lite
- * 4. Fallback de contingencia: Claude Haiku 4.5 via Fal.ai
+ * Consume atómicamente 1 unidad de cuota diaria en
+ * `artifacts/deutschmeister-pro/users/{uid}/usage/today`.
+ * Resetea automáticamente el documento cuando cambia el día UTC.
+ */
+async function consumeDailyUsageQuota(uid, counterField, dailyLimit) {
+  if (!uid || !counterField || !Number.isFinite(dailyLimit) || dailyLimit <= 0) {
+    return { allowed: true, count: 0, limit: dailyLimit };
+  }
+  const todayStr = new Date().toISOString().split("T")[0];
+  const usageDocRef = db
+    .collection("artifacts")
+    .doc("deutschmeister-pro")
+    .collection("users")
+    .doc(uid)
+    .collection("usage")
+    .doc("today");
+
+  try {
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(usageDocRef);
+      const data = snap.exists ? snap.data() || {} : {};
+      const isSameDay = data.date === todayStr;
+      const currentCount = isSameDay ? Number(data[counterField]) || 0 : 0;
+      if (currentCount >= dailyLimit) {
+        return { allowed: false, count: currentCount, limit: dailyLimit };
+      }
+      const payload = {
+        date: todayStr,
+        [counterField]: currentCount + 1,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      };
+      if (isSameDay) {
+        tx.set(usageDocRef, payload, { merge: true });
+      } else {
+        tx.set(usageDocRef, payload);
+      }
+      return { allowed: true, count: currentCount + 1, limit: dailyLimit };
+    });
+  } catch (dbErr) {
+    console.error(`[FinOps Quota] Error transaccional en cuota diaria (${counterField}):`, dbErr);
+    return { allowed: true, count: 0, limit: dailyLimit, skipped: true };
+  }
+}
+
+async function assertDailyCallQuota(uid, counterField, dailyLimit, humanMessage) {
+  const quota = await consumeDailyUsageQuota(uid, counterField, dailyLimit);
+  if (!quota.allowed) {
+    throw new HttpsError("resource-exhausted", humanMessage);
+  }
+}
+
+async function enforceDailyRequestQuota(res, uid, counterField, dailyLimit, humanMessage) {
+  const quota = await consumeDailyUsageQuota(uid, counterField, dailyLimit);
+  if (!quota.allowed) {
+    res.status(429).json({
+      error: humanMessage,
+      limitReached: true
+    });
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Función centralizada de enrutamiento sobre el Pool Paid Resiliente (PAID_1, PAID_2)
+ * con fallback intra-llave (gemini-3.8-flash -> gemini-3.5-flash-lite) y sin envío a terceros externos.
  */
 async function invokeWithDeepSeekFallback(promptSystem, promptUser, options = {}) {
   const isJson = options.isJson || false;
@@ -357,9 +425,13 @@ async function invokeWithDeepSeekFallback(promptSystem, promptUser, options = {}
   const preferredModel = options.model || "gemini-3.8-flash";
   const mode = options.mode || "paid_first";
   const keys = getGeminiKeyConfig();
+  const resolvedThinkingConfig =
+    options.thinkingConfig && supportsThinkingConfig(preferredModel)
+      ? options.thinkingConfig
+      : undefined;
 
   try {
-    console.log(`FinOps ResilientPool: Invocando pool de 3 llaves (Modo: ${mode}, Modelo deseado: ${preferredModel})...`);
+    console.log(`FinOps ResilientPool: Invocando pool Paid (PAID_1/PAID_2) (Modo: ${mode}, Modelo deseado: ${preferredModel})...`);
     const poolResult = await executeBackendGemini(promptUser, {
       keys,
       preferredModel,
@@ -368,6 +440,7 @@ async function invokeWithDeepSeekFallback(promptSystem, promptUser, options = {}
       responseSchema: options.responseSchema || null,
       temperature,
       maxOutputTokens: options.maxOutputTokens,
+      ...(resolvedThinkingConfig ? { thinkingConfig: resolvedThinkingConfig } : {}),
       mode
     });
 
@@ -766,7 +839,7 @@ const normalizeErrorCategory = (rawCat = "") => {
 };
 
 /**
- * Función centralizada para Streaming SSE con Pool Resiliente y Fallback a Claude Haiku 4.5,
+ * Función centralizada para Streaming SSE con Pool Paid Resiliente (PAID_1, PAID_2),
  * con detección segura de desconexión del cliente para abortar consumo de tokens.
  */
 async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessage, options = {}) {
@@ -812,7 +885,11 @@ async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessag
 
   try {
     try {
-      console.log(`FinOps Stream: Invocando chat stream con pool resiliente (Modo: ${mode})...`);
+      const resolvedThinkingConfig =
+        options.thinkingConfig && supportsThinkingConfig(preferredModel)
+          ? options.thinkingConfig
+          : undefined;
+      console.log(`FinOps Stream: Invocando chat stream con pool Paid (Modo: ${mode}, Modelo: ${preferredModel})...`);
       const streamResult = await executeBackendGeminiChatStream(history, lastMessage, {
         keys,
         preferredModel,
@@ -821,7 +898,7 @@ async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessag
         responseSchema: options.responseSchema || null,
         temperature: options.temperature,
         maxOutputTokens: options.maxOutputTokens,
-        ...(options.thinkingConfig ? { thinkingConfig: options.thinkingConfig } : {}),
+        ...(resolvedThinkingConfig ? { thinkingConfig: resolvedThinkingConfig } : {}),
         mode
       });
 
@@ -887,8 +964,9 @@ async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessag
 }
 
 // =========================================================================
-// 1. SIMULADOR DE ROL A1 (RoleplaySimulator)
-// Pool: gemini-3.8-flash (Paid) -> gemini-3.5-flash-lite (Free 1 y 2) -> Claude Haiku 4.5
+// 1. SIMULADOR DE ROL A1–B1 (RoleplaySimulator)
+// Pool Paid (PAID_1, PAID_2): gemini-3.5-flash-lite (turnos texto + evaluate_final + simplify_german),
+// gemini-3.8-flash con thinkingBudget=0 (audio multimodal iOS y ruta legacy)
 // =========================================================================
 export const runRoleplaySimulator = onRequest({
   secrets: ALL_AI_SECRETS,
@@ -903,13 +981,15 @@ export const runRoleplaySimulator = onRequest({
     res.status(405).send("Method Not Allowed");
     return;
   }
+  let authUser;
   try {
-    await assertApprovedUser(req);
+    authUser = await assertApprovedUser(req);
   } catch (authErr) {
     const statusCode = authErr?.code === "permission-denied" ? 403 : 401;
     res.status(statusCode).json({ error: authErr.message || "Acceso no autorizado.", code: authErr?.code || "unauthenticated" });
     return;
   }
+  const uid = authUser?.uid;
 
   let data;
   try {
@@ -996,7 +1076,7 @@ grammarScore (0..25), pragmaticScore (0..20). Extrae entre 2 y 5 términos útil
         responseSchema: SESSION_EVALUATION_SCHEMA,
         temperature: 0.2,
         maxOutputTokens: 1536,
-        model: "gemini-3.8-flash"
+        model: "gemini-3.5-flash-lite"
       });
 
       const prevMap = new Map((previousMissionsStatus || []).map((m) => [m.id, m]));
@@ -1043,6 +1123,17 @@ grammarScore (0..25), pragmaticScore (0..20). Extrae entre 2 y 5 términos útil
     return;
   }
 
+  if (uid) {
+    const turnAllowed = await enforceDailyRequestQuota(
+      res,
+      uid,
+      "roleplayTurnCount",
+      DAILY_ROLEPLAY_TURN_LIMIT,
+      "Has alcanzado el límite diario de 120 turnos de práctica de conversación. Vuelve mañana para continuar."
+    );
+    if (!turnAllowed) return;
+  }
+
   if (responseFormat === "roleplay_v2") {
     const missionsList = Array.isArray(missions) && missions.length > 0
       ? missions.map((m, i) => `- ${m.id || `m${i + 1}`}: ${m.descriptionEs || m.titleEs}`).join("\n")
@@ -1069,7 +1160,8 @@ Responde ÚNICAMENTE con JSON válido comenzando con "replyDe".`;
       ? audioMimeType.split(";")[0].toLowerCase()
       : "audio/mp4";
 
-    if (cleanAudioB64 && cleanAudioB64.length <= 2_500_000) {
+    const hasInlineAudio = Boolean(cleanAudioB64 && cleanAudioB64.length <= 2_500_000);
+    if (hasInlineAudio) {
       lastMessagePayload = [
         {
           text: "El estudiante habló en alemán mediante audio adjunto. Transcribe exactamente lo que dijo en alemán dentro de 'userTranscriptDe' y responde al turno siguiendo las reglas del rol."
@@ -1083,14 +1175,16 @@ Responde ÚNICAMENTE con JSON válido comenzando con "replyDe".`;
       ];
     }
 
+    const roleplayTurnModel = hasInlineAudio ? "gemini-3.8-flash" : "gemini-3.5-flash-lite";
+
     return await streamWithDeepSeekFallback(res, roleplayV2Prompt, history, lastMessagePayload, {
-      model: "gemini-3.8-flash",
+      model: roleplayTurnModel,
       isJson: true,
       responseSchema: ROLEPLAY_TURN_V2_SCHEMA,
       structuredEventType: "roleplay_turn_v2",
       temperature: 0.5,
       maxOutputTokens: 1536,
-      thinkingConfig: { thinkingBudget: 0 },
+      ...(hasInlineAudio ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       req,
       postProcessStructured: (parsed) => {
         const llmMap = new Map((parsed?.missionsStatus || []).map((m) => [m.id, m]));
@@ -1139,18 +1233,25 @@ Responde ÚNICAMENTE con JSON válido comenzando con "replyDe".`;
     model: "gemini-3.8-flash",
     cleanBold: true,
     temperature: 0.7,
+    maxOutputTokens: 1536,
     thinkingConfig: { thinkingBudget: 0 },
     req
   });
 });
 
 // =========================================================================
-// 2. EVALUADOR DE CORREOS (EmailSimulator) - Migrado a Gemini 3.8 Flash con Pool
+// 2. EVALUADOR DE CORREOS (EmailSimulator) - Gemini 3.8 Flash con Pool Paid
 // =========================================================================
 export const evaluateEmail = onCall(
   { secrets: ALL_AI_SECRETS, maxInstances: 6 },
   async (request) => {
-    await assertApprovedUser(request);
+    const authUser = await assertApprovedUser(request);
+    await assertDailyCallQuota(
+      authUser?.uid,
+      "emailEvalCount",
+      DAILY_EMAIL_EVAL_LIMIT,
+      "Has alcanzado el límite diario de 20 evaluaciones de correo. Vuelve mañana para revisar nuevos textos."
+    );
     const { textoCorreo, consignaExamen, cefrLevel = "A1" } = request.data || {};
     const normalizedLevel = ["A1", "A2", "B1", "DTZ"].includes(String(cefrLevel || "").toUpperCase())
       ? String(cefrLevel).toUpperCase()
@@ -1196,9 +1297,11 @@ ESTRUCTURA EXACTA DE TU RESPUESTA EN MARKDOWN:
     const userPrompt = `Consigna del examen: "${consignaExamen}"\nTexto del estudiante: "${textoCorreo}"`;
 
     try {
-      return await invokeWithDeepSeekFallback(systemPrompt, userPrompt, { 
-        model: "gemini-3.8-flash", 
-        temperature: 0.3 
+      return await invokeWithDeepSeekFallback(systemPrompt, userPrompt, {
+        model: "gemini-3.8-flash",
+        temperature: 0.3,
+        maxOutputTokens: 1536,
+        thinkingConfig: { thinkingBudget: 0 }
       });
     } catch (error) {
       console.error("❌ Error en la Evaluación de Correo:", error);
@@ -1210,7 +1313,7 @@ ESTRUCTURA EXACTA DE TU RESPUESTA EN MARKDOWN:
 // =========================================================================
 // 3. GENERADOR DE CUENTOS POR CAPÍTULO (generateStory)
 // Límite estricto FinOps: Máximo 3 cuentos persistentes por capítulo en global_chapter_stories
-// Pool: gemini-3.8-flash (Paid) -> gemini-3.5-flash-lite (Free 1 y 2)
+// Pool Paid (PAID_1, PAID_2): gemini-3.8-flash con fallback intra-llave gemini-3.5-flash-lite
 // =========================================================================
 export const generateStory = onRequest({
   secrets: ALL_AI_SECRETS,
@@ -1344,7 +1447,9 @@ export const generateStory = onRequest({
     const jsonOutput = await invokeWithDeepSeekFallback(promptSistema, promptDefinido, {
       model: "gemini-3.8-flash",
       isJson: true,
-      temperature: 0.75
+      temperature: 0.75,
+      maxOutputTokens: 2048,
+      thinkingConfig: { thinkingBudget: 0 }
     });
 
     if (slotRefs.length === 3) {
@@ -1501,40 +1606,33 @@ export const sendTutorChatMessage = onRequest({
   const responseFormat = data?.responseFormat || "legacy";
   const action = data?.action || "turn";
 
+  const isStructuredSessionEval = responseFormat === "structured_v2" && action === "evaluate_session";
+
   // Cuota justa anti-abuso mediante transacción atómica (sin bloqueo paywall !isPro)
-  if (uid && action !== "evaluate_session") {
-    const todayStr = new Date().toISOString().split("T")[0];
-    const usageDocRef = db.collection("artifacts").doc("deutschmeister-pro").collection("users").doc(uid).collection("usage").doc("today");
+  if (uid && !isStructuredSessionEval) {
     const DAILY_FAIR_LIMIT = 80;
-
-    try {
-      const allowed = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(usageDocRef);
-        const curCount = snap.exists && snap.data()?.date === todayStr ? (Number(snap.data()?.messageCount) || 0) : 0;
-        if (curCount >= DAILY_FAIR_LIMIT) {
-          return false;
-        }
-        tx.set(usageDocRef, {
-          date: todayStr,
-          messageCount: curCount + 1,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-        return true;
-      });
-
-      if (!allowed) {
-        res.status(429).json({
-          error: "Has alcanzado el límite diario preventivo del Tutor IA. Vuelve mañana para continuar.",
-          limitReached: true
-        });
-        return;
-      }
-    } catch (dbErr) {
-      console.error("FinOps Tutor: Error transaccional en cuota diaria:", dbErr);
-    }
+    const messageAllowed = await enforceDailyRequestQuota(
+      res,
+      uid,
+      "messageCount",
+      DAILY_FAIR_LIMIT,
+      "Has alcanzado el límite diario preventivo del Tutor IA. Vuelve mañana para continuar."
+    );
+    if (!messageAllowed) return;
   }
 
-  if (responseFormat === "structured_v2" && action === "evaluate_session") {
+  if (isStructuredSessionEval) {
+    if (uid) {
+      const evalAllowed = await enforceDailyRequestQuota(
+        res,
+        uid,
+        "tutorEvalCount",
+        DAILY_TUTOR_EVAL_LIMIT,
+        "Has alcanzado el límite diario de 25 resúmenes de sesión del tutor. Vuelve mañana para generar nuevos diagnósticos."
+      );
+      if (!evalAllowed) return;
+    }
+
     const transcript = historialConversacion
       .map((m) => `${m.role === "user" ? "ESTUDIANTE" : "TUTOR"}: ${m?.parts?.[0]?.text || ""}`)
       .join("\n");
@@ -1546,6 +1644,7 @@ Detecta errores reales cometidos por el estudiante en alemán (categorías: "art
         responseSchema: SESSION_EVALUATION_SCHEMA,
         temperature: 0.2,
         maxOutputTokens: 1536,
+        thinkingConfig: { thinkingBudget: 0 },
         model: "gemini-3.8-flash"
       });
       const fluencyScore = computeHybridFluencyScore(
@@ -1616,6 +1715,7 @@ Responde estrictamente en JSON comenzando con "replyDe":
     model: "gemini-3.8-flash",
     cleanBold: false,
     temperature: 0.5,
+    maxOutputTokens: 2048,
     thinkingConfig: { thinkingBudget: 0 },
     req
   });
@@ -2498,7 +2598,7 @@ export const generateReadingTest = onCall({
   secrets: ALL_AI_SECRETS,
   timeoutSeconds: 120
 }, async request => {
-  await assertApprovedUser(request);
+  const authUser = await assertApprovedUser(request);
   const {
     tema,
     mode,
@@ -2508,6 +2608,12 @@ export const generateReadingTest = onCall({
   if (!tema) {
     throw new HttpsError("invalid-argument", "Falta el parámetro requerido: tema");
   }
+  await assertDailyCallQuota(
+    authUser?.uid,
+    "readingTestCount",
+    DAILY_READING_TEST_LIMIT,
+    "Has alcanzado el límite diario de 15 lecturas nuevas. Puedes seguir repasando las lecturas disponibles y volver mañana."
+  );
 
   if (mode === "immersive_readle") {
     const safeCategory = ["enpal", "behoerden", "familie"].includes(category) ? category : "enpal";
@@ -2695,12 +2801,14 @@ export const generateReadingTest = onCall({
 
     let parsedStory;
     try {
-      console.log("ReadingReadle FinOps: Invocando pool de llaves con gemini-3.8-flash...");
+      console.log("ReadingReadle FinOps: Invocando pool Paid (PAID_1/PAID_2) con gemini-3.8-flash...");
       const poolRes = await executeBackendGemini(promptUser, {
         keys: getGeminiKeyConfig(),
         preferredModel: "gemini-3.8-flash",
         systemInstruction,
         responseSchema: immersiveReadleSchema,
+        maxOutputTokens: 4096,
+        thinkingConfig: { thinkingBudget: 0 },
         mode: "paid_first"
       });
       const cleanJson = poolRes.text.trim().replace(/^```json\s*/i, "").replace(/```$/, "").replace(/```/g, "").trim();
@@ -2825,12 +2933,14 @@ export const generateReadingTest = onCall({
   };
 
   try {
-    console.log("ReadingTest FinOps: Invocando pool de 3 llaves con gemini-3.8-flash...");
+    console.log("ReadingTest FinOps: Invocando pool Paid (PAID_1/PAID_2) con gemini-3.8-flash...");
     const poolRes = await executeBackendGemini(promptUser, {
       keys: getGeminiKeyConfig(),
       preferredModel: "gemini-3.8-flash",
       systemInstruction,
       responseSchema: readingSchema,
+      maxOutputTokens: 4096,
+      thinkingConfig: { thinkingBudget: 0 },
       mode: "paid_first"
     });
     const cleanJson = poolRes.text.trim().replace(/^```json\s*/i, "").replace(/```$/, "").replace(/```/g, "").trim();
@@ -2846,11 +2956,17 @@ export const generateDynamicQuiz = onCall({
   memory: "512MiB",
   secrets: ALL_AI_SECRETS,
 }, async (request) => {
-  await assertApprovedUser(request);
+  const authUser = await assertApprovedUser(request);
   const { tema } = request.data || {};
   if (!tema) {
     throw new HttpsError("invalid-argument", "El parámetro 'tema' es obligatorio.");
   }
+  await assertDailyCallQuota(
+    authUser?.uid,
+    "quizCount",
+    DAILY_QUIZ_LIMIT,
+    "Has alcanzado el límite diario de 25 cuestionarios generados. Vuelve mañana para seguir practicando."
+  );
 
   const systemInstruction = `=== REGULACIÓN PEDAGÓGICA Y DE CONTENIDO ===
 Actúa como un examinador oficial del Goethe-Institut especializado en el nivel A1 (Start Deutsch 1). Tu objetivo es evaluar al estudiante mediante un quiz de exactamente 10 preguntas de opción múltiple.
@@ -2895,12 +3011,14 @@ Mantén la dificultad estrictamente en el nivel A1 (oraciones muy simples, vocab
   };
 
   try {
-    console.log("DynamicQuiz FinOps: Invocando pool de 3 llaves con gemini-3.8-flash...");
+    console.log("DynamicQuiz FinOps: Invocando pool Paid (PAID_1/PAID_2) con gemini-3.8-flash...");
     const poolRes = await executeBackendGemini(promptUser, {
       keys: getGeminiKeyConfig(),
       preferredModel: "gemini-3.8-flash",
       systemInstruction,
       responseSchema: quizSchema,
+      maxOutputTokens: 2560,
+      thinkingConfig: { thinkingBudget: 0 },
       mode: "paid_first"
     });
 
@@ -3071,7 +3189,7 @@ export const synthesizeGermanSpeech = onCall(
     cors: true
   },
   async (request) => {
-    await assertApprovedUser(request);
+    const authUser = await assertApprovedUser(request);
     const { text, type = "vocab", lang = "de", ephemeral = false } = request.data || {};
     const voice = "Charon"; // Voz masculina oficial exclusiva de DeutschMeister
     if (!text || typeof text !== "string") {
@@ -3128,6 +3246,16 @@ export const synthesizeGermanSpeech = onCall(
         fromCloudCache: true,
         provider: "cloud-cache"
       };
+    }
+
+    // ── CUOTA DIARIA SOLO PARA AUDIO EN VIVO NO CACHEADO (ephemeral + cache miss) ──
+    if (isEphemeral && authUser?.uid) {
+      await assertDailyCallQuota(
+        authUser.uid,
+        "ephemeralTtsCount",
+        DAILY_EPHEMERAL_TTS_LIMIT,
+        "Has alcanzado el límite diario de 150 audios en vivo para conversaciones. Tus audios de vocabulario siguen disponibles y mañana podrás continuar."
+      );
     }
 
     // ── INFERENCIA: POOL GOOGLE DIRECTO (PAID_1 <-> PAID_2) CON DUAL-MODEL Y CIRCUIT BREAKER ──
@@ -4338,6 +4466,7 @@ Analiza la fotografía adjunta junto con la descripción del estudiante y respon
         responseSchema: PHOTO_ANALYSIS_SCHEMA,
         temperature: 0.3,
         maxOutputTokens: 900,
+        thinkingConfig: { thinkingBudget: 0 },
         model: "gemini-3.8-flash"
       });
 
