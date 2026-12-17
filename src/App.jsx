@@ -68,10 +68,13 @@ import { mediaBlobStore, CHAPTER_STORIES_CACHE_KEY } from './services/syncMediaS
 import { clearPresentationPdfCache } from './services/presentationPdfService';
 
 import HomeDashboard from './components/HomeDashboard';
+import BottomNavBar from './components/BottomNavBar';
 import InstallInstructionsModal from './components/InstallInstructionsModal';
 import { subscribeToAndroidAutoCommands } from './services/androidAutoBridge';
 
 const Profile = lazy(() => import('./components/Profile'));
+const GlobalSearchView = lazy(() => import('./components/GlobalSearchView'));
+const MyRouteView = lazy(() => import('./components/MyRouteView'));
 const DrivingMode = lazy(() => import('./components/DrivingMode'));
 const StoryModal = lazy(() => import('./components/StoryModal'));
 const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
@@ -99,6 +102,24 @@ const WelcomeTourModal = lazy(() => import('./components/WelcomeTourModal'));
 
 const LAST_ACTIVITY_STORAGE_KEY = 'dm_last_activity';
 const WELCOME_TOUR_STORAGE_KEY = 'dm_welcome_tour_v1_seen';
+const IMMERSIVE_VIEWS = [
+  'presentation',
+  'studyPlan',
+  'driving',
+  'quiz',
+  'roleplay',
+  'call',
+  'reading',
+  'podcast',
+  'phrase',
+  'transcription',
+  'serialized_book',
+  'long_essay',
+  'shadowing',
+  'real_missions',
+  'verb_prep_lab',
+  'syntax_lab',
+];
 
 const sanitizeUnlockedCardsForStorage = (cardsMap) => {
   if (!cardsMap || typeof cardsMap !== 'object') return {};
@@ -169,6 +190,8 @@ export default function App() {
   const [isTablasOpen, setIsTablasOpen] = useState(false);
   const [isPlanOpen, setIsPlanOpen] = useState(false);
   const [profileInitialSection, setProfileInitialSection] = useState(null);
+  const [activeSubcategorySheet, setActiveSubcategorySheet] = useState(null);
+  const [myRouteExplorerPreset, setMyRouteExplorerPreset] = useState({ tab: 'chapters', nonce: 0 });
   const [helpCenterState, setHelpCenterState] = useState({ isOpen: false, tab: 'start', topicId: null });
   const [openDrawerZones, setOpenDrawerZones] = useState({
     home: true,
@@ -210,6 +233,7 @@ export default function App() {
     setActiveStudyPlanId(null);
     setVocabTierFilter(null);
     setProfileInitialSection(null);
+    setActiveSubcategorySheet(null);
     setQuizInitialScope('chapter');
     setSearchTerm("");
     setViewMode("flashcards");
@@ -340,6 +364,18 @@ export default function App() {
     }
   };
 
+  const handleOpenSearchView = () => {
+    if (isHomeOpen) returnToHomeRef.current = true;
+    setActivePresentationId(null);
+    setActiveStudyPlanId(null);
+    setVocabTierFilter(null);
+    setProfileInitialSection(null);
+    setActiveSubcategorySheet(null);
+    setIsMenuOpen(false);
+    setIsHomeOpen(false);
+    setViewMode('search');
+  };
+
   const handleOpenTutorFromHome = () => {
     setTutorNotice(null);
     setTutorInitialMode('tutor');
@@ -416,6 +452,46 @@ export default function App() {
       !skillPyramidState?.diagnosticSkipped
     ) {
       setIsPyramidDiagnosticOpen(true);
+    }
+  };
+
+  const handleOpenMyRoute = async (options = {}) => {
+    if (isHomeOpen) returnToHomeRef.current = true;
+    setActivePresentationId(null);
+    setActiveStudyPlanId(null);
+    setVocabTierFilter(null);
+    setProfileInitialSection(null);
+    setActiveSubcategorySheet(null);
+    setIsMenuOpen(false);
+    setIsHomeOpen(false);
+    setViewMode('my_route');
+    if (options.explorerTab) {
+      setMyRouteExplorerPreset((prev) => ({
+        tab: options.explorerTab,
+        nonce: prev.nonce + 1,
+      }));
+    }
+    if (options.method) {
+      await handleChangeLearningMethod(options.method);
+    }
+  };
+
+  const handleBottomNavSelect = (tabId) => {
+    setActiveSubcategorySheet(null);
+    if (tabId === 'home') {
+      handleGoHome();
+      return;
+    }
+    if (tabId === 'search') {
+      handleOpenSearchView();
+      return;
+    }
+    if (tabId === 'my_route') {
+      handleOpenMyRoute();
+      return;
+    }
+    if (tabId === 'profile') {
+      handleOpenSpecialView('profile');
     }
   };
 
@@ -1371,6 +1447,10 @@ export default function App() {
         setIsMenuOpen(false);
         return;
       }
+      if (activeSubcategorySheet) {
+        setActiveSubcategorySheet(null);
+        return;
+      }
       if (isPyramidDiagnosticOpen) {
         setIsPyramidDiagnosticOpen(false);
         return;
@@ -1410,7 +1490,7 @@ export default function App() {
     };
   }, [
     activePdfPresentation, fullscreenImage, helpCenterState.isOpen, isWelcomeTourOpen, isMenuOpen,
-    isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
+    activeSubcategorySheet, isPyramidDiagnosticOpen, isOnboardingOpen, isTutorOpen, storyState,
     activePresentationId, activeStudyPlanId, viewMode, isHomeOpen,
     handleDismissWelcomeTour, handleDismissOnboarding, closeStoryModal, handleExitToOrigin
   ]);
@@ -2181,12 +2261,10 @@ export default function App() {
         handleOpenSpecialView('profile');
         break;
       case 'switch_official_cefr':
-        handleChangeLearningMethod('official_cefr');
-        handleGoHome();
+        handleOpenMyRoute({ method: 'official_cefr' });
         break;
       case 'switch_skill_pyramid':
-        handleChangeLearningMethod('skill_pyramid');
-        handleGoHome();
+        handleOpenMyRoute({ method: 'skill_pyramid' });
         break;
       case 'open_onboarding':
         setIsOnboardingOpen(true);
@@ -2207,6 +2285,19 @@ export default function App() {
       />
     );
   }
+
+  const isBottomNavVisible =
+    !IMMERSIVE_VIEWS.includes(viewMode) &&
+    !activePdfPresentation &&
+    !fullscreenImage;
+  const activeBottomTab =
+    viewMode === 'profile'
+      ? 'profile'
+      : viewMode === 'my_route'
+        ? 'my_route'
+        : viewMode === 'search'
+          ? 'search'
+          : 'home';
 
   return <Suspense fallback={
     <div className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-6 gap-3">
@@ -2273,7 +2364,7 @@ export default function App() {
             }
           }}
         />
-      ) : viewMode === "profile" ? <Profile
+      ) : viewMode === "profile" ? <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))]"><Profile
         onExit={handleExitToOrigin}
         user={user}
         auth={auth}
@@ -2289,7 +2380,7 @@ export default function App() {
         showWebInstallCard={showWebInstallCard}
         onOpenOnboarding={() => setIsOnboardingOpen(true)}
         onOpenPyramidDiagnostic={() => setIsPyramidDiagnosticOpen(true)}
-      /> : viewMode === "quiz" ? <DynamicQuiz 
+      /></div> : viewMode === "quiz" ? <DynamicQuiz 
         onExit={handleExitToOrigin} 
         chapters={chapters}
         activeChapterId={activeChapterId}
@@ -2304,114 +2395,54 @@ export default function App() {
           </a>
           {/* HEADER NAVBAR */}
           <header className="bg-slate-900 text-white shadow-md sticky top-0 z-30 flex-shrink-0 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-3 flex flex-col md:flex-row items-center justify-between gap-3">
-              <div className="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
-                <button
-                  type="button"
-                  onClick={handleGoHome}
-                  aria-label="Ir al Inicio y Guía de Estudio"
-                  className="flex items-center gap-2 sm:gap-3 text-left min-w-0 flex-1 md:flex-initial cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 rounded-xl p-1 -m-1 transition"
-                >
-                  <div className="bg-yellow-500 group-hover:bg-yellow-400 text-slate-900 p-2 rounded-lg shrink-0 transition">
-                    <GraduationCap size={24} className="sm:w-[26px] sm:h-[26px]" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="text-base sm:text-xl font-black tracking-wide leading-tight truncate">DeutschMeister <span className="text-yellow-400">PRO A1–B1</span></h1>
-                    <p className="text-[11px] sm:text-xs text-slate-400 truncate">Alemán Integral A1–B1 · Práctica estilo Goethe / DTZ</p>
-                  </div>
-                </button>
-                {/* HELP + HAMBURGER + PROFILE ON MOBILE */}
-                <div className="flex items-center gap-1 sm:gap-2 md:hidden shrink-0">
-                  {!isHomeOpen && (
-                    <button
-                      type="button"
-                      onClick={handleGoHome}
-                      className="min-h-[44px] min-w-[44px] sm:px-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold p-2 rounded-lg transition flex items-center justify-center gap-1.5 text-xs shadow-sm cursor-pointer"
-                      aria-label="Volver al Inicio"
-                      title="Volver al Inicio"
-                    >
-                      <Home size={16} />
-                      <span className="hidden sm:inline">Inicio</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => openHelpCenter('start')}
-                    className="min-h-[44px] min-w-[44px] bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-400/40 p-2 rounded-lg transition flex items-center justify-center shadow-sm cursor-pointer"
-                    aria-label="Centro de Ayuda y Guías"
-                    title="Centro de Ayuda y Guías"
-                  >
-                    <HelpCircle size={19} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSpecialView('driving')}
-                    className="min-h-[44px] min-w-[44px] bg-zinc-900 text-emerald-400 p-2 rounded-lg border border-emerald-500/40 transition flex items-center justify-center shadow-sm cursor-pointer"
-                    aria-label="Modo Conducción"
-                    title="Modo Conducción"
-                  >
-                    <Car size={19} />
-                  </button>
-                  <button type="button" onClick={() => handleOpenSpecialView('profile')} className="min-h-[44px] min-w-[44px] bg-slate-800 text-blue-400 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer" aria-label="Perfil">
-                    <User size={19} />
-                  </button>
-                  <button type="button" onClick={() => setIsMenuOpen(true)} className="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-white p-2 rounded-lg border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer" aria-label="Abrir menú">
-                    <Menu size={19} />
-                  </button>
+            <div className="max-w-7xl mx-auto px-3 sm:px-4 pb-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleGoHome}
+                aria-label="Ir al Inicio y Guía de Estudio"
+                className="flex items-center gap-2 sm:gap-3 text-left min-w-0 cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-xl p-1 -m-1 transition"
+              >
+                <div className="bg-amber-400 group-hover:bg-amber-300 text-slate-950 p-1.5 sm:p-2 rounded-lg shrink-0 transition">
+                  <GraduationCap size={22} className="sm:w-[24px] sm:h-[24px]" aria-hidden="true" />
                 </div>
-              </div>
-              
-              <div className="relative w-full md:w-1/3">
-                <input type="search" aria-label="Buscar vocabulario en alemán o español" placeholder="Buscar (ej. Motor, essen, Verbo Modal)..." className="w-full py-2 px-4 pl-10 rounded-lg bg-slate-800 border border-slate-700 text-white placeholder-slate-400 focus:outline-none focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 transition-all" value={searchTerm} onChange={e => {
-              const nextSearch = e.target.value;
-              setSearchTerm(nextSearch);
-              if (nextSearch.trim() !== "") {
-                setIsHomeOpen(false);
-                setActivePresentationId(null);
-                setActiveStudyPlanId(null);
-                if (viewMode !== "flashcards" && viewMode !== "table") setViewMode("flashcards");
-              }
-            }} />
-                <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
-              </div>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-xl font-black tracking-tight leading-tight whitespace-nowrap text-white">
+                    DeutschMeister <span className="text-amber-400">PRO</span>
+                  </h1>
+                  <p className="text-[11px] sm:text-xs text-slate-300 leading-tight whitespace-nowrap">
+                    A1–B1 · Alemán Integral
+                  </p>
+                </div>
+              </button>
 
-              {/* PROFILE + HELP + MENU ON DESKTOP */}
-              <div className="hidden md:flex items-center gap-2 shrink-0">
-                {!isHomeOpen && (
-                  <button
-                    type="button"
-                    onClick={handleGoHome}
-                    className="min-h-[44px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-md cursor-pointer text-sm"
-                    title="Volver al Inicio y Guía de Estudio"
-                  >
-                    <Home size={17} />
-                    <span>Inicio</span>
-                  </button>
-                )}
+              {/* 3 ACCIONES COMPACTAS: AYUDA, PERFIL Y MENÚ */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => openHelpCenter('start')}
+                  className="min-h-[44px] min-w-[44px] bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 p-2 rounded-xl transition flex items-center justify-center shadow-sm cursor-pointer"
                   aria-label="Centro de Ayuda y Guías"
                   title="Centro de Ayuda y Guías"
-                  className="min-h-[44px] min-w-[44px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold px-3 py-2 rounded-lg transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer text-sm"
                 >
-                  <HelpCircle size={18} />
-                  <span className="hidden lg:inline">Guía</span>
+                  <HelpCircle size={19} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleOpenSpecialView('driving')}
-                  className="min-h-[44px] bg-zinc-900 hover:bg-zinc-800 text-emerald-400 border border-emerald-500/40 font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm"
-                  title="Modo Conducción Manos Libres (Fahrmodus)"
+                  onClick={() => handleOpenSpecialView('profile')}
+                  className="min-h-[44px] min-w-[44px] bg-slate-800 hover:bg-slate-700 text-blue-300 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer"
+                  aria-label="Perfil"
+                  title="Perfil"
                 >
-                  <Car size={18} />
-                  <span>Modo Conducción</span>
+                  <User size={19} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => handleOpenSpecialView('profile')} className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-md cursor-pointer text-sm">
-                  <User size={18} /> Perfil
-                </button>
-                <button type="button" onClick={() => setIsMenuOpen(true)} className="min-h-[44px] bg-slate-800 text-slate-300 hover:text-white border border-slate-700 px-4 py-2 rounded-lg transition flex items-center gap-2 font-bold shadow-md text-sm cursor-pointer">
-                  <Menu size={18} /> Menú
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen(true)}
+                  className="min-h-[44px] min-w-[44px] bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white p-2 rounded-xl border border-slate-700 transition flex items-center justify-center shadow-sm cursor-pointer"
+                  aria-label="Abrir menú"
+                  title="Abrir menú"
+                >
+                  <Menu size={19} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -2432,7 +2463,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-3">
+                <nav aria-label="Menú lateral de navegación" className="flex-1 overflow-y-auto custom-scrollbar p-3.5 space-y-3">
                   {/* ZONA 1: Inicio y Mi Ruta */}
                   <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/50">
                     <button
@@ -2482,9 +2513,7 @@ export default function App() {
                               type="button"
                               aria-pressed={learningMethod !== 'skill_pyramid'}
                               onClick={() => {
-                                handleChangeLearningMethod('official_cefr');
-                                if (!isHomeOpen) handleGoHome();
-                                else setIsMenuOpen(false);
+                                handleOpenMyRoute({ method: 'official_cefr' });
                               }}
                               className={`min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
                                 learningMethod !== 'skill_pyramid'
@@ -2498,9 +2527,7 @@ export default function App() {
                               type="button"
                               aria-pressed={learningMethod === 'skill_pyramid'}
                               onClick={() => {
-                                handleChangeLearningMethod('skill_pyramid');
-                                if (!isHomeOpen) handleGoHome();
-                                else setIsMenuOpen(false);
+                                handleOpenMyRoute({ method: 'skill_pyramid' });
                               }}
                               className={`min-h-[44px] px-2 py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
                                 learningMethod === 'skill_pyramid'
@@ -2925,7 +2952,7 @@ export default function App() {
           <main id="main-content" tabIndex={-1} className="flex-1 w-full max-w-7xl mx-auto px-4 py-6 flex flex-col gap-6 relative">
         
         {/* CONTENT AREA */}
-        <section className="flex-1 w-full min-w-0 pb-20 relative">
+        <section className={`flex-1 w-full min-w-0 relative ${isBottomNavVisible ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]' : 'pb-12'}`}>
           <Suspense fallback={
             <div className="flex h-[70svh] items-center justify-center w-full">
               <div className="animate-pulse flex flex-col items-center gap-3">
@@ -2950,7 +2977,7 @@ export default function App() {
           )}
 
           {/* VISTA: INICIO Y CENTRO DE MANDO PEDAGÓGICO 🏠 */}
-          {isHomeOpen && searchTerm.trim() === "" && !["roleplay", "call", "phrase", "podcast", "reading", "verb_prep_lab", "syntax_lab", "transcription", "serialized_book", "long_essay", "shadowing", "real_missions"].includes(viewMode) && (
+          {isHomeOpen && searchTerm.trim() === "" && !["roleplay", "call", "phrase", "podcast", "reading", "verb_prep_lab", "syntax_lab", "transcription", "serialized_book", "long_essay", "shadowing", "real_missions", "my_route", "search"].includes(viewMode) && (
             <HomeDashboard
               user={user}
               accessRole={accessRole}
@@ -2986,6 +3013,60 @@ export default function App() {
               onOpenTutor={handleOpenTutorFromHome}
               onOpenChapterStory={handleOpenChapterStory}
               onOpenHelpCenter={openHelpCenter}
+            />
+          )}
+
+          {/* VISTA: BUSCAR GLOBAL 🔍 */}
+          {viewMode === "search" && (
+            <GlobalSearchView
+              chapters={chapters}
+              searchTerm={searchTerm}
+              onChangeSearchTerm={setSearchTerm}
+              onOpenChapter={handleOpenChapter}
+              onOpenResultsInView={(mode) => {
+                if (isHomeOpen) returnToHomeRef.current = true;
+                setActivePresentationId(null);
+                setActiveStudyPlanId(null);
+                setVocabTierFilter(null);
+                setIsHomeOpen(false);
+                setViewMode(mode === 'table' ? 'table' : 'flashcards');
+              }}
+              onSpeakText={speakText}
+            />
+          )}
+
+          {/* VISTA: MI RUTA 🧭 */}
+          {viewMode === "my_route" && (
+            <MyRouteView
+              chapters={chapters}
+              studyPlanModules={studyPlanModules}
+              goetheModules={goetheModules}
+              studiedCardsCount={studiedCardsCount}
+              masteredCardsCount={masteredCardsCount}
+              totalUniqueCardsCount={totalUniqueCardsCount}
+              streakSummary={streakSummary}
+              skillProgress={skillProgress}
+              srsStats={srsStats}
+              completedModuleIds={completedModuleIds}
+              studiedCardIds={studiedCardIds}
+              learningMethod={learningMethod}
+              onChangeLearningMethod={handleChangeLearningMethod}
+              pyramidState={skillPyramidState}
+              pyramidMetrics={pyramidMetrics}
+              grammarBridge={grammarBridge}
+              onChangePyramidSpecialty={handleChangePyramidSpecialty}
+              onLaunchPyramidAction={handleLaunchPyramidAction}
+              onManualValidatePyramidStep={handleManualValidatePyramidStep}
+              onOpenPyramidDiagnostic={() => setIsPyramidDiagnosticOpen(true)}
+              onOpenOnboarding={() => setIsOnboardingOpen(true)}
+              onStartSrsReview={handleStartSrsReview}
+              onOpenChapter={handleOpenChapter}
+              onOpenStudyPlan={handleOpenStudyPlan}
+              onOpenGoetheModule={handleOpenGoetheModule}
+              onOpenSpecialView={handleOpenSpecialView}
+              onOpenHelpCenter={openHelpCenter}
+              initialExplorerTab={myRouteExplorerPreset.tab}
+              focusExplorerNonce={myRouteExplorerPreset.nonce}
             />
           )}
 
@@ -3146,6 +3227,15 @@ export default function App() {
                   </div>
                   
                   <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap">
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        onClick={handleOpenSearchView}
+                        className="min-h-[44px] bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                      >
+                        Editar búsqueda
+                      </button>
+                    )}
                     {vocabTierFilter && !searchTerm && (
                       <button
                         type="button"
@@ -3577,6 +3667,10 @@ export default function App() {
           }}
         />
       </Suspense>
+    )}
+    {/* Barra de navegación inferior fija (oculta automáticamente en vistas inmersivas) */}
+    {isBottomNavVisible && (
+      <BottomNavBar activeTab={activeBottomTab} onSelectTab={handleBottomNavSelect} />
     )}
 </div></Suspense>;
 }
