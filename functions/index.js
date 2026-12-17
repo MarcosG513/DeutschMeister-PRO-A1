@@ -14,6 +14,7 @@ import {
   recordPoolKeyFailure,
   supportsThinkingConfig
 } from "./services/geminiClient.js";
+import { callGeminiDecisions } from "./services/decisionClient.js";
 
 // Inicializa Firebase Admin
 admin.initializeApp();
@@ -350,6 +351,79 @@ const DAILY_QUIZ_LIMIT = 25;
 const DAILY_EMAIL_EVAL_LIMIT = 20;
 const DAILY_TUTOR_EVAL_LIMIT = 25;
 const DAILY_EPHEMERAL_TTS_LIMIT = 150;
+
+const TUTOR_LITE_CONFIDENCE_THRESHOLD = 0.72;
+const ROLEPLAY_MISSION_THRESHOLD = 0.70;
+
+const TUTOR_TRIAGE_QUESTIONS = {
+  route: {
+    type: "choice",
+    instructions: "Classify the German learner's message to choose the right AI tutor tier.",
+    criteria: {
+      simple_a1_vocab: "Simple A1 vocabulary translation, article lookup, basic phrase meaning, simple greeting, or short A1 drill without emotional distress or advanced grammar.",
+      complex_grammar_or_emotional: "Complex A2/B1 grammar comparison (e.g. obwohl vs trotzdem, Konjunktiv II, Passiv, word order in subordinate clauses, cases nuance), multi-part conceptual confusion, OR learner expressing anxiety, stress, frustration, panic, or feeling blocked about an exam."
+    }
+  }
+};
+
+const EMAIL_PRERUBRIC_QUESTIONS = {
+  lp1: {
+    type: "score",
+    instructions: "Did the German email address Leitpunkt 1 (first content point requested in the prompt)?",
+    criteria: [
+      "Not addressed at all.",
+      "Partially or unclearly addressed.",
+      "Clearly and understandably addressed."
+    ]
+  },
+  lp2: {
+    type: "score",
+    instructions: "Did the German email address Leitpunkt 2 (second content point requested in the prompt)?",
+    criteria: [
+      "Not addressed at all.",
+      "Partially or unclearly addressed.",
+      "Clearly and understandably addressed."
+    ]
+  },
+  lp3: {
+    type: "score",
+    instructions: "Did the German email address Leitpunkt 3 (third content point requested in the prompt)?",
+    criteria: [
+      "Not addressed at all.",
+      "Partially or unclearly addressed.",
+      "Clearly and understandably addressed."
+    ]
+  },
+  register_consistency: {
+    type: "choice",
+    instructions: "Evaluate formality register consistency (formal Sie vs informal du) relative to the addressee in the exam prompt.",
+    criteria: {
+      consistent_appropriate: "Uses the expected formal (Sie) or informal (du) register consistently in greeting, body, and closing.",
+      inconsistent_or_wrong: "Uses the wrong register for the addressee or mixes formal Sie and informal du inconsistently."
+    }
+  },
+  greeting_and_closing: {
+    type: "noul",
+    instructions: "Does the email include both an appropriate German greeting and closing without a comma after the closing formula?",
+    criteria: {
+      true_description: "Has a proper German greeting and closing, and does NOT put a comma after the closing formula (e.g. 'Mit freundlichen Grüßen' or 'Viele Grüße' without trailing comma).",
+      false_description: "Missing greeting/closing or places an incorrect comma right after the closing formula."
+    }
+  }
+};
+
+function buildRecentDecisionDialogue(turns = [], maxTurns = 4, maxChars = 1400) {
+  const slice = Array.isArray(turns) ? turns.slice(-maxTurns) : [];
+  const formatted = slice
+    .map((m) => {
+      const speaker = m?.role === "user" ? "ESTUDIANTE" : "INTERLOCUTOR";
+      const text = String(m?.parts?.[0]?.text || "").replace(/\s+/g, " ").trim().slice(0, 320);
+      return text ? `${speaker}: ${text}` : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+  return formatted.slice(-maxChars);
+}
 
 /**
  * Consume atómicamente 1 unidad de cuota diaria en
@@ -930,7 +1004,7 @@ async function streamWithDeepSeekFallback(res, promptSystem, history, lastMessag
 
       if (isStructuredJson && !isAborted()) {
         const parsed = parseJsonResponseSafely(rawJsonBuffer);
-        const payload = options.postProcessStructured ? options.postProcessStructured(parsed) : parsed;
+        const payload = options.postProcessStructured ? await options.postProcessStructured(parsed) : parsed;
         res.write(`data: ${JSON.stringify({ type: options.structuredEventType || "structured_v2", payload })}\n\n`);
       }
 
@@ -1176,6 +1250,42 @@ Responde ÚNICAMENTE con JSON válido comenzando con "replyDe".`;
     }
 
     const roleplayTurnModel = hasInlineAudio ? "gemini-3.8-flash" : "gemini-3.5-flash-lite";
+    const baseMissions = Array.isArray(missions) && missions.length > 0 ? missions : [];
+    const pendingMissions = !hasInlineAudio
+      ? baseMissions
+          .map((m, idx) => ({
+            idx,
+            id: m.id || `m${idx + 1}`,
+            desc: String(m.descriptionEs || m.titleEs || "").trim().slice(0, 180)
+          }))
+          .filter((m) => m.desc && !prevMap.get(m.id)?.completed)
+      : [];
+
+    let missionsDecisionPromise = null;
+    if (pendingMissions.length > 0) {
+      const missionQuestions = {};
+      for (const m of pendingMissions) {
+        missionQuestions[`m_${m.idx}`] = {
+          type: "noul",
+          instructions: `Based on the German dialogue, has the learner clearly fulfilled this objective: "${m.desc}"?`,
+          criteria: {
+            true_description: "The learner explicitly stated, answered, or completed this objective in German.",
+            false_description: "The learner has not completed this objective yet."
+          }
+        };
+      }
+      const recentDialogue = buildRecentDecisionDialogue(historialConversacion, 4, 1400);
+      if (recentDialogue) {
+        missionsDecisionPromise = Promise.allSettled([
+          callGeminiDecisions({
+            module: "roleplay_missions",
+            keys: getGeminiKeyConfig(),
+            input: `Escenario: ${String(escenario || "").slice(0, 200)}\n${recentDialogue}`,
+            questions: missionQuestions
+          })
+        ]);
+      }
+    }
 
     return await streamWithDeepSeekFallback(res, roleplayV2Prompt, history, lastMessagePayload, {
       model: roleplayTurnModel,
@@ -1186,16 +1296,34 @@ Responde ÚNICAMENTE con JSON válido comenzando con "replyDe".`;
       maxOutputTokens: 1536,
       ...(hasInlineAudio ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       req,
-      postProcessStructured: (parsed) => {
+      postProcessStructured: async (parsed) => {
         const llmMap = new Map((parsed?.missionsStatus || []).map((m) => [m.id, m]));
-        const baseMissions = Array.isArray(missions) && missions.length > 0 ? missions : (parsed?.missionsStatus || []);
-        const mergedStatus = baseMissions.map((m, idx) => {
+        const resolvedBaseMissions = baseMissions.length > 0 ? baseMissions : (parsed?.missionsStatus || []);
+
+        let decisionAnswers = null;
+        if (missionsDecisionPromise) {
+          try {
+            const [settled] = await missionsDecisionPromise;
+            if (settled?.status === "fulfilled" && settled.value?.ok && settled.value?.decisions) {
+              decisionAnswers = settled.value.decisions;
+            }
+          } catch {
+            // Fail-open limpio hacia previousMissionsStatus y evaluación del LLM
+          }
+        }
+
+        const mergedStatus = resolvedBaseMissions.map((m, idx) => {
           const id = m.id || `m${idx + 1}`;
           const prev = prevMap.get(id);
           const cur = llmMap.get(id);
+          const decisionEntry = decisionAnswers ? decisionAnswers[`m_${idx}`] : null;
+          const completedByDecision = decisionEntry
+            ? Number(decisionEntry.noul ?? 0) >= ROLEPLAY_MISSION_THRESHOLD
+            : Boolean(cur?.completed);
+
           return {
             id,
-            completed: Boolean(prev?.completed) || Boolean(cur?.completed),
+            completed: Boolean(prev?.completed) || completedByDecision,
             evidenceDe: cur?.evidenceDe || prev?.evidenceDe || ""
           };
         });
@@ -1294,9 +1422,49 @@ ESTRUCTURA EXACTA DE TU RESPUESTA EN MARKDOWN:
 ### 🌟 Correo Modelo Ideal (Muster-E-Mail A1)
 > [Escribe aquí un correo modelo perfecto en alemán A1 de 25-35 palabras, con saludo, desarrollo de los 3 puntos y despedida correcta sin coma. DEBE estar obligatoriamente dentro de este bloque de cita '> ' para que el estudiante pueda escucharlo en audio nativo]`;
 
+    const cleanEmailText = String(textoCorreo || "").trim();
+    const wordCount = cleanEmailText ? cleanEmailText.split(/\s+/).filter(Boolean).length : 0;
     const userPrompt = `Consigna del examen: "${consignaExamen}"\nTexto del estudiante: "${textoCorreo}"`;
 
+    const emailDecisionInput = `Nivel objetivo: ${normalizedLevel}\nConsigna: ${String(consignaExamen || "").slice(0, 600)}\nCorreo del alumno:\n${cleanEmailText.slice(0, 1500)}`;
+    const preRubric = await callGeminiDecisions({
+      module: "email_prerubric",
+      keys: getGeminiKeyConfig(),
+      input: emailDecisionInput,
+      questions: EMAIL_PRERUBRIC_QUESTIONS
+    });
+
+    const formatScoreLabel = (scoreVal) => {
+      const s = Number(scoreVal);
+      if (s >= 1.5) return "Cumplido";
+      if (s >= 0.75) return "Parcialmente cumplido";
+      return "No cumplido";
+    };
+
     try {
+      if (preRubric.ok && preRubric.decisions) {
+        const d = preRubric.decisions;
+        const preEvaluationBlock = [
+          `[PRE-EVALUACIÓN CALIBRADA]:`,
+          `- Conteo exacto de palabras del alumno: ${wordCount}`,
+          `- Punto 1 (Leitpunkt 1): ${formatScoreLabel(d.lp1?.score)} (score=${Number(d.lp1?.score ?? 0).toFixed(2)}/2)`,
+          `- Punto 2 (Leitpunkt 2): ${formatScoreLabel(d.lp2?.score)} (score=${Number(d.lp2?.score ?? 0).toFixed(2)}/2)`,
+          `- Punto 3 (Leitpunkt 3): ${formatScoreLabel(d.lp3?.score)} (score=${Number(d.lp3?.score ?? 0).toFixed(2)}/2)`,
+          `- Coherencia de registro (Sie vs du): ${d.register_consistency?.choice || "desconocido"}`,
+          `- Saludo y despedida sin coma al final: ${Number(d.greeting_and_closing?.noul ?? 0) >= 0.65 ? "Correcto" : "Revisar saludo/despedida o coma tras despedida"}`
+        ].join("\n");
+
+        return await invokeWithDeepSeekFallback(
+          systemPrompt,
+          `${userPrompt}\n\n${preEvaluationBlock}`,
+          {
+            model: "gemini-3.5-flash-lite",
+            temperature: 0.25,
+            maxOutputTokens: 1536
+          }
+        );
+      }
+
       return await invokeWithDeepSeekFallback(systemPrompt, userPrompt, {
         model: "gemini-3.8-flash",
         temperature: 0.3,
@@ -1688,14 +1856,34 @@ Responde estrictamente en JSON comenzando con "replyDe":
 - "suggestedReplies": 3 píldoras de respuesta en alemán nivel A1 ("de", "es" y "grammarTag" opcional ej. "V2", "Akk") para desbloquear al estudiante al responder tu reto.
 - "newVocabulary": 1 a 3 palabras clave introducidas ("de", "es", "pos", "exampleDe").`;
 
+    const triageInput = buildRecentDecisionDialogue(historialConversacion, 3, 1400);
+    const triageResult = await callGeminiDecisions({
+      module: "tutor_triage",
+      keys: getGeminiKeyConfig(),
+      input: triageInput,
+      questions: TUTOR_TRIAGE_QUESTIONS
+    });
+    const routeAnswer = triageResult?.decisions?.route;
+    const liteConfidence = Math.max(
+      Number(routeAnswer?.confidence ?? 0),
+      Number(routeAnswer?.probabilities?.simple_a1_vocab ?? 0)
+    );
+    const useLiteTutor =
+      Boolean(triageResult?.ok) &&
+      routeAnswer?.choice === "simple_a1_vocab" &&
+      liteConfidence >= TUTOR_LITE_CONFIDENCE_THRESHOLD;
+
+    const tutorModelConfig = useLiteTutor
+      ? { model: "gemini-3.5-flash-lite" }
+      : { model: "gemini-3.8-flash", thinkingConfig: { thinkingBudget: 0 } };
+
     return await streamWithDeepSeekFallback(res, tutorV2Prompt, history, lastMessage, {
-      model: "gemini-3.8-flash",
+      ...tutorModelConfig,
       isJson: true,
       responseSchema: TUTOR_V2_SCHEMA,
       structuredEventType: "structured_v2",
       temperature: 0.4,
       maxOutputTokens: 2048,
-      thinkingConfig: { thinkingBudget: 0 },
       req,
       postProcessStructured: (parsed) => ({
         replyDe: String(parsed?.replyDe || "").trim(),
