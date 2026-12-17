@@ -1,9 +1,9 @@
-# DeutschMeister PRO A1–B1 (v3.6.2) — Reglas Canónicas de Arquitectura
+# DeutschMeister PRO A1–B1 (v3.7.0) — Reglas Canónicas de Arquitectura
 
-> **Estado del Sistema:** Release v3.6.2 Activa (**Blindaje Legal RGPD/TDDDG § 25 e Impressum DDG § 5 con Datos Oficiales del Titular + Borrado Completo `deleteUserAccount` + Portabilidad `exportUserData` + Transparencia EU AI Act Art. 50 + Accesibilidad WCAG 2.1 AA / BFSG + Modo Palabra Corta `shortWordMode` + `24 / 24` Presentaciones PDF Privadas Zero-Trust**)  
+> **Estado del Sistema:** Release v3.7.0 Activa (**Rediseño Mobile-First de Portada, Escritorio 3×4, Barra Inferior, Buscador Global, Mi Ruta y Limpieza de Pirámide + Router `gemini-decision-1` & 6 Cuotas FinOps Backend + Blindaje Legal RGPD/TDDDG § 25 e Impressum DDG § 5 + Transparencia EU AI Act Art. 50 + Accesibilidad WCAG 2.1 AA / BFSG + `shortWordMode` + `24 / 24` Presentaciones PDF Privadas Zero-Trust**)  
 > **Hosting / Despliegue Activo:** `https://deutschmeister-pro.web.app` (`firestore:rules`, `storage:rules`, 15 Cloud Functions v2, Hosting + 4 páginas legales estáticas `/privacy.html`, `/terms.html`, `/impressum.html`, `/delete-account.html`)  
-> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado v3.6.2: `DeutschMeister-PRO-A1-B1-v3.6.2-release.apk`)  
-> **Plataformas:** Web (Vite + React 19 PWA `dm-pwa-v3.6.2`), Android (Capacitor 8 + Android Auto, `android:allowBackup="false"`), Backend (Firebase Cloud Functions v2)
+> **Package / App ID:** `com.deutschmeister.app` (APK Release firmado v3.7.0: `DeutschMeister-PRO-A1-B1-v3.7.0-release.apk`)  
+> **Plataformas:** Web (Vite + React 19 PWA `dm-pwa-v3.7.0`), Android (Capacitor 8 + Android Auto, `android:allowBackup="false"`), Backend (Firebase Cloud Functions v2)
 
 Este documento define la arquitectura canónica, las restricciones operativas y los guardrails obligatorios para cualquier agente de Antigravity o desarrollador trabajando en este repositorio. **Prohibido violar estas reglas para evitar regresiones críticas en producción.**
 
@@ -13,7 +13,7 @@ Este documento define la arquitectura canónica, las restricciones operativas y 
 
 - **Identidad de la Aplicación:**
   - El `applicationId` y `namespace` canónico es **`com.deutschmeister.app`** en `android/app/build.gradle` y `capacitor.config.json` (nombre comercial corto `"Deutsch B1"`).
-  - Versionado actual: `versionCode 18`, `versionName "3.6.2"` (artefacto Release v3.6.2 generado: `DeutschMeister-PRO-A1-B1-v3.6.2-release.apk`). Todas las etiquetas de versión visibles en UI consumen `APP_VERSION` (`src/config/appVersion.js`, inyectado desde `package.json` vía `__APP_VERSION__` en `vite.config.js`), y el reconocimiento de voz (`src/utils/nativeSpeechController.js` + `src/hooks/useSpeechRecognition.js`) opera con `popup: false`, `maxResults/maxAlternatives: 5`, `shortWordMode` (`partialResults: false` en Android para desactivar `DICTATION_MODE` en palabras `<= 4` letras como *Mai*, *Uhr*, *Eis* y recibir `onResults` + errores inmediatos), `stop()` no bloqueante, equivalencia fonética segura (`Mai/May`, `Uhr/Ur`, `ß/ss`, etc.) y retroalimentación garantizada ante silencio/timeout.
+  - Versionado actual: `versionCode 19`, `versionName "3.7.0"` (artefacto Release v3.7.0 generado: `DeutschMeister-PRO-A1-B1-v3.7.0-release.apk`). Todas las etiquetas de versión visibles en UI consumen `APP_VERSION` (`src/config/appVersion.js`, inyectado desde `package.json` vía `__APP_VERSION__` en `vite.config.js`), y el reconocimiento de voz (`src/utils/nativeSpeechController.js` + `src/hooks/useSpeechRecognition.js`) opera con `popup: false`, `maxResults/maxAlternatives: 5`, `shortWordMode` (`partialResults: false` en Android para desactivar `DICTATION_MODE` en palabras `<= 4` letras como *Mai*, *Uhr*, *Eis* y recibir `onResults` + errores inmediatos), `stop()` no bloqueante, equivalencia fonética segura (`Mai/May`, `Uhr/Ur`, `ß/ss`, etc.) y retroalimentación garantizada ante silencio/timeout.
 - **Firma de Producción (Release Signing):**
   - Configurada en `android/app/build.gradle` leyendo `android/keystore.properties` y `android/app/deutschmeister-release.jks`.
   - **GUARDRAIL CRÍTICO DE SEGURIDAD:** Estos archivos están explícitamente ignorados en `.gitignore` (`*.jks`, `*.keystore`, `keystore.properties`). Está **ESTRICTAMENTE PROHIBIDO** eliminarlos, renombrarlos o subirlos al control de versiones (Git).
