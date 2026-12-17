@@ -138,10 +138,11 @@ test('helpGuidesContent.js is pure ESM (no React/DOM/Drive links/obsolete counts
   assert.doesNotMatch(source, /11\s+clases/i);
 });
 
-test('Phase 1 UI contracts: 5-zone Drawer in App.jsx, Profile admin jump, and simplified HomeDashboard.jsx', () => {
+test('Phase 1 UI contracts: 5-zone Drawer in App.jsx, Profile admin jump, clean HomeDashboard.jsx, and Explorer in MyRouteView.jsx', () => {
   const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
   const profileText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/Profile.jsx'), 'utf8');
   const homeText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  const myRouteText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/MyRouteView.jsx'), 'utf8');
 
   // Drawer 5 zonas + accesos clave
   assert.match(appText, /Inicio y Mi Ruta/);
@@ -158,16 +159,15 @@ test('Phase 1 UI contracts: 5-zone Drawer in App.jsx, Profile admin jump, and si
   assert.match(profileText, /initialSection\s*=\s*null/);
   assert.match(profileText, /id="admin-access-panel"/);
 
-  // HomeDashboard accesible y simplificado
+  // HomeDashboard y MyRouteView accesibles y sin <h1> duplicado
   assert.doesNotMatch(homeText, /<h1\b/i, 'HomeDashboard must not render duplicate <h1>');
-  const tabRoleIndex = homeText.indexOf('role="tab"');
-  assert.ok(tabRoleIndex !== -1, 'Explorer tabs must keep role="tab"');
-  const tabChunk = homeText.slice(Math.max(0, tabRoleIndex - 150), tabRoleIndex + 300);
+  assert.doesNotMatch(myRouteText, /<h1\b/i, 'MyRouteView must not render duplicate <h1>');
+  const tabRoleIndex = myRouteText.indexOf('role="tab"');
+  assert.ok(tabRoleIndex !== -1, 'Explorer tabs in MyRouteView must keep role="tab"');
+  const tabChunk = myRouteText.slice(Math.max(0, tabRoleIndex - 150), tabRoleIndex + 300);
   assert.doesNotMatch(tabChunk, /aria-controls=/, 'Explorer tabs must not add aria-controls');
-  assert.match(homeText, /useState\(true\)/);
-  assert.match(homeText, /const \[isPracticeOpen, setIsPracticeOpen\] = useState\(false\)/);
-  assert.match(homeText, /<span>PDF<\/span>/);
-  assert.match(homeText, /Ver Presentaciones PDF/);
+  assert.match(myRouteText, /useState\(true\)/);
+  assert.match(myRouteText, /<span>PDF<\/span>/);
 });
 
 test('Phase 2 contracts: 100% parity between HELP_ACTION_IDS and App.jsx handleHelpAction', () => {
@@ -223,9 +223,9 @@ test('Phase 2 contracts: React.lazy loading, no eager catalog import, anti-colli
   assert.ok(idxPyramid > idxMenu);
 });
 
-test('Phase 2 contracts: accessible ? buttons across global header and all 6 target views', () => {
+test('Phase 2 contracts: accessible ? buttons across global header, MyRouteView, and target views', () => {
   const appText = fs.readFileSync(path.join(REPO_ROOT, 'src/App.jsx'), 'utf8');
-  const homeText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  const myRouteText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/MyRouteView.jsx'), 'utf8');
   const presText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/PresentationViewer.jsx'), 'utf8');
   const pyrText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/SkillPyramidHub.jsx'), 'utf8');
   const readText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/ReadingComprehension.jsx'), 'utf8');
@@ -233,8 +233,7 @@ test('Phase 2 contracts: accessible ? buttons across global header and all 6 tar
 
   assert.match(appText, /aria-label="Centro de Ayuda y Guías"/);
   assert.match(appText, /openHelpCenter\('tools',\s*'flashcards'\)/);
-  assert.match(homeText, /onOpenHelpCenter\?\.\('start'\)/);
-  assert.match(homeText, /onOpenHelp=\{onOpenHelpCenter\}/);
+  assert.match(myRouteText, /onOpenHelp=\{onOpenHelpCenter\}/);
   assert.match(presText, /onOpenHelp\?\.\('presentations'\)/);
   assert.match(pyrText, /onOpenHelp\?\.\('start',\s*'pyramid'\)/);
   assert.match(readText, /onOpenHelp\?\.\('tools',\s*'leselabor'\)/);

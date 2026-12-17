@@ -181,6 +181,10 @@ test('source contracts: firestore.rules v2 schema, protected cloud writer, spoke
 
   const profileSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/Profile.jsx'), 'utf8');
   const homeSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  const myRouteSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/MyRouteView.jsx'), 'utf8');
+  const sheetSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeSubcategorySheet.jsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/BottomNavBar.jsx'), 'utf8');
+  const searchSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/GlobalSearchView.jsx'), 'utf8');
   const presSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/components/PresentationViewer.jsx'), 'utf8');
 
   assert.ok(profileSrc.includes('Vocabulario Dominado'));
@@ -189,13 +193,17 @@ test('source contracts: firestore.rules v2 schema, protected cloud writer, spoke
   assert.ok(profileSrc.includes('import.meta.env.DEV'));
   assert.ok(profileSrc.includes('dev-telemetry-isolation-panel'));
 
-  assert.ok(homeSrc.includes('Vocabulario dominado'));
-  assert.ok(homeSrc.includes('válidas · Precisión'));
+  assert.ok(myRouteSrc.includes('Vocabulario dominado'));
+  assert.ok(myRouteSrc.includes('válidas · Precisión'));
 
   const studentJargonRegex = /\b(SRS|WSOLA|IndexedDB|LRU|Firebase|Zero-Trust|JSON|SSE|API|STT|TTS|telemetryVersion)\b/;
   for (const [name, src] of [
     ['Profile.jsx', profileSrc.replace(/\{import\.meta\.env\.DEV[\s\S]*?id="dev-telemetry-isolation-panel"[\s\S]*?\}\)/g, '')],
     ['HomeDashboard.jsx', homeSrc],
+    ['MyRouteView.jsx', myRouteSrc],
+    ['HomeSubcategorySheet.jsx', sheetSrc],
+    ['BottomNavBar.jsx', navSrc],
+    ['GlobalSearchView.jsx', searchSrc],
     ['PresentationViewer.jsx', presSrc],
   ]) {
     // Check visible JSX text segments (between > and <) for technical jargon

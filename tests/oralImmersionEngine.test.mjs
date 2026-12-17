@@ -207,9 +207,11 @@ test('Phase 1 UI copy respects 100% plain human Spanish (zero technical jargon) 
   assert.doesNotMatch(visibleMissionCopy, forbiddenVisibleJargon);
 
   const homeText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/HomeDashboard.jsx'), 'utf8');
+  const catalogText = fs.readFileSync(path.join(REPO_ROOT, 'src/data/homeDesktopCatalog.js'), 'utf8');
   assert.match(homeText, /Hablar hoy:/);
-  assert.match(homeText, /Llamada en vivo \(10 min\)/);
+  assert.match(catalogText, /Llamada en vivo \(10 min\)/);
   assert.doesNotMatch(homeText, /Hands-Free|Barge-in/i);
+  assert.doesNotMatch(catalogText, /Hands-Free|Barge-in/i);
 
   const roleplayText = fs.readFileSync(path.join(REPO_ROOT, 'src/components/RoleplaySimulator.jsx'), 'utf8');
   assert.match(roleplayText, /RELOCATION_AXIS_META/);
