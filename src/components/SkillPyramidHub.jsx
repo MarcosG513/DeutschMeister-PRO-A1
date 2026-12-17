@@ -386,20 +386,20 @@ export default function SkillPyramidHub({
           </div>
         )}
 
-        {/* Nivel Input Comprensivo: Lectura + Escucha */}
+        {/* Nivel Input Comprensivo: Escucha (3) + Lectura (2) para mantener orden estricto 5 -> 4 -> 3 -> 2 -> 1 */}
         <div className="mx-auto w-full lg:max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-4">
-          {reading && (
+          {listening && (
             <SkillPyramidCard
-              skill={reading}
+              skill={listening}
               confirmingKey={confirmingKey}
               onSetConfirmingKey={setConfirmingKey}
               onLaunchAction={onLaunchAction}
               onManualValidateStep={onManualValidateStep}
             />
           )}
-          {listening && (
+          {reading && (
             <SkillPyramidCard
-              skill={listening}
+              skill={reading}
               confirmingKey={confirmingKey}
               onSetConfirmingKey={setConfirmingKey}
               onLaunchAction={onLaunchAction}
@@ -452,7 +452,9 @@ export default function SkillPyramidHub({
           </div>
           {Number(grammarBridge?.totalTrackedErrors || 0) > 0 && (
             <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200 shrink-0">
-              {grammarBridge.totalTrackedErrors} fallos detectados
+              {grammarBridge.totalTrackedErrors === 1
+                ? '1 fallo detectado'
+                : `${grammarBridge.totalTrackedErrors} fallos detectados`}
             </span>
           )}
         </div>

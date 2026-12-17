@@ -332,7 +332,7 @@ export const SKILL_PYRAMID_CATALOG = Object.freeze({
     steps: [
       {
         level: 1,
-        titleEs: 'Lectura en Voz Alta (Read-Aloud STT)',
+        titleEs: 'Lectura en voz alta',
         goalEs: 'Completa 3 sesiones leyendo alemán en voz alta para soltar la boca.',
         thresholdLabelEs: '3 sesiones voz alta',
         thresholdTarget: 3,

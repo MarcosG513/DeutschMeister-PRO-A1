@@ -70,11 +70,13 @@ import { clearPresentationPdfCache } from './services/presentationPdfService';
 import HomeDashboard from './components/HomeDashboard';
 import BottomNavBar from './components/BottomNavBar';
 import InstallInstructionsModal from './components/InstallInstructionsModal';
+import { HOME_DESKTOP_ACTION_IDS } from './data/homeDesktopCatalog';
 import { subscribeToAndroidAutoCommands } from './services/androidAutoBridge';
 
 const Profile = lazy(() => import('./components/Profile'));
 const GlobalSearchView = lazy(() => import('./components/GlobalSearchView'));
 const MyRouteView = lazy(() => import('./components/MyRouteView'));
+const HomeSubcategorySheet = lazy(() => import('./components/HomeSubcategorySheet'));
 const DrivingMode = lazy(() => import('./components/DrivingMode'));
 const StoryModal = lazy(() => import('./components/StoryModal'));
 const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
@@ -2205,6 +2207,101 @@ export default function App() {
     playGermanAudio(textToSpeak, { type: "vocab", voice: "Charon" });
   };
 
+  const handleDesktopAction = (actionId) => {
+    setActiveSubcategorySheet(null);
+    switch (actionId) {
+      case HOME_DESKTOP_ACTION_IDS.OPEN_MY_ROUTE_STUDY_PLAN:
+        handleOpenMyRoute({ explorerTab: 'studyPlan' });
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_MY_ROUTE_CHAPTERS:
+        handleOpenMyRoute({ explorerTab: 'chapters' });
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_REDEMITTEL:
+        handleOpenChapter(22, 'flashcards');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_SRS_REVIEW:
+        handleStartSrsReview();
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_QUICK_QUIZ:
+        handleOpenSpecialView('quiz', { quizScope: 'chapter' });
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_CALL_MODE:
+        handleOpenSpecialView('call');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_ROLEPLAY:
+        handleOpenSpecialView('roleplay');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_ORAL_EXAMINER:
+        setShadowingInitialTab('read_aloud');
+        handleOpenSpecialView('shadowing');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_TUTOR_AI:
+        handleOpenTutorFromHome();
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_PHOTO_MODE:
+        handleOpenSpecialView('photo');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_LESELABOR:
+        handleOpenSpecialView('reading');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_CHAPTER_STORY:
+        handleOpenChapterStory(activeChapterId || 1);
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_SERIALIZED_BOOK:
+        setSerializedBookLength('short');
+        handleOpenSpecialView('serialized_book');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_FAHRMODUS:
+        handleOpenSpecialView('driving');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_PODCASTS:
+        handleOpenSpecialView('podcast');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_VERB_PREP_LAB:
+        handleOpenSpecialView('verb_prep_lab');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_SYNTAX_LAB:
+        handleOpenSpecialView('syntax_lab');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_TRANSCRIPTION:
+        handleOpenSpecialView('transcription');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_PHRASE_DIALOGUE:
+        handleOpenSpecialView('phrase');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_GRAMMAR_BRIDGE:
+        handleOpenMyRoute({ method: 'skill_pyramid' });
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_GOETHE_HOREN:
+        handleOpenGoetheModule('g_horen');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_GOETHE_LESEN:
+        handleOpenGoetheModule('g_lesen');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_GOETHE_SCHREIBEN:
+        handleOpenGoetheModule('g_schreiben');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_GOETHE_SPRECHEN:
+        handleOpenGoetheModule('g_sprechen');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_EMAIL_SIMULATOR:
+        handleOpenSpecialView('long_essay');
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_MY_ROUTE:
+        handleOpenMyRoute();
+        break;
+      case HOME_DESKTOP_ACTION_IDS.OPEN_DIAGNOSTIC:
+        if (learningMethod === 'skill_pyramid') {
+          setIsPyramidDiagnosticOpen(true);
+        } else {
+          setIsOnboardingOpen(true);
+        }
+        break;
+      default:
+        break;
+    }
+  };
+
   const handleHelpAction = (actionId) => {
     setHelpCenterState((prev) => ({ ...prev, isOpen: false }));
     setIsMenuOpen(false);
@@ -2980,39 +3077,22 @@ export default function App() {
           {isHomeOpen && searchTerm.trim() === "" && !["roleplay", "call", "phrase", "podcast", "reading", "verb_prep_lab", "syntax_lab", "transcription", "serialized_book", "long_essay", "shadowing", "real_missions", "my_route", "search"].includes(viewMode) && (
             <HomeDashboard
               user={user}
-              accessRole={accessRole}
               chapters={chapters}
               studyPlanModules={studyPlanModules}
               goetheModules={goetheModules}
-              studiedCardsCount={studiedCardsCount}
-              masteredCardsCount={masteredCardsCount}
-              totalUniqueCardsCount={totalUniqueCardsCount}
               lastActivity={lastActivity}
               streakSummary={streakSummary}
-              skillProgress={skillProgress}
               srsStats={srsStats}
               oralImmersionState={oralImmersionState}
               learningProfile={learningProfile}
               completedModuleIds={completedModuleIds}
-              studiedCardIds={studiedCardIds}
-              learningMethod={learningMethod}
-              onChangeLearningMethod={handleChangeLearningMethod}
-              pyramidState={skillPyramidState}
-              pyramidMetrics={pyramidMetrics}
-              grammarBridge={grammarBridge}
-              onChangePyramidSpecialty={handleChangePyramidSpecialty}
-              onLaunchPyramidAction={handleLaunchPyramidAction}
-              onManualValidatePyramidStep={handleManualValidatePyramidStep}
-              onOpenPyramidDiagnostic={() => setIsPyramidDiagnosticOpen(true)}
-              onOpenOnboarding={() => setIsOnboardingOpen(true)}
               onStartSrsReview={handleStartSrsReview}
               onOpenChapter={handleOpenChapter}
               onOpenStudyPlan={handleOpenStudyPlan}
               onOpenGoetheModule={handleOpenGoetheModule}
               onOpenSpecialView={handleOpenSpecialView}
-              onOpenTutor={handleOpenTutorFromHome}
-              onOpenChapterStory={handleOpenChapterStory}
-              onOpenHelpCenter={openHelpCenter}
+              onOpenSubcategorySheet={setActiveSubcategorySheet}
+              onExecuteDesktopAction={handleDesktopAction}
             />
           )}
 
@@ -3665,6 +3745,17 @@ export default function App() {
             handleDismissWelcomeTour();
             openHelpCenter(tab);
           }}
+        />
+      </Suspense>
+    )}
+    {/* Panel inferior accesible de subcategorías del escritorio (React.lazy) */}
+    {activeSubcategorySheet && (
+      <Suspense fallback={null}>
+        <HomeSubcategorySheet
+          isOpen={Boolean(activeSubcategorySheet)}
+          item={activeSubcategorySheet}
+          onClose={() => setActiveSubcategorySheet(null)}
+          onSelectAction={handleDesktopAction}
         />
       </Suspense>
     )}
